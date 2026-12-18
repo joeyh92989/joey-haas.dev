@@ -34,6 +34,7 @@ RESERVED = frozenset(
         "lists",
         "taste",
         "watched",
+        "queue",
     }
     | {"feed-xml"}
 )

@@ -122,6 +122,8 @@ taste_title="$(curl -s -m 90 "$SITE_URL/shelf/taste" | grep -o '<title>[^<]*</ti
 check_equals "GET /shelf/taste has its own prerendered title" "$taste_title" "<title>Taste Match · My Shelf</title>"
 watched_title="$(curl -s -m 90 "$SITE_URL/shelf/watched" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/watched has its own prerendered title" "$watched_title" "<title>Watched · My Shelf</title>"
+queue_title="$(curl -s -m 90 "$SITE_URL/shelf/queue" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /shelf/queue has its own prerendered title" "$queue_title" "<title>This week · My Shelf</title>"
 # IndieWeb identity (#866): parsers that run no JS read the served HTML, so
 # the h-card and the rel="me" links must be in the prerendered file itself.
 home_html="$(curl -s -m 90 "$SITE_URL/")"
@@ -350,6 +352,24 @@ if printf '%s' "$watched_body" | grep -qE "$PRIVATE_KEYS|\"item_id\"[[:space:]]*
   report_fail "public watched exposes no private fields" "found a private key"
 else
   report_pass "public watched exposes no private fields" "no where_watched/note"
+fi
+# The public Watching queue: title, year, poster, film or show and state only.
+# The services, reason, score, minutes and TMDB id stay private. Its own
+# pattern: the diary has `minutes` and the pick-for-me snapshot has `score`,
+# so those cannot join PRIVATE_KEYS, which scans every body above.
+QUEUE_PRIVATE_KEYS='"(services|reason|score|slots_used|minutes|season|episode|episodes|built_at|id|position|status|kind|item_id|title_id)"[[:space:]]*:'
+check_equals "GET /api/public/queue" \
+  "$(http_status "$API_URL/api/public/queue")" "200"
+queue_body="$(curl -s -m 90 "$API_URL/api/public/queue")"
+if printf '%s' "$queue_body" | jq -e '(.entries | type) == "array"' > /dev/null 2>&1; then
+  report_pass "public queue has an entries array" "array"
+else
+  report_fail "public queue has an entries array" "got '${queue_body:0:80}'"
+fi
+if printf '%s' "$queue_body" | grep -qE "$PRIVATE_KEYS|$QUEUE_PRIVATE_KEYS"; then
+  report_fail "public queue exposes no private fields" "found a private key"
+else
+  report_pass "public queue exposes no private fields" "no services/reason/score"
 fi
 check_equals "POST /api/items/{id}/sessions unauthenticated" \
   "$(curl -s -o /dev/null -w '%{http_code}' -m 90 -X POST -H 'Content-Type: application/json' -d '{}' "$API_URL/api/items/00000000-0000-4000-8000-000000000000/sessions")" "401"
@@ -793,7 +813,7 @@ for closet_path in /admin /admin/closet /admin/closet/profile /admin/closet/hist
     fi
   done
 done
-for public_path in /shelf/watched /; do
+for public_path in /shelf/watched /shelf/queue /; do
   noindex_rc=0
   is_noindex "$SITE_URL$public_path" >/dev/null || noindex_rc=$?
   if [ "$noindex_rc" -eq 1 ]; then

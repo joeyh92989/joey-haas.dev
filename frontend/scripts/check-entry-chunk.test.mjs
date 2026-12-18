@@ -203,6 +203,7 @@ describe('check-entry-chunk', () => {
     'tonightClasses',
     'tourClasses',
     'watchedClasses',
+    'watchedQueueClasses',
     'wrapUpClasses',
   ]
 

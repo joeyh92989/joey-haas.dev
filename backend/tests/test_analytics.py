@@ -518,3 +518,9 @@ def test_the_watched_diary_is_counted_as_its_own_path():
     """`watched` is reserved, so /shelf/watched is a page, not an item key (#1063)."""
     assert normalise_path("/shelf/watched") == "/shelf/watched"
     assert normalise_path("/shelf/watched?x=1") == "/shelf/watched"
+
+
+def test_the_public_queue_is_counted_as_its_own_path():
+    """`queue` is reserved, so /shelf/queue is a page, not an item key (#1071)."""
+    assert normalise_path("/shelf/queue") == "/shelf/queue"
+    assert normalise_path("/shelf/queue?x=1") == "/shelf/queue"

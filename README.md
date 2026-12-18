@@ -1108,6 +1108,7 @@ detail and next models' field sets.
 | `GET /api/public/stats` | Counts over public rows |
 | `GET /api/public/diary?year=` | The play journal for a year, public games only and never the note (`PublicDiaryEntry`) |
 | `GET /api/public/watched` | Finished film watches of public titles, newest first: title, year, poster_url, rating, watched_on only; never where_watched, note or ids |
+| `GET /api/public/queue` | This week's Watching queue in position order: title, year, poster_url, media_type (`film`/`show`), state (`up_next`/`watched`/`paused`) only; never services, reason, score, minutes, tmdb_id or ids |
 | `GET /api/public/status` | The shelf's status strip: when the catalogue last refreshed and how big it is; `Cache-Control: max-age=300` |
 | `GET /api/public/next` | What's next: `generated_at`, `tonight`, `wanted`, `buy_now`, `preorders`, `later`, `not_on_cartridge`, `comics_this_week` (see below) |
 | `GET /api/public/pick-for-me` | Pick for me on What's next: every size and mood combination's top four, precomputed (see below) |

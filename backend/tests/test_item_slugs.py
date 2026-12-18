@@ -438,6 +438,12 @@ def test_a_game_called_watched_does_not_take_the_diary_route():
     assert slug == f"watched-{item.hex[:6]}"
 
 
+def test_a_game_called_queue_does_not_take_the_queue_route():
+    item = uuid.uuid4()
+    slug = item_slugs.unique_slug("Queue", "game", item, lambda c: False)
+    assert slug == f"queue-{item.hex[:6]}"
+
+
 CORE_ITEM_DELETE = re.compile(
     r"\bdelete\(\s*(?:[\w.]*\.)?Item\b"
     r"|Item\.__table__\.delete"

@@ -39,6 +39,7 @@ describe('SpineTabs', () => {
         'Games',
         'Lists',
         'Watched',
+        'This week',
         'What’s next',
         'Year in review',
         'Taste Match',
@@ -61,6 +62,16 @@ describe('SpineTabs', () => {
     expect(screen.getByRole('link', { name: 'Watched' })).toHaveAttribute(
       'href',
       '/shelf/watched',
+    )
+  })
+
+  it('always shows This week, after Watched, linking to the queue', () => {
+    renderTabs({ games: false, lists: true })
+    const names = screen.getAllByRole('link').map((link) => link.textContent)
+    expect(names.indexOf('This week')).toBe(names.indexOf('Watched') + 1)
+    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute(
+      'href',
+      '/shelf/queue',
     )
   })
 

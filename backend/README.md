@@ -126,6 +126,18 @@ never appear in a response: an entry carries `available` (null until a re-check)
 `tests/test_watching_queue_admin.py`, `tests/test_tmdb_watch_providers.py`. Plan:
 `docs/planning/2026-12-17-watching-queue-page-design.md`.
 
+### Public queue (#1071)
+
+`public/queue.py` serves `GET /api/public/queue` (route in `public/feeds.py`, no auth, no server-side
+cache, the public-read Cache-Control applies): `{entries: [{title, year, poster_url, media_type,
+state}]}` in position order. `media_type` is `film` or `show`; `state` is `up_next` (slot `open`),
+`watched` or `paused` (`stopped`); `swapped` and `skipped` are never shown. A slot with a `title_id`
+shows only when that log title is public and unlinked or linked to a public item (the diary's rule,
+mirrored and pinned against it by a test); a pool pick has none and shows. The response model is the
+privacy gate: never `services`, `reason`, `score`, minutes, episodes, slot counts, `tmdb_id` or any
+id. `queue` is in `item_slugs.RESERVED` and the analytics path allowlist. Tests:
+`tests/test_public_queue.py`. Plan: `docs/planning/2026-12-17-watching-queue-public-design.md`.
+
 ## Closet week snapshot
 
 `closet/snapshot.py` (#982) loads everything the week planner reads for `first..last` in

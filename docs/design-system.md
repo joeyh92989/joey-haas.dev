@@ -462,6 +462,12 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   one `Card` list. Each row has a poster, title, year, type badge and where it is held, and the 1-10 scale: a labelled group of ten
   buttons with roving focus (arrows move, Enter or Space rates, 1-9 and 0 for ten, S skips). An instant-save scale uses buttons, not
   radios, because a pick saves at once. Classes are `components/watchRateClasses.js`, tokens only.
+- **Queue** (#1070, admin, `/admin/watching/queue`) is a Tool page: `AdminPageHeader`, a three-segment slot meter read
+  out in words ("2 of 3 slots used"), then one row per pick with a poster (or its first letter), the reason and its
+  actions (watched with date, rating and note; stopped; swap; put off). The empty state is `EmptyState`; a failed read
+  is `LoadState`. `TmdbCredit` and `JustWatchCredit` end the page. Classes are `components/watchLogClasses.js`,
+  tokens only. Its public twin is This week (`/shelf/queue`, #1071), which shows only title, year, poster, Film or Show
+  and a state pill.
 
 ## Experience timeline
 
@@ -578,6 +584,7 @@ rest of the naming rules.
 | A comic book | the series title and `#n` | the same | "issue" in sentences, never "book" in a heading. |
 | A collected edition | Trade, Omnibus, … (its kind) | the same | |
 | Film diary | Watched, `/shelf/watched` (a tab after Lists) | not in admin (the log is `/admin/watching/log`) | Built 14 Dec (#1063). The diary of finished films: title, year, date, rating. It is a page about the log, not the Film & TV type: "Film & TV" stays reserved below. |
+| This week | This week, `/shelf/queue` (a tab after Watched) | the Queue, `/admin/watching/queue` | Built 17 Dec (#1071). This week's queue: poster, title, year, Film or Show, and a state pill (Up next, Watched this week, Paused). No service, reason, score or slot count. Credits TMDB and JustWatch while entries show. |
 | Future types | Film & TV, Board games | the same | A type gets a tab, a chip or an admin page only once it has rows. |
 
 In code, a class module is `components/<area>Classes.js` (camelCase, one per

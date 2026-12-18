@@ -1059,7 +1059,7 @@ only while its item is public. Admin routes stay keyed by id.
   a disc, greedy by score. Scoring reuses `picker.score_pool` (terms `affinity` and `quality`, only
   `quality` while the profile is empty) on the log's taste (`load_log_items`; Play Next's disc items are
   not read) with a `TV` strategy defined in the module, outside `STRATEGIES`; a workout-fit factor marks
-  down, never excludes. `services` are admin only: story 12 must never expose them. nightly.yml's
+  down, never excludes. `services` are admin only; the public queue (#1071) never exposes them. nightly.yml's
   `call()` lists a 200 body with a top-level `skipped` as skipped, not ok.
 - **The queue page routes** (#1070, `watching_queue_admin_routes.py`, admin only, `install(app,
   QueueAdminDeps(registry))`; no job-token route): `/api/watching/queue` GET, `POST /recheck`, and
@@ -1073,6 +1073,16 @@ only while its item is public. Admin routes stay keyed by id.
   entry untouched; no TMDB token is 200 `skipped`. Swap = `candidate_entries` over the pool minus the log's
   excluded titles, then `pick_swap` (fits `slots_used`, not in any slot row); none is 409. `services` and
   `score` never reach a response.
+- **The public queue** (#1071, `public/queue.py`, route in `public/feeds.py`): `GET /api/public/queue` ->
+  `{entries}`, each exactly `{title, year, poster_url, media_type: film|show, state: up_next|watched|paused}`
+  from the slot's `snapshot` (status `open|watched|stopped`; `swapped`/`skipped` never shown), position
+  order, one statement. A slot with a `title_id` needs a public log title that is unlinked or linked to a
+  public item (mirrors the diary's `_VISIBLE`; `test_the_diary_and_the_queue_hide_the_same_titles` pins
+  both); no `title_id` (a `new` pick still `open`) shows; a carry or logged slot with none is hidden (ON DELETE SET NULL). The model is the privacy gate: no `services`, `reason`,
+  `score`, minutes, episodes, `slots_used`, `tmdb_id` or id. `queue` is in `item_slugs.RESERVED` and
+  `analytics.domain` PAGES; render.yaml has the one `/shelf/queue` rewrite. smoke.sh scans the body with
+  `QUEUE_PRIVATE_KEYS` (kept out of `PRIVATE_KEYS`, which scans bodies that legitimately carry `minutes`
+  and `score`).
 - **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
   registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
   failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);

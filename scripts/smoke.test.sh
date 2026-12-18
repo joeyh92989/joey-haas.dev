@@ -33,6 +33,12 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/public/status":
             kind, body = "application/json", STATUS
+        elif self.path == "/api/public/queue":
+            kind = "application/json"
+            try:
+                body = open(d + "/queue.body", "rb").read()
+            except FileNotFoundError:
+                body = b'{"entries":[]}'
         elif self.path == "/snapshot/status.json":
             kind = open(d + "/snap.type").read().strip()
             body = open(d + "/snap.body", "rb").read()
@@ -122,6 +128,21 @@ echo '{"label":"id","listings":1}' >"$tmp/snap.body"
 run_smoke idvalue
 expect idvalue "$snap_line" PASS
 expect idvalue "$api_line" PASS
+
+# 6. The public queue body: a clean one passes, each private key fails.
+queue_pass="public queue exposes no private fields"
+echo '{"entries":[{"title":"Dune","year":2021,"poster_url":null,"media_type":"film","state":"up_next"}]}' >"$tmp/queue.body"
+run_smoke queueclean
+expect queueclean "$queue_pass" PASS
+for key in services reason score minutes slots_used tmdb_id season episode episodes built_at id; do
+  echo "{\"entries\":[{\"title\":\"Dune\",\"$key\":1}]}" >"$tmp/queue.body"
+  run_smoke "queue$key"
+  expect "queue$key" "$queue_pass" FAIL
+done
+echo '{"entries":[{"title":"id","state":"up_next"}]}' >"$tmp/queue.body"
+run_smoke queuevalue
+expect queuevalue "$queue_pass" PASS
+rm -f "$tmp/queue.body"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures assertion(s) failed"
