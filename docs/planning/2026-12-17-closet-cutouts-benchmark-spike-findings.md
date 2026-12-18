@@ -59,8 +59,8 @@ BiRefNet at 25 a night is about 4 minutes). Memory is: BiRefNet's 12 GB peak lea
 
 ## What the renders show (my reading, for Joey to overrule)
 
-- All three cut the 20 photos without a gross failure: no empty or full-frame result.
-- `isnet-general-use` left a translucent patch in the body of one dark striped sweater
+- By the numbers all three cut the 20 photos without a gross failure: no empty or full-frame result.
+- `isnet-general-use` left a translucent patch in the dark lower body of one striped sweater (I looked closely at 3 of the 20 sheets)
   (visible on the light ground); the others did not.
 - `u2net` leaves a slightly lighter fringe on some edges; `birefnet-general-lite` has the
   crispest edges.
