@@ -445,6 +445,23 @@ def pack(carries: Sequence[Entry], candidates: Sequence[Entry]) -> list[Entry]:
     return chosen
 
 
+def pick_swap(
+    candidates: Sequence[Entry], slots_used: int, taken: set[Key]
+) -> Entry | None:
+    """The replacement for a queue entry that takes `slots_used` slots (#1070):
+    the first of `candidates` (best score first, as `candidate_entries` returns
+    them) that takes no more slots and is not in `taken` (the titles already
+    queued, and the ones the log has finished or is carrying). None when no one
+    fits, so a swap never makes the week longer."""
+    for entry in candidates:
+        if (
+            entry.slots_used <= slots_used
+            and (entry.media_type, entry.tmdb_id) not in taken
+        ):
+            return entry
+    return None
+
+
 def plan(
     titles: Sequence[LogTitle],
     pool: Sequence[PoolTitle],

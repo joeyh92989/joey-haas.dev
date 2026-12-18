@@ -111,6 +111,21 @@ queue is admin only: its `services` are never public. The pure steps (`classify`
 `candidate_entries`, `pack`) are tested without a database. Plan:
 `docs/planning/2026-12-17-watching-queue-build-design.md`.
 
+### Queue page routes (#1070)
+
+`watching_queue_admin_routes.py` serves the admin Queue page under `/api/watching/queue` (admin
+session only; no job-token route, so `JOB_ROUTES` is unchanged): `GET` (entries in position order,
+swapped and skipped hidden), `POST /recheck`, and `POST /{id}/watched`, `/stopped`, `/swap`, `/skip`.
+Watched and stopped log through `watch_log` under the title's row lock, like `POST /api/watch/log`
+(a show logs each planned episode in order); an entry that is not `open` is a 409, a refused log a
+422. `/recheck` makes one `TmdbSource.watch_providers` lookup per open entry (at most three, no
+transaction held) and rewrites `services`; a failed lookup leaves the entry unknown, and without a
+TMDB token it answers 200 `skipped`. A swap takes the best scored pool title that fits the entry's
+`slots_used` and is not queued or logged (`watching_queue.pick_swap`); none fits is a 409. `services`
+never appear in a response: an entry carries `available` (null until a re-check). Tests:
+`tests/test_watching_queue_admin.py`, `tests/test_tmdb_watch_providers.py`. Plan:
+`docs/planning/2026-12-17-watching-queue-page-design.md`.
+
 ## Closet week snapshot
 
 `closet/snapshot.py` (#982) loads everything the week planner reads for `first..last` in

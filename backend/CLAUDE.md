@@ -1061,6 +1061,18 @@ only while its item is public. Admin routes stay keyed by id.
   not read) with a `TV` strategy defined in the module, outside `STRATEGIES`; a workout-fit factor marks
   down, never excludes. `services` are admin only: story 12 must never expose them. nightly.yml's
   `call()` lists a 200 body with a top-level `skipped` as skipped, not ok.
+- **The queue page routes** (#1070, `watching_queue_admin_routes.py`, admin only, `install(app,
+  QueueAdminDeps(registry))`; no job-token route): `/api/watching/queue` GET, `POST /recheck`, and
+  `POST /{id}/watched|stopped|swap|skip`. Each action locks the slot row, 404s a missing id and 409s one
+  not `open`. Watched/stopped reuse `watch_routes._lock_item` / `_require_same_link` and `watch_log` (lock
+  the disc item, then the title; a show logs `episodes` from `season`/`episode`, rolling seasons by the
+  title's or the pool's `seasons`, and a title with no state becomes `watching` so next week carries it).
+  `/recheck` calls `release_transaction` before its (at most three) `watch_providers` lookups, rewrites
+  `services` from `POOL_SERVICES` and stamps `snapshot.availability_checked`: `available` is that stamp
+  present and `services` non-empty, `false` when empty, `null` with no stamp. A lookup failure keeps the
+  entry untouched; no TMDB token is 200 `skipped`. Swap = `candidate_entries` over the pool minus the log's
+  excluded titles, then `pick_swap` (fits `slots_used`, not in any slot row); none is 409. `services` and
+  `score` never reach a response.
 - **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
   registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
   failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);
