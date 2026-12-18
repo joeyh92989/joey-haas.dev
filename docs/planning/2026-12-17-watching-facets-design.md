@@ -25,8 +25,8 @@ Backend only. `shelf/facets.py` and `tests/test_facets.py`. No change to `source
   `tv_keywords`. Keywords: `keywords.keywords` (film), `keywords.results` (TV detail),
   `results` (bare TV keywords). This is test-side parsing; tmdb.py is untouched.
 - Map only strings present in those fixtures, to existing facets (no new facet words).
-- `Sci-Fi & Fantasy` maps to `science fiction` (one string, one facet; the fixture shows with
-  it are science fiction). `War & Politics` maps to `war`. `Action & Adventure` maps to the
+- `Sci-Fi & Fantasy` maps to `science fiction` only, because a row maps to one facet; fantasy
+  shows are read as science fiction as a result. `War & Politics` maps to `war`. `Action & Adventure` maps to the
   `adventure` form. `based on comic` and `based on video game` map to the `licensed` form,
   matching IGDB's `based on - ...`.
 - Left unmapped on purpose: Action, Drama, Family, Animation (no facet), and keywords that name
