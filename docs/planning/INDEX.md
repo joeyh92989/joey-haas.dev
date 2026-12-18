@@ -5,6 +5,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-18 | [3D bedroom: time-of-day lighting (#856)](2026-12-18-shelf3d-time-of-day-design.md) | design | active | #856 | #820 |
+| 2026-12-18 | [Watching queue: follow-ups from #1070 and #1071 (#1255)](2026-12-18-watching-queue-followups-design.md) | design | planned | #1255 | #933 |
 | 2026-12-17 | [Spike card: time-of-day light for the 3D bedroom, measured on a phone (#853)](2026-12-17-shelf3d-time-of-day-spike-card.md) | spike-card | planned | #853 | #820 |
 | 2026-12-17 | [Watching: record the TMDB fixtures and pin the provider ids (#1060, epic #933)](2026-12-17-watching-fixtures-design.md) | plan | active | #1060 | #933 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
