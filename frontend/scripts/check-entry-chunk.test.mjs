@@ -164,7 +164,10 @@ describe('check-entry-chunk', () => {
     ].map((m) => m[1])
     const publicPages = lazyPages.filter(
       (name) =>
-        !name.startsWith('Admin') && name !== 'PlayNext' && name !== 'WatchLog',
+        !name.startsWith('Admin') &&
+        name !== 'PlayNext' &&
+        name !== 'WatchLog' &&
+        name !== 'WatchQueue',
     )
     expect(publicPages.length).toBeGreaterThan(10)
     expect(PUBLIC_CHUNKS).toEqual(expect.arrayContaining(publicPages))
