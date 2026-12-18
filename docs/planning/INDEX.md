@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|
 | 2026-12-17 | [Spike card: time-of-day light for the 3D bedroom, measured on a phone (#853)](2026-12-17-shelf3d-time-of-day-spike-card.md) | spike-card | planned | #853 | #820 |
 | 2026-12-17 | [Watching: record the TMDB fixtures and pin the provider ids (#1060, epic #933)](2026-12-17-watching-fixtures-design.md) | plan | active | #1060 | #933 |
+| 2026-12-17 | [Watching: rate a few to start the profile (#1072, epic #933)](2026-12-17-watching-rate-a-few-design.md) | plan | active | #1072 | #933 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
