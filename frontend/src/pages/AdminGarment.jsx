@@ -11,6 +11,7 @@ import { apiFetch, errorMessage } from '../lib/api.js'
 import {
   garmentTitle,
   originalImage,
+  previewImageUrl,
   statLine,
   washThreshold,
 } from '../lib/closet.js'
@@ -20,6 +21,7 @@ import {
   canSwitchCutout,
   cutoutLine,
   cutoutState,
+  hasCutoutPreview,
   setCutout,
 } from '../lib/closetCutout.js'
 import {
@@ -73,6 +75,9 @@ export default function AdminGarment() {
   // The profile's wears before a wash, for the hint under the toggle. A quiet
   // read: no profile, no hint.
   const [thresholds, setThresholds] = useState(null)
+  // The off/rejected preview: keyed by its URL, so a new image or state asks
+  // again. `loaded` or `failed` (no stored bytes: a 404).
+  const [previewState, setPreviewState] = useState({ url: null, result: null })
 
   useEffect(() => {
     let live = true
@@ -104,6 +109,10 @@ export default function AdminGarment() {
     loadError = 'No garment has this id.'
   }
   const shownError = error ?? loadError
+  const previewUrl =
+    garment && hasCutoutPreview(garment) ? previewImageUrl(garment) : null
+  const previewResult =
+    previewUrl && previewState.url === previewUrl ? previewState.result : null
 
   async function save(body) {
     setBusy(true)
@@ -261,14 +270,35 @@ export default function AdminGarment() {
             type="button"
             className={chipBtn}
             aria-pressed={cutoutState(garment) === 'ready'}
-            disabled={busy || !canSwitchCutout(garment)}
+            disabled={
+              busy ||
+              !canSwitchCutout(garment) ||
+              (cutoutState(garment) === 'rejected' &&
+                previewResult === 'failed')
+            }
             aria-describedby="cutout-line"
             onClick={toggleCutout}
           >
             {adminCopy.closetCutout.label}
           </button>
+          {previewUrl && previewResult !== 'failed' && (
+            <img
+              src={previewUrl}
+              alt={adminCopy.closetCutout.previewAlt}
+              className="size-16 rounded-[4px] bg-(--cutout-chip) object-contain"
+              onLoad={() =>
+                setPreviewState({ url: previewUrl, result: 'loaded' })
+              }
+              onError={() =>
+                setPreviewState({ url: previewUrl, result: 'failed' })
+              }
+            />
+          )}
           <span id="cutout-line" className="muted" role="status">
-            {cutoutLine(garment)}
+            {cutoutLine(garment, {
+              previewShown: previewResult === 'loaded',
+              previewFailed: previewResult === 'failed',
+            })}
           </span>
         </p>
       )}

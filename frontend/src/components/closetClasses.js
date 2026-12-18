@@ -91,7 +91,7 @@ const CHIP_SMALL_BOARD_LIGHT =
  */
 export function cutoutImg(piece, inset = 'tile') {
   if (!isCutout(piece)) return ''
-  if (!isDarkGarment(piece.primary_hex)) return CUTOUT_FIT
+  if (!isDarkGarment(piece)) return CUTOUT_FIT
   return `${CUTOUT_FIT} ${CHIP_LOOK} ${CHIP_INSET[inset]} ${CHIP_LIGHT}${inset === 'tile' ? ` ${CHIP_SMALL_BOARD} ${CHIP_SMALL_BOARD_LIGHT}` : ''}`
 }
 

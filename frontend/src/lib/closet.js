@@ -6,7 +6,7 @@
 import { adminCopy } from '../content/adminCopy.js'
 import { API_URL, apiFetch } from './api.js'
 import { DAY, DENVER_TIME, WEEKDAY_LONG_DAY, denverDay } from './formatDate.js'
-import { originalImage } from './closetCutoutImage.js'
+import { originalImage, previewImage } from './closetCutoutImage.js'
 
 /** The grid/list choice, under the admin namespace like the shelf's own. */
 export const VIEW_PREF = 'shelf.admin.closet.view'
@@ -173,6 +173,12 @@ export {
  * shows the photo that the Cutout switch toggles for tiles and boards. */
 export function originalImageUrl(garment, options) {
   return imageUrl({ ...garment, image: originalImage(garment?.image) }, options)
+}
+
+/** `imageUrl` for the stored cutout's preview (an off or rejected cutout),
+ * keeping the `v=` cache key. Null for a garment without a photo. */
+export function previewImageUrl(garment) {
+  return imageUrl({ ...garment, image: previewImage(garment?.image) })
 }
 
 /**
