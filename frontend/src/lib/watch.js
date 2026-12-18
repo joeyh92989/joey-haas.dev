@@ -167,6 +167,63 @@ export async function setTitlePublic(titleId, isPublic) {
   return response.json()
 }
 
+/** Which titles the rate page lists, as [kind, label]. */
+export const RATE_KINDS = [
+  ['all', 'All'],
+  ['movie', 'Films'],
+  ['tv', 'Shows'],
+  ['disc', 'My discs'],
+]
+
+/**
+ * One page of titles still to rate (`/api/watching/rate`). Stored rows only.
+ *
+ * @param {string} kind  One of `RATE_KINDS`.
+ * @param {number} page  Zero-based.
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{cards: any[], has_more: boolean, pool_empty: boolean}>}
+ */
+export async function fetchRateList(kind, page, signal) {
+  const response = await apiFetch(
+    `/api/watching/rate?kind=${encodeURIComponent(kind)}&page=${page}`,
+    { signal },
+  )
+  if (!response.ok) throw new Error(await errorMessage(response))
+  return response.json()
+}
+
+/** The key a card goes by: a film and a show can share a TMDB id.
+ *
+ * @param {{media_type: string, tmdb_id: number}} card
+ */
+export function cardKey(card) {
+  return `${card.media_type}-${card.tmdb_id}`
+}
+
+/**
+ * Rates a title seen before the log, or clears its rating (`rating: null`).
+ * A refusal with a sentence is shown as is.
+ *
+ * @param {{media_type: string, tmdb_id: number, title: string, year: number | null, poster_url: string | null}} card
+ * @param {number | null} rating
+ */
+export async function rateTitle(card, rating) {
+  const response = await apiFetch('/api/watching/rate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      media_type: card.media_type,
+      tmdb_id: card.tmdb_id,
+      title: card.title,
+      year: card.year,
+      poster_url: card.poster_url,
+      rating,
+    }),
+  })
+  if (!response.ok) throw new Error(await saveError(response))
+  return response.json()
+}
+
 /** @param {Response} response */
 async function saveError(response) {
   const message = await errorMessage(response)

@@ -82,7 +82,10 @@ export const ADMIN_AREAS = [
     icon: '▷',
     home: '/admin/watching/log',
     description: 'films I log',
-    pages: [{ to: '/admin/watching/log', label: 'Film log' }],
+    pages: [
+      { to: '/admin/watching/log', label: 'Film log' },
+      { to: '/admin/watching/rate', label: 'Rate a few' },
+    ],
   },
   {
     key: 'closet',
