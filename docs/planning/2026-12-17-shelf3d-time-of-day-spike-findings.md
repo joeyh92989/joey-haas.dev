@@ -60,7 +60,7 @@ Both themes x four presets, desktop and phone viewport, in `/Users/joey-haas/she
 
 ## Phone run (Joey)
 
-Open `http://<mac-ip>:4853/shelf/3d?tod=1` on the phone (same Wi-Fi), tap each preset, wait
+Open `http://192.168.0.114:4853/shelf/3d?tod=1` on the phone (same Wi-Fi), tap each preset, wait
 about 12 s so the 10 s window fills, then read the overlay (tap "reset window" after a
 switch). Test both themes if time allows (the site's theme switch is in the menu).
 
