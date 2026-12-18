@@ -1,0 +1,82 @@
+---
+type: spike-findings
+status: planned
+issue: 853
+epic: 820
+kind: spike
+mode: auto
+---
+
+# Spike findings: time-of-day light for the 3D bedroom (#853)
+
+**Go or no-go: pending Joey's phone run.** The desktop numbers below show the presets add no
+measurable load on a desktop GPU; they say nothing about a phone.
+
+## What was built
+
+Branch `853-time-of-day-prototype` (commit `39d0b690`, pushed, never merged): a new
+`components/shelf3d/todPrototype.jsx` plus 8 changed lines in `RoomScene.jsx`, all behind
+`?tod=1` (without it nothing changes). Four presets (`?preset=morning|golden|dusk|night`)
+change only the sun's direction, colour and intensity, the window sky (gradient texture,
+blinds' glow) and the ambient (hemisphere light, environment intensity, background,
+exposure), mixed 75% toward the preset from the site theme's own colours. No light is added,
+removed or toggled, no material is replaced, so no shader recompiles. `?tod=1` pins the
+medium tier and renders continuously (the live canvas draws on demand with a 12 fps idle
+ticker, which would make any fps reading meaningless). The overlay shows the preset
+switcher, fps (average over the last 10 s), 1% low, draw calls and triangles (the whole
+frame, post-fx passes included), tier, pixel ratio and sample count, plus a "reset window"
+button. The prototype's looks are untuned: the sun angles and colours are a first guess.
+
+## Baseline
+
+Current `Shelf3D` chunk (production build, `VITE_DAILY_SALT=local`, main at `d1200708`):
+**1,112.82 kB raw, 317.19 kB gzip** (Vite's figure; 314,458 bytes at `gzip -9`).
+With the prototype: 1,117.70 kB, 319.28 kB gzip (+4.9 kB raw, +2.1 kB gzip).
+
+Desktop, headless Chromium on the Mac's GPU (ANGLE Metal, Apple M5 Pro), 1280x800,
+medium tier, dpr 1, 10 s window per preset, display capped at 60 Hz:
+
+| Preset | Theme | fps avg | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| morning | dark | 60.0 | 54.9 | 154 | 128,521 |
+| golden hour | dark | 60.0 | 55.6 | 154 | 128,521 |
+| dusk | dark | 60.0 | 55.6 | 154 | 128,521 |
+| night | dark | 60.0 | 55.6 | 154 | 128,521 |
+| morning | light | 60.0 | 56.5 | 154 | 128,521 |
+| golden hour | light | 60.0 | 54.3 | 154 | 128,521 |
+| dusk | light | 60.0 | 54.6 | 154 | 128,521 |
+| night | light | 60.0 | 54.6 | 154 | 128,521 |
+
+A phone-emulated page (iPhone 14 viewport, same GPU, dpr 1.5) read 148 calls and 127.5k
+triangles, 59.9 fps, 1% low 52.9 to 54.6. Draw calls and triangles do not change between
+presets (the same objects draw; only uniforms change). The fps is pinned at the display's
+60 Hz, so the desktop shows "no load found", not a ceiling. Whether the moved sun costs
+more on a phone (shadow map re-render each frame, 1024 px at medium) is the open question.
+
+## Screenshots
+
+Both themes x four presets, desktop and phone viewport, in `/Users/joey-haas/shelf3d-tod-853/`
+(`<desktop|phone>-<dark|light>-<preset>.png`; outside the repo, not committed).
+
+## Phone run (Joey)
+
+Open `http://192.168.0.114:4853/shelf/3d?tod=1` on the phone (same Wi-Fi), tap each preset, wait
+about 12 s so the 10 s window fills, then read the overlay (tap "reset window" after a
+switch). Test both themes if time allows (the site's theme switch is in the menu).
+
+| Preset | Theme | fps avg | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| morning | | | | | |
+| golden hour | | | | | |
+| dusk | | | | | |
+| night | | | | | |
+
+Gate (from the card): **go** if every preset averages at least 45 fps and no 1% low is under
+30; **no-go** if any preset averages under 45.
+
+## Recommendation
+
+Pending the phone numbers. The desktop run found nothing that argues against the lighting
+story: constant draw calls and triangles, and a chunk cost of about 2 kB gzip for the
+prototype's code. A second opinion on these findings is owed (Gemini quota resets
+2026-12-21) before the go or no-go is final.
