@@ -793,7 +793,11 @@ only while its item is public. Admin routes stay keyed by id.
   `physical_sources/release_rules.py` (owner-typed item dates carry no
   precision and compare by day).
 - **Play Next** scoring lives in `backend/shelf/picker.py`, pure and tested without
-  a database; `shelf/picker_routes.py` only loads rows and records events. The
+  a database; `shelf/picker_routes.py` only loads rows and records events. The watch
+  log's unlinked titles join the admin profile as `movie`/`tv` items
+  (`picker_routes.load_log_items`, never owned, so never picked; a disc-linked
+  film is read through its item; `dropped` weighs as `abandoned`); similarity
+  stays games-only and the public set never reads the log (#1067). The
   tuning points are `PICKER_WEIGHTS` and `MOOD_BUCKETS`. The buckets hold
   exact IGDB strings taken from the collection's own snapshots (genres and
   themes capitalised, keywords lower-case) — never typed from memory. Shown

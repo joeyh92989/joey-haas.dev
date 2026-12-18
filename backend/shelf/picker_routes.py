@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import random
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
@@ -24,11 +25,21 @@ from comics.store import load_holds_many
 from continuing import ContinuingCard, build_continuing
 from core.auth import require_admin
 from core.deps import get_session
-from models import Item, ItemStatus, ItemType, OwnedFormat, PickAction, PickEvent
+from models import (
+    Item,
+    ItemStatus,
+    ItemType,
+    OwnedFormat,
+    PickAction,
+    PickEvent,
+    Watch,
+    WatchTitle,
+)
 from shelf import playthroughs as playthroughs
 from shelf.facets import snapshot_tags
 from shelf.picker import PickerEvent, PickerItem, PickRequest, PlayRecord, recommend
 from shelf.playthroughs import Run, runs_with_journal
+from watch_log import progress_count
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +138,7 @@ def to_picker_item(
     play: PlayRecord | None = None,
     read_marks: int = 0,
     held: list[dict] | None = None,
+    seen_before: bool = False,
 ) -> PickerItem:
     """A row as picker's plain data, reading the snapshot defensively.
 
@@ -135,7 +147,9 @@ def to_picker_item(
     Pick it back up and a stalled game's start. `play` is the item's whole
     record (load_play_records), for the engine's weights. `held` is a comic's
     owned volumes' `held_ranges` (load_holds_many); a comic passed without it
-    counts only its loose issues.
+    counts only its loose issues. `seen_before` is a linked film's title being
+    rated with no dated watch: its item stays `backlog`, so it is read as
+    `finished` here (an abandoned or finished item keeps its own status).
     """
     snapshot = item.source_metadata or {}
     issues_owned_count = issues_read = issues_span = None
@@ -157,7 +171,12 @@ def to_picker_item(
         id=str(item.id),
         title=item.title,
         type=item.type.value,
-        status=item.status.value,
+        status=(
+            "finished"
+            if seen_before
+            and item.status not in (ItemStatus.FINISHED, ItemStatus.ABANDONED)
+            else item.status.value
+        ),
         owned=item.owned_format != OwnedFormat.NONE,
         rating=item.rating,
         favorite=item.favorite,
@@ -197,6 +216,136 @@ def to_picker_item(
         runtime_minutes=_number(snapshot.get("runtime_minutes")),
         play=play,
     )
+
+
+def _season_counts(snapshot: dict) -> dict[int, int]:
+    """{season: episode count} from the snapshot's `seasons`, specials left out."""
+    seasons = snapshot.get("seasons")
+    counts: dict[int, int] = {}
+    for entry in seasons if isinstance(seasons, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        number, count = entry.get("season_number"), entry.get("episode_count")
+        if isinstance(number, int) and isinstance(count, int) and number > 0:
+            counts[number] = count
+    return counts
+
+
+def _state_status(title: WatchTitle, watches: Sequence[Watch]) -> str:
+    """The picker status of a log title: a show's `dropped` is `abandoned`; a
+    seen-before title is `finished`, so it carries the finished weight."""
+    if title.media_type == "tv":
+        if title.state is not None:
+            return {"dropped": "abandoned", "watching": "active"}.get(
+                title.state, title.state
+            )
+        if title.seen_before:
+            return "finished"
+        return "active" if watches else "backlog"
+    if title.seen_before or any(watch.minutes_in is None for watch in watches):
+        return "finished"
+    return "paused" if watches else "backlog"
+
+
+def to_log_picker_item(title: WatchTitle, watches: Sequence[Watch]) -> PickerItem:
+    """A watch-log title as picker's plain data (#1067).
+
+    Never owned, so no strategy pool holds it: it is taste, not a candidate.
+    The facets are the TMDB snapshot's, through the same `snapshot_tags`.
+    """
+    snapshot = title.snapshot or {}
+    status = _state_status(title, watches)
+    is_tv = title.media_type == "tv"
+    dates = sorted(watch.watched_on for watch in watches)
+    if status == "finished" and is_tv:
+        finished_at = dates[-1] if dates else None
+    elif status == "finished":
+        done = [w.watched_on for w in watches if w.minutes_in is None]
+        finished_at = max(done) if done else None
+    else:
+        finished_at = None
+    episodes_watched = episodes_total = None
+    if is_tv:
+        counts = _season_counts(snapshot)
+        logged = [
+            (w.season, w.episode)
+            for w in watches
+            if w.season is not None and w.episode is not None
+        ]
+        episodes_watched = progress_count(logged, counts)
+        total = _number(snapshot.get("number_of_episodes"))
+        episodes_total = int(total or 0) or sum(counts.values()) or None
+    return PickerItem(
+        id=str(title.id),
+        title=title.title,
+        type=title.media_type,
+        status=status,
+        owned=False,
+        rating=title.rating,
+        favorite=False,
+        pinned=False,
+        external_id=None,
+        year=title.year,
+        cover_url=title.poster_url,
+        platform_id=None,
+        platform=None,
+        creator=None,
+        genres=_strings(snapshot.get("genres")),
+        themes=(),
+        keywords=_strings(snapshot.get("keywords")),
+        game_modes=(),
+        player_perspectives=(),
+        similar_games=(),
+        community_score=_community_score("tmdb", snapshot),
+        time_to_beat_hours=None,
+        release_date=None,
+        acquired_at=None,
+        started_at=dates[0] if dates else None,
+        finished_at=finished_at,
+        source="tmdb",
+        tags=snapshot_tags(snapshot),
+        runtime_minutes=_number(
+            snapshot.get("episode_runtime_minutes" if is_tv else "runtime_minutes")
+        ),
+        episodes_watched=episodes_watched,
+        episodes_total=episodes_total,
+    )
+
+
+async def load_seen_before_item_ids(session: AsyncSession) -> set[uuid.UUID]:
+    """Items whose linked watch title is seen-before (rated, no dated watch)."""
+    found = await session.execute(
+        select(WatchTitle.item_id).where(
+            WatchTitle.item_id.is_not(None), WatchTitle.seen_before.is_(True)
+        )
+    )
+    return {item_id for item_id in found.scalars() if item_id is not None}
+
+
+async def load_log_items(session: AsyncSession) -> list[PickerItem]:
+    """The watch log's titles as picker items, for the admin taste profile.
+
+    A film linked to a disc is left out: its item already carries the status,
+    rating and facets, and reading both would count it twice (spike decision
+    4). A title whose disc was deleted has no link left and is read again.
+    """
+    titles = list(
+        (
+            await session.execute(
+                select(WatchTitle).where(WatchTitle.item_id.is_(None))
+            )
+        ).scalars()
+    )
+    if not titles:
+        return []
+    by_title: dict[uuid.UUID, list[Watch]] = {}
+    for watch in (
+        await session.execute(
+            select(Watch).where(Watch.title_id.in_([t.id for t in titles]))
+        )
+    ).scalars():
+        by_title.setdefault(watch.title_id, []).append(watch)
+    return [to_log_picker_item(t, by_title.get(t.id, [])) for t in titles]
 
 
 def play_record(runs: list[tuple[Run, int, int, date | None]]) -> PlayRecord:
@@ -299,6 +448,8 @@ async def pick_next(
         )
         for event in event_rows
     ]
+    log_items = await load_log_items(session)
+    seen_before = await load_seen_before_item_ids(session)
     request = PickRequest(
         type=payload.type,
         size=payload.size,
@@ -313,9 +464,11 @@ async def pick_next(
                 *open_runs.get(row.id, (None, 0, None)),
                 play=plays.get(row.id),
                 held=held_ranges(holds.get(row.id)),
+                seen_before=row.id in seen_before,
             )
             for row in rows
-        ],
+        ]
+        + log_items,
         events,
         request,
         now,

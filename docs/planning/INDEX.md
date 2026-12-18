@@ -164,6 +164,7 @@
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | done | #1065 | #933 |
 | 2026-12-17 | [Watching: film and TV facets (#1066)](2026-12-17-watching-facets-design.md) | design | done | #1066 | #933 |
 | 2026-12-17 | [Watching: the streaming pool job (#1068)](2026-12-17-watching-pool-design.md) | design | done | #1068 | #933 |
+| 2026-12-17 | [Watching: films and TV in the admin taste profile](2026-12-17-watching-taste-profile-design.md) | design | done | #1067 | #933 |
 | 2026-12-17 | [Watching: TV titles and progress (#1064, epic #933, story 5)](2026-12-17-watching-tv-titles-design.md) | design | done | #1064 | #933 |
 | 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |
 | 2026-12-14 | [Watching: log a film by search, the admin log page, and the source credit](2026-12-14-watch-log-page-design.md) | plan | done | #1062 | #933 |

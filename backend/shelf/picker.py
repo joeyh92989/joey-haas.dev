@@ -397,6 +397,7 @@ TYPE_SUFFIX = {
     "game": "the game",
     "comic": "the comic",
     "movie": "the film",
+    "tv": "the show",
     "boardgame": "the board game",
 }
 
