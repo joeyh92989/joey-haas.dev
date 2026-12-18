@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1254
 issue: 1071
 epic: 933
 kind: UI feature (public GET, public page, route gates)
