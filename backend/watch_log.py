@@ -148,7 +148,7 @@ def next_episode(
     season, episode = top
     if season_counts is None or episode < season_counts.get(season, episode + 1):
         return (season, episode + 1)
-    return (season + 1, 1) if season + 1 in season_counts else None
+    return (season + 1, 1) if season_counts.get(season + 1, 0) > 0 else None
 
 
 def progress_count(

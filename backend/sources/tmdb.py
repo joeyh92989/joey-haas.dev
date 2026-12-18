@@ -184,9 +184,8 @@ class TmdbSource:
         runtime exists, season 1 is fetched once for its episode runtimes."""
         payload = await self._get(f"/tv/{external_id}", tmdb_tv.DETAIL_PARAMS)
         season = None
-        if tmdb_tv.episode_runtime(payload) is None and tmdb_tv.regular_seasons(
-            payload
-        ):
-            first = tmdb_tv.regular_seasons(payload)[0]["season_number"]
+        seasons = tmdb_tv.regular_seasons(payload)
+        if tmdb_tv.episode_runtime(payload) is None and seasons:
+            first = seasons[0]["season_number"]
             season = await self._get(f"/tv/{external_id}/season/{first}", {})
         return tmdb_tv.parse_detail(payload, season)

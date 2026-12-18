@@ -1,7 +1,9 @@
 """The watch log's one writer (#1061): its pure rules, and how it keeps a
 linked disc's playthroughs and rating in step."""
 
+import json
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
@@ -10,6 +12,7 @@ import shelf.playthroughs as pt
 import watch_log as wl
 from models import Item, ItemStatus, ItemType, Playthrough, Watch, WatchTitle
 
+FIXTURES = Path(__file__).parent / "fixtures" / "watching"
 TODAY = date(2026, 12, 14)
 D1 = date(2026, 11, 1)
 D2 = date(2026, 12, 1)
@@ -593,6 +596,17 @@ def test_next_episode_starts_at_the_first_and_skips_specials():
 def test_next_episode_rolls_to_the_next_season_and_ends():
     assert wl.next_episode([(1, 3)], COUNTS) == (2, 1)
     assert wl.next_episode([(2, 2)], COUNTS) is None
+
+
+def test_an_empty_trailing_season_is_not_a_next_season():
+    raw = json.loads((FIXTURES / "detail_tv_severance.json").read_text())
+    counts = {
+        s["season_number"]: s["episode_count"]
+        for s in raw["seasons"]
+        if s["season_number"] > 0
+    }
+    assert counts[3] == 0
+    assert wl.next_episode([(2, 10)], counts) is None
 
 
 def test_progress_count_is_the_position_of_the_highest_episode():
