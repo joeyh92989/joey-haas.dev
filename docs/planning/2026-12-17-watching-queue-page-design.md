@@ -1,7 +1,7 @@
 ---
 type: design
 status: done
-pr: 1250
+pr: 1252
 issue: 1070
 epic: 933
 kind: UI feature (backend routes, admin page)
