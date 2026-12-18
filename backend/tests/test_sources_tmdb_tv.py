@@ -21,6 +21,7 @@ def test_search_maps_rows():
     assert first.external_id == "100088"
     assert first.title == "The Last of Us"
     assert first.year == 2023
+    assert first.thumbnail_url is not None
     assert first.thumbnail_url.endswith("/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg")
     assert len(rows) <= 10
 
