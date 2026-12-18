@@ -5,6 +5,7 @@ import { planBookcase } from './buildBookcase.js'
 import {
   buildCaseRig,
   caseGoals,
+  clipWanted,
   stepCaseMotion,
   dimFor,
   FINISHED_DIM,
@@ -156,6 +157,32 @@ describe('restPose', () => {
     expect(mid).toBeLessThan(hoverQ.angleTo(new THREE.Quaternion()))
     restPose(e, { pop: 1, out: 1 }, p, q)
     expect(q.angleTo(new THREE.Quaternion())).toBeCloseTo(0)
+  })
+
+  it('a leaning end case yaws after it leans (Ry after Rz), turned about pivotX', () => {
+    // The plan's row ends lean only when a row has room, so lean one by hand.
+    const lean = { ...entry, tilt: 0.08 }
+    const { slide, turn } = hoverTarget(1, 'switch')
+    restPose(lean, { pop: 1 }, p, q)
+    const up = new THREE.Vector3(0, 1, 0)
+    const lean1 = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      -lean.tilt,
+    )
+    const yaw1 = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      turn,
+    )
+    const want = up.clone().applyQuaternion(lean1).applyQuaternion(yaw1)
+    const got = up.clone().applyQuaternion(q)
+    expect(got.distanceTo(want)).toBeLessThan(1e-9)
+    const swapped = up.clone().applyQuaternion(yaw1).applyQuaternion(lean1)
+    expect(got.distanceTo(swapped)).toBeGreaterThan(1e-3)
+    // Turned about the left edge, not about its own centre.
+    const dx = lean.home[0] - lean.pivotX
+    expect(p.x).toBeCloseTo(lean.pivotX + dx * Math.cos(turn))
+    expect(p.z).toBeCloseTo(lean.home[2] + slide - dx * Math.sin(turn))
+    expect(Math.abs(p.x - lean.home[0])).toBeGreaterThan(1e-3)
   })
 
   it('a pick brings the case all the way out of its slot', () => {
@@ -414,5 +441,30 @@ describe('stepCaseMotion', () => {
     const goals = caseGoals({ active: true, selected: true })
     expect(stepCaseMotion(m, goals, 1 / 60, true)).toBe(true)
     expect(m.fly).toBe(1)
+  })
+})
+
+describe('clipWanted', () => {
+  const plan = planBookcase(items)
+  const sw = plan.entries.find((e) => e.kind === 'switch' && e.mode === 'stand')
+  const n64 = plan.entries.find((e) => e.kind === 'n64')
+
+  it('keeps a turned thin case clipped past fly 0.2, until it is square', () => {
+    expect(clipWanted(sw, { fly: 0 })).toBe(true)
+    expect(clipWanted(sw, { fly: 0.2 })).toBe(true)
+    expect(clipWanted(sw, { fly: 0.3 })).toBe(true)
+    expect(clipWanted(sw, { fly: 0.41 })).toBe(true)
+    expect(clipWanted(sw, { fly: 0.5 })).toBe(false)
+    expect(clipWanted(sw, { fly: 1 })).toBe(false)
+  })
+
+  it('leaves an N64 as before: off from fly 0.2', () => {
+    expect(clipWanted(n64, { fly: 0.19 })).toBe(true)
+    expect(clipWanted(n64, { fly: 0.2 })).toBe(false)
+    expect(clipWanted(n64, { fly: 1 })).toBe(false)
+  })
+
+  it('is off for a case on show flight', () => {
+    expect(clipWanted({ ...sw, mode: 'easel' }, { fly: 0.5 })).toBe(false)
   })
 })

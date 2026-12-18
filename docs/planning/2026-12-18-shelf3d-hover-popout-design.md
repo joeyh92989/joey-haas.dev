@@ -48,7 +48,7 @@ The select flight starts from the hovered pose, so `out`/`turn` must blend conti
 
 Numbers measured go in the table below.
 
-Measured at 1280x800, `?quality=high`, whole room, headless Chromium (SwiftShader), a middle case of each
+Measured at 1280x800, `?quality=high`, whole room only (the section views were not measured), headless Chromium (SwiftShader), a middle case of each
 kind. Projected corner displacement is the mean over the box's 8 corners between the rest pose and the
 hovered pose, in screen px; "new area" is the hovered bounding box not covered by the rest bounding box;
 width is the projected box width (the cover face turning into view widens it).
@@ -63,6 +63,13 @@ Alternative tried: a plain slide of 1.2 units (12 cm), no turn: mean shift 16.8 
 1200 px², width unchanged (25 px). The new area is the same as the turn's, but the case only moves along
 its spine, leaving the cover hidden, and it pokes 12 cm out of the shelf. **Chosen: the turn** (about 7.6x today's new area on a Switch, 1.8x the N64's 672 px², and the cover shows). A
 screenshot of both hovered cases showed the turned case clear of its right neighbour (the clip) and unbroken.
+
+## Known limits
+
+- The front of a deeper-set case swings left past its left neighbour, up to about 0.035 units at full
+  hover, for 1 in 13 cases. Not clipped.
+- Hover may stick on the discarded back of the turned case (the hit area behind the yawed shell). It may
+  relate to #1264.
 
 ## Tasks
 

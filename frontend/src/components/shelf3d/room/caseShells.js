@@ -63,7 +63,8 @@ export function hoverTarget(pop = 1, kind = 'n64') {
     kind === 'switch' || kind === 'switch2'
       ? THIN_HOVER
       : { slide: HOVER_SLIDE, turn: 0 }
-  return { slide: slide * pop, turn: turn * pop + 0 }
+  // `|| 0` turns the -0 of a zero turn (0 * negative) into 0.
+  return { slide: slide * pop, turn: turn * pop || 0 }
 }
 
 /**
@@ -86,6 +87,22 @@ export function flightPhases(fly) {
  */
 export function flightFor(mode, fly) {
   return mode === 'stand' ? flightPhases(fly) : { out: 0, move: smooth(fly) }
+}
+
+/**
+ * Whether a moving case's cut against its right-hand neighbour is on. A thin
+ * stand-up case stays cut while it is yawed (`out` under 1: hovered, or coming
+ * out of its slot); once square it is off, as on the show flight. Every other
+ * case is cut only for the first 0.2 of a flight.
+ *
+ * @param {{ mode: string, kind: string }} entry
+ * @param {{ fly: number }} motion
+ */
+export function clipWanted(entry, { fly }) {
+  const thin =
+    entry.mode === 'stand' &&
+    (entry.kind === 'switch' || entry.kind === 'switch2')
+  return thin ? flightFor(entry.mode, fly).out < 1 : fly < 0.2
 }
 
 /**
@@ -193,11 +210,7 @@ export function restPose(
     const yaw = turn * (1 - out)
     // Turned about the left edge's vertical line (through the case's depth centre).
     const dx = hx - entry.pivotX
-    position.set(
-      entry.pivotX + dx * Math.cos(yaw),
-      hy,
-      z - dx * Math.sin(yaw),
-    )
+    position.set(entry.pivotX + dx * Math.cos(yaw), hy, z - dx * Math.sin(yaw))
     quaternion.setFromAxisAngle(Y, yaw)
     quaternion.multiply(_tilt.setFromAxisAngle(Z, -entry.tilt))
   } else {

@@ -17,6 +17,7 @@ import { createLabel } from './room/hitProxies.js'
 import {
   buildCaseRig,
   caseGoals,
+  clipWanted,
   flightFor,
   restPose,
   showFrame,
@@ -624,7 +625,7 @@ export function MovingCase({
     }
     group.position.copy(_pos)
     group.quaternion.copy(_quat)
-    const clip = m.fly < 0.2
+    const clip = clipWanted(entry, m)
     if (clipOn.current !== clip) {
       clipOn.current = clip
       own.updateClip(clip)
