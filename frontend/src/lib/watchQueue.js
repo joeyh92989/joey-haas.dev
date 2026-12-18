@@ -37,6 +37,8 @@ const CONFLICT = 'That entry has changed. Reload the queue and try again.'
  * @property {string} reason
  * @property {'open' | 'watched' | 'stopped'} status
  * @property {boolean | null} available
+ * @property {string | null} title_id The Film log title, null until there is one.
+ * @property {boolean | null} title_public Whether that title is public; null with no title.
  */
 
 /**

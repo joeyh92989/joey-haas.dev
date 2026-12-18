@@ -5,6 +5,7 @@ TMDB is a MockTransport over the recorded watch/providers fixtures, never the
 network; no model call.
 """
 
+import asyncio
 import json
 import uuid
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import watching_queue_routes as queue_routes
 from core.auth import JOB_ROUTES
 from models import ItemType, StreamingPool, Watch, WatchQueueSlot, WatchTitle
 from shelf import playthroughs
@@ -28,6 +30,7 @@ from tests.test_sources_tmdb import _config
 from tests.test_watching_queue import _entry
 from watching_queue import pick_swap
 from watching_queue_admin_routes import QueueAdminDeps, install
+from watching_queue_routes import QueueDeps
 
 FIXTURES = Path(__file__).parent / "fixtures" / "watching"
 BUILT = datetime(2026, 12, 21, 12, tzinfo=UTC)
@@ -50,11 +53,12 @@ def _tmdb(monkeypatch, handler, token: str | None = "test-token") -> TmdbSource:
 
 
 @asynccontextmanager
-async def _client(factory, source=None, signed_in=True):
+async def _client(factory, source=None, signed_in=True, queue=None):
     app = FastAPI()
     app.state.session_factory = factory
     registry = {ItemType.MOVIE: source} if source else {}
     install(app, QueueAdminDeps(registry=registry))
+    queue_routes.install(app, queue or QueueDeps())
     if signed_in:
 
         @app.middleware("http")
@@ -506,3 +510,238 @@ async def test_swap_with_nothing_that_fits_is_a_409_and_changes_nothing(
     async with f() as session:
         count = len(list(await session.scalars(select(WatchQueueSlot))))
     assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_swap_is_a_409_while_the_queue_lock_is_held(sessionmaker_for_test):
+    f = sessionmaker_for_test
+    old = await _slot(f, 1, "movie", 120, slots_used=1)
+    await _pool(f, [("movie", 121, 9.0, {"runtime_minutes": 50}, ["prime"])])
+    queue = QueueDeps()
+    async with _client(f, queue=queue) as client:
+        async with queue.lock:
+            response = await client.post(f"/api/watching/queue/{old}/swap")
+        assert response.status_code == 409
+        assert response.json()["detail"] == (
+            "The queue is being rebuilt or swapped; try again."
+        )
+        assert (await _row(f, old)).status == "open"
+        assert (await client.post(f"/api/watching/queue/{old}/swap")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_the_build_job_is_a_409_while_a_swap_holds_the_lock(
+    sessionmaker_for_test,
+):
+    queue = QueueDeps()
+    async with _client(sessionmaker_for_test, queue=queue) as client, queue.lock:
+        response = await client.post("/api/watching/jobs/queue")
+    assert response.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_two_concurrent_swaps_never_pick_the_same_title(sessionmaker_for_test):
+    f = sessionmaker_for_test
+    first = await _slot(f, 1, "movie", 130, slots_used=1)
+    second = await _slot(f, 2, "movie", 131, slots_used=1)
+    await _pool(f, [("movie", 132, 9.0, {"runtime_minutes": 50}, ["prime"])])
+    async with _client(f) as client:
+        responses = await asyncio.gather(
+            client.post(f"/api/watching/queue/{first}/swap"),
+            client.post(f"/api/watching/queue/{second}/swap"),
+        )
+    assert sorted(r.status_code for r in responses) == [200, 409]
+    busy = next(r for r in responses if r.status_code == 409)
+    assert busy.json()["detail"] == "The queue is being rebuilt or swapped; try again."
+    async with f() as session:
+        picked = list(
+            await session.scalars(
+                select(WatchQueueSlot).where(WatchQueueSlot.tmdb_id == 132)
+            )
+        )
+    assert len(picked) == 1
+
+
+# --- reason after a re-check ------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_recheck_rebuilds_a_new_picks_reason_and_leaves_carries(
+    sessionmaker_for_test, monkeypatch
+):
+    f = sessionmaker_for_test
+    now_gone = await _slot(
+        f, 1, "movie", 140, services=["hbo_max"], reason="On hbo max; 90 minutes"
+    )
+    now_on = await _slot(
+        f, 2, "tv", 12, services=[], reason="In the pool; starts at S1E1"
+    )
+    carry = await _slot(
+        f,
+        3,
+        "movie",
+        141,
+        kind="carry",
+        reason="Stopped 30 minutes in; 90 minutes in all",
+    )
+    source = _tmdb(
+        monkeypatch,
+        _providers_handler(
+            {
+                140: {"id": 140, "results": {"US": {"rent": []}}},
+                12: _recorded("providers_the_boys"),
+                141: {"id": 141, "results": {"US": {"rent": []}}},
+            }
+        ),
+    )
+    async with _client(f, source) as client:
+        await client.post("/api/watching/queue/recheck")
+    assert (await _row(f, now_gone)).reason == ("Not on your services now; 90 minutes")
+    assert (await _row(f, now_on)).reason == "On prime; starts at S1E1"
+    assert (await _row(f, carry)).reason == "Stopped 30 minutes in; 90 minutes in all"
+
+
+# --- episodes logged since the build ----------------------------------------------
+
+
+async def _show_pool_and_slot(f, tmdb_id, episodes=3):
+    await _pool(
+        f,
+        [
+            (
+                "tv",
+                tmdb_id,
+                7.0,
+                {"seasons": [{"season_number": 1, "episode_count": 5}]},
+                ["prime"],
+            )
+        ],
+    )
+    return await _slot(
+        f,
+        1,
+        "tv",
+        tmdb_id,
+        season=1,
+        episode=1,
+        episodes=episodes,
+        snapshot={"title": "Show"},
+    )
+
+
+async def _log_episodes(f, tmdb_id, pairs):
+    async with f() as session:
+        title = WatchTitle(media_type="tv", tmdb_id=tmdb_id, title="Show")
+        session.add(title)
+        await session.flush()
+        for season, episode in pairs:
+            session.add(
+                Watch(
+                    title_id=title.id,
+                    watched_on=date(2026, 12, 1),
+                    season=season,
+                    episode=episode,
+                )
+            )
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_watched_skips_episodes_already_logged_since_the_build(
+    sessionmaker_for_test,
+):
+    f = sessionmaker_for_test
+    slot = await _show_pool_and_slot(f, 150)
+    await _log_episodes(f, 150, [(1, 1), (1, 3)])
+    async with _client(f) as client:
+        response = await client.post(
+            f"/api/watching/queue/{slot}/watched", json={"watched_on": "2026-12-02"}
+        )
+    assert response.status_code == 200
+    _, watches = await _logged(f, "tv", 150)
+    assert sorted((w.season, w.episode) for w in watches) == [(1, 1), (1, 2), (1, 3)]
+    assert (await _row(f, slot)).status == "watched"
+
+
+@pytest.mark.asyncio
+async def test_watched_with_every_episode_already_logged_logs_nothing_and_closes(
+    sessionmaker_for_test,
+):
+    f = sessionmaker_for_test
+    slot = await _show_pool_and_slot(f, 151, episodes=2)
+    await _log_episodes(f, 151, [(1, 1), (1, 2)])
+    async with _client(f) as client:
+        response = await client.post(
+            f"/api/watching/queue/{slot}/watched",
+            json={"watched_on": "2026-12-02", "note": "Late"},
+        )
+    assert response.status_code == 200
+    _, watches = await _logged(f, "tv", 151)
+    assert len(watches) == 2 and all(w.note is None for w in watches)
+    assert (await _row(f, slot)).status == "watched"
+
+
+# --- title_id and title_public ----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_entries_carry_the_log_titles_id_and_visibility(sessionmaker_for_test):
+    f = sessionmaker_for_test
+    none = await _slot(f, 1, "movie", 160)
+    private = await _slot(f, 2, "movie", 161)
+    public = await _slot(f, 3, "movie", 162)
+    async with f() as session:
+        a = WatchTitle(media_type="movie", tmdb_id=161, title="P", is_public=False)
+        b = WatchTitle(media_type="movie", tmdb_id=162, title="Q", is_public=True)
+        session.add_all([a, b])
+        await session.commit()
+        ids = {161: a.id, 162: b.id}
+    async with _client(f) as client:
+        entries = {
+            e["id"]: e
+            for e in (await client.get("/api/watching/queue")).json()["entries"]
+        }
+        skipped = await client.post(f"/api/watching/queue/{public}/skip")
+    assert (entries[str(none)]["title_id"], entries[str(none)]["title_public"]) == (
+        None,
+        None,
+    )
+    assert (
+        entries[str(private)]["title_id"],
+        entries[str(private)]["title_public"],
+    ) == (
+        str(ids[161]),
+        False,
+    )
+    assert (entries[str(public)]["title_id"], entries[str(public)]["title_public"]) == (
+        str(ids[162]),
+        True,
+    )
+    assert skipped.json()["title_public"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_watched_entry_reports_its_new_private_title(sessionmaker_for_test):
+    f = sessionmaker_for_test
+    slot = await _slot(f, 1, "movie", 170)
+    async with _client(f) as client:
+        body = (
+            await client.post(
+                f"/api/watching/queue/{slot}/watched", json={"watched_on": "2026-12-01"}
+            )
+        ).json()
+    title, _ = await _logged(f, "movie", 170)
+    assert (body["title_id"], body["title_public"]) == (str(title.id), False)
+
+
+@pytest.mark.asyncio
+async def test_a_swap_works_right_after_a_nothing_fits_409(sessionmaker_for_test):
+    f = sessionmaker_for_test
+    old = await _slot(f, 1, "movie", 180, slots_used=1)
+    await _pool(f, [("movie", 181, 9.0, {"runtime_minutes": 170}, ["prime"])])
+    async with _client(f) as client:
+        assert (await client.post(f"/api/watching/queue/{old}/swap")).status_code == 409
+        await _pool(f, [("movie", 182, 8.0, {"runtime_minutes": 50}, ["prime"])])
+        response = await client.post(f"/api/watching/queue/{old}/swap")
+    assert response.status_code == 200
+    assert response.json()["tmdb_id"] == 182

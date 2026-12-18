@@ -117,12 +117,12 @@ queue is admin only: its `services` are never public. The pure steps (`classify`
 session only; no job-token route, so `JOB_ROUTES` is unchanged): `GET` (entries in position order,
 swapped and skipped hidden), `POST /recheck`, and `POST /{id}/watched`, `/stopped`, `/swap`, `/skip`.
 Watched and stopped log through `watch_log` under the title's row lock, like `POST /api/watch/log`
-(a show logs each planned episode in order); an entry that is not `open` is a 409, a refused log a
+(a show logs each planned episode in order, less any the title already has a watch row for); an entry that is not `open` is a 409, a refused log a
 422. `/recheck` makes one `TmdbSource.watch_providers` lookup per open entry (at most three, no
-transaction held) and rewrites `services`; a failed lookup leaves the entry unknown, and without a
+transaction held) and rewrites `services` (a new pick's `reason` is rebuilt from them by `watching_queue.reason_for`: "On ..." or "Not on your services now"; carries keep theirs); a failed lookup leaves the entry unknown, and without a
 TMDB token it answers 200 `skipped`. A swap takes the best scored pool title that fits the entry's
-`slots_used` and is not queued or logged (`watching_queue.pick_swap`); none fits is a 409. `services`
-never appear in a response: an entry carries `available` (null until a re-check). Tests:
+`slots_used` and is not queued or logged (`watching_queue.pick_swap`); none fits is a 409; it holds the queue-build lock for its whole run, so a swap during a build or another swap is a 409 too. `services`
+never appear in a response: an entry carries `available` (null until a re-check), and `title_id` / `title_public` (the log title's id and visibility, null until it exists; admin route only). Tests:
 `tests/test_watching_queue_admin.py`, `tests/test_tmdb_watch_providers.py`. Plan:
 `docs/planning/2026-12-17-watching-queue-page-design.md`.
 

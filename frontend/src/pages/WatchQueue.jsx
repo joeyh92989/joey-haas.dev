@@ -9,6 +9,7 @@ import QueueRow from '../components/watch/QueueRow.jsx'
 import QueueWrapUp from '../components/watch/QueueWrapUp.jsx'
 import { ACTION_ERROR } from '../content/status.js'
 import { DAY } from '../lib/formatDate.js'
+import { setTitlePublic } from '../lib/watch.js'
 import {
   SLOTS_TOTAL,
   buildWatchedBody,
@@ -182,6 +183,21 @@ export default function WatchQueue() {
     })
   }
 
+  /** Sets an entry's log title public or private, on a click only. */
+  async function togglePublic(entry, isPublic) {
+    const answer = await setTitlePublic(entry.title_id, isPublic)
+    setQueue(
+      (old) =>
+        old && {
+          ...old,
+          entries: old.entries.map((e) =>
+            e.id === entry.id ? { ...e, title_public: answer.is_public } : e,
+          ),
+        },
+    )
+    return answer
+  }
+
   const entries = queue?.entries ?? []
   const total = queue?.slots_total ?? SLOTS_TOTAL
   const used = queue?.slots_used ?? 0
@@ -234,6 +250,7 @@ export default function WatchQueue() {
                 onStopped={stopped}
                 onSwap={swap}
                 onSkip={skip}
+                onTogglePublic={togglePublic}
               />
             ))}
             {open > 0 && (

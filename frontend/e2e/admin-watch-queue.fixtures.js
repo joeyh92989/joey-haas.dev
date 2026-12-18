@@ -23,6 +23,8 @@ const ROWS = () => [
     reason: 'Carry-over: stopped 40 minutes in; 119 minutes in all',
     status: 'open',
     available: null,
+    title_id: null,
+    title_public: null,
   },
   {
     id: 2,
@@ -41,6 +43,8 @@ const ROWS = () => [
     reason: 'Next up: S1E1',
     status: 'open',
     available: null,
+    title_id: null,
+    title_public: null,
   },
 ]
 
@@ -61,6 +65,8 @@ const SWAPPED = {
   reason: 'New pick: thriller, close to films you rated 8 or higher',
   status: 'open',
   available: null,
+  title_id: null,
+  title_public: null,
 }
 
 /**
