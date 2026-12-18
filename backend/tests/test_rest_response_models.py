@@ -39,6 +39,7 @@ NO_JSON_MODEL = {
     ("delete", "/api/intake/sittings/{sitting_id}/photos/{photo_id}"): "204",
     # Bytes, not JSON.
     ("get", "/api/closet/garments/{garment_id}/image"): "WebP bytes or a 304",
+    ("get", "/api/closet/jobs/cutouts/{garment_id}/photo"): "WebP bytes",
     ("get", "/api/intake/photos/{photo_id}/image"): "image thumbnail bytes",
     # Free-form dicts: the response is a plain dict[str, Any] with no model.
     ("get", "/api/intake/counts"): "free-form dict",
