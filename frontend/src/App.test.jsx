@@ -183,6 +183,7 @@ const TITLES = [
   // The book's page, under its title's: not an issue and not a game.
   ['/admin/shelf/comics/42/vol-2', 'Book · Admin · Joey Haas'],
   ['/admin/watching/log', 'Film log · Admin · Joey Haas'],
+  ['/admin/watching/discs', 'Disc shelf views · Admin · Joey Haas'],
   ['/admin/watching/rate', 'Rate a few · Admin · Joey Haas'],
   ['/admin/closet', 'Closet · Admin · Joey Haas'],
   ['/admin/closet/today', 'Today · Admin · Joey Haas'],
