@@ -8,6 +8,7 @@ import {
   PIECE_GROUND,
   PIECE_IMG,
   PIECE_PIC,
+  cutoutImg,
 } from './closetClasses.js'
 
 /** The colour families that have a --gc-* swatch token (styles/tokens.css). */
@@ -55,14 +56,26 @@ export function boardLayout(garments) {
  * carries no hex, so its colour family picks a --gc-* token; only a piece with
  * no colour known gets the neutral ground; its name is written beside
  * the picture either way, so the picture itself is decoration. `className`
- * is the frame (the board's tile, or a row's picture).
+ * is the frame (the board's tile, or a row's picture). A cutout is contained
+ * with padding, and a dark garment's sits on a light chip in the dark theme
+ * (#852); `inset` is the chip's step ('tile', or 'row' for a row's picture).
  */
-export function Picture({ piece, size, className = PIECE_PIC }) {
+export function Picture({
+  piece,
+  size,
+  className = PIECE_PIC,
+  inset = 'tile',
+}) {
   const src = imageUrl(piece, { size })
   if (src) {
     return (
       <span className={`outfit-board-pic ${className} ${PIECE_GROUND.none}`}>
-        <img className={PIECE_IMG} src={src} alt="" loading="lazy" />
+        <img
+          className={`${PIECE_IMG} ${cutoutImg(piece, inset)}`.trim()}
+          src={src}
+          alt=""
+          loading="lazy"
+        />
       </span>
     )
   }

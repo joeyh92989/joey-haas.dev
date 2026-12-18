@@ -449,6 +449,14 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   each recent row says Public or Private in words beside a ghost "Make private" / "Make public" button that changes
   the film, so every row of it follows; the change is announced in the page's `role="status"` line.
   `TmdbCredit` ends the page. Classes are `components/watchLogClasses.js`, tokens only.
+- **Disc shelf views** (#1073, admin, `/admin/watching/discs`) is a List page in the 45rem column: `AdminPageHeader` with a
+  "N movie discs" tally, then the design system's `Tabs` (Unwatched, Worth upgrading, Also on a service, a mono count in each
+  tab; three equal columns with the count under the label on a phone) over one `Card` list. A row is a poster, the title
+  (the link to the disc's admin page, 44px on a phone), the year and a format `Badge`; the service view ends the row with
+  read-only service pills. One line over the list says what the view holds (the upgrade note is said there once). Empty
+  views, the pool-empty state (service tab only, pointing to Jobs) and a failed read use `EmptyState` and `LoadState`. The
+  service tab ends with a "N discs are skipped: no TMDB link" disclosure. The page ends with the TMDB credit, then "Streaming
+  availability from JustWatch". Admin only: a service is never shown on a public page.
 - **Rate a few** (#1072, admin, `/admin/watching/rate`) is a Tool page in the 45rem column: `AdminPageHeader` (tally "N rated" for this
   visit), labelled `FilterChips` (All, Films, Shows, My discs), an always-mounted `role="status"` line ("Rated Heat 7." with Undo), then
   one `Card` list. Each row has a poster, title, year, type badge and where it is held, and the 1-10 scale: a labelled group of ten

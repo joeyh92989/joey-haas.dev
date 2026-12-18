@@ -23,6 +23,11 @@ import {
   settleFilter,
   garmentTitle,
   imageUrl,
+  isCutout,
+  originalImage,
+  originalImageUrl,
+  isDarkGarment,
+  DARK_LUMA,
   ownerDay,
   MAX_PHOTO_BYTES,
   runPlanQueue,
@@ -752,5 +757,62 @@ describe('closet history calls', () => {
     const [url, options] = fetch.mock.calls[0]
     expect(String(url)).toContain('/api/closet/wore/2026-12-10')
     expect(options.method).toBe('DELETE')
+  })
+})
+
+describe('isCutout (#852)', () => {
+  it('reads variant=cutout off the image URL', () => {
+    expect(
+      isCutout({ image: '/api/closet/garments/g1/image?variant=cutout&v=3' }),
+    ).toBe(true)
+    expect(
+      isCutout({ image: '/api/closet/garments/g1/image?v=3&variant=cutout' }),
+    ).toBe(true)
+  })
+  it('is false for a photo, no image, or a lookalike', () => {
+    expect(isCutout({ image: '/api/closet/garments/g1/image?v=3' })).toBe(false)
+    expect(isCutout({ image: null })).toBe(false)
+    expect(isCutout({})).toBe(false)
+    expect(isCutout(null)).toBe(false)
+    expect(isCutout({ image: '/api/x/image?variant=cutouts&v=1' })).toBe(false)
+  })
+})
+
+describe('isDarkGarment (#852)', () => {
+  it('is dark under the luma threshold', () => {
+    expect(DARK_LUMA).toBe(0.25)
+    expect(isDarkGarment('#000000')).toBe(true)
+    expect(isDarkGarment('#1c1c1e')).toBe(true)
+    expect(isDarkGarment('#1f2a44')).toBe(true) // navy
+  })
+  it('is not dark at or above it', () => {
+    expect(isDarkGarment('#808080')).toBe(false)
+    expect(isDarkGarment('#ffffff')).toBe(false)
+    expect(isDarkGarment('#8b5a2b')).toBe(false) // brown, luma 0.40
+  })
+  it('takes a short hex, and treats null or junk as not dark', () => {
+    expect(isDarkGarment('#000')).toBe(true)
+    expect(isDarkGarment('#fff')).toBe(false)
+    expect(isDarkGarment(null)).toBe(false)
+    expect(isDarkGarment(undefined)).toBe(false)
+    expect(isDarkGarment('navy')).toBe(false)
+    expect(isDarkGarment('#12')).toBe(false)
+  })
+})
+
+describe('originalImageUrl (#852)', () => {
+  it('drops variant=cutout and keeps the rest of the query', () => {
+    expect(originalImage('/api/x/image?variant=cutout&v=3')).toBe(
+      '/api/x/image?v=3',
+    )
+    expect(originalImage('/api/x/image?variant=cutout')).toBe('/api/x/image')
+    expect(originalImage('/api/x/image?v=3')).toBe('/api/x/image?v=3')
+    expect(originalImage(null)).toBe(null)
+  })
+  it('builds the full URL of the photo, never the cutout', () => {
+    const url = originalImageUrl({ image: '/api/x/image?variant=cutout&v=3' })
+    expect(url).toContain('/api/x/image?v=3')
+    expect(url).not.toContain('variant')
+    expect(originalImageUrl({ image: null })).toBe(null)
   })
 })

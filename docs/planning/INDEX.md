@@ -138,6 +138,7 @@
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
 | 2026-12-17 | [Closet cutouts: the nightly cutout job (#851)](2026-12-17-cutout-nightly-job-design.md) | plan | done | #851 | #816 |
 | 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | done | #850 | #816 |
+| 2026-12-17 | [Closet cutouts: show cutouts in tiles and boards (#852)](2026-12-17-cutout-tiles-design.md) | plan | done | #852 | #816 |
 
 ### Epic #820
 
@@ -163,6 +164,7 @@
 | 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
 | 2026-12-17 | [Watching: a linked intake disc inherits its title's visibility (#1236, epic #933)](2026-12-17-disc-inherits-visibility-design.md) | plan | done | #1236 | #933 |
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | done | #1065 | #933 |
+| 2026-12-17 | [Watching: shelf views for discs (#1073, epic #933)](2026-12-17-watching-disc-views-design.md) | plan | done | #1073 | #933 |
 | 2026-12-17 | [Watching: film and TV facets (#1066)](2026-12-17-watching-facets-design.md) | design | done | #1066 | #933 |
 | 2026-12-17 | [Watching: the streaming pool job (#1068)](2026-12-17-watching-pool-design.md) | design | done | #1068 | #933 |
 | 2026-12-17 | [Watching: the weekly queue build (#1069)](2026-12-17-watching-queue-build-design.md) | design | done | #1069 | #933 |

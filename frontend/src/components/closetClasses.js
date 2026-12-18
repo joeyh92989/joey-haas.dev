@@ -1,3 +1,4 @@
+import { isCutout, isDarkGarment } from '../lib/closetCutoutImage.js'
 import { btn, chipBtn } from './ui/button-looks.js'
 import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
@@ -51,6 +52,48 @@ export const FILE_PICK =
 /** A button in the intake row ("Show them", "Tag now"): 44px up to 900px, as
  *  `.intake-waiting .btn` said (the shell's phone layout). */
 export const PHONE_ROW = 'tap-tablet'
+
+// ---- Cutouts in tiles and boards (#852) ------------------------------------
+// A cutout is a transparent picture of the garment, so it sits inside its
+// frame (object-contain, 6% round it) on the frame's own ground. Only a dark
+// garment gets the light chip, and only in the dark theme: the chip is the
+// `--cutout-chip` token, which is the tile ground in the light theme, so no
+// script reads the theme. The parent frames set `object-cover` on every img
+// with a selector that outranks a utility, hence the `!`.
+
+/** The cutout's own box: contained, with the padding round the garment. */
+const CUTOUT_FIT = 'object-contain! p-[6%]'
+/** The chip: a rounded light ground, inset by the step (8px in a tile, 4px in
+ *  a row, 2px in the small board and the thumbs). In the light theme the chip
+ *  is the tile ground, so the inset is dropped and the picture fills the
+ *  frame. */
+const CHIP_LOOK = 'rounded-[4px] bg-(--cutout-chip)'
+const CHIP_LIGHT =
+  '[[data-theme=light]_&]:m-0 [[data-theme=light]_&]:h-full! [[data-theme=light]_&]:w-full!'
+const CHIP_INSET = {
+  tile: 'm-2 h-[calc(100%-1rem)]! w-[calc(100%-1rem)]!',
+  row: 'm-1 h-[calc(100%-0.5rem)]! w-[calc(100%-0.5rem)]!',
+  small: 'm-0.5 h-[calc(100%-0.25rem)]! w-[calc(100%-0.25rem)]!',
+}
+/** The small board shrinks the board's chip to 2px whatever the frame. */
+const CHIP_SMALL_BOARD =
+  'group-data-[size=small]/board:m-0.5 group-data-[size=small]/board:h-[calc(100%-0.25rem)]! group-data-[size=small]/board:w-[calc(100%-0.25rem)]!'
+/** The small board's 2px inset would tie with the light reset above, so the
+ *  light theme restates the reset with both selectors: it wins on specificity,
+ *  not on source order. */
+const CHIP_SMALL_BOARD_LIGHT =
+  '[[data-theme=light]_&]:group-data-[size=small]/board:m-0! [[data-theme=light]_&]:group-data-[size=small]/board:h-full! [[data-theme=light]_&]:group-data-[size=small]/board:w-full!'
+
+/**
+ * Classes for a piece's `<img>`: '' for a photo (unchanged), the contained
+ * cutout for a cutout, and the chip as well for a dark garment's. `inset` is
+ * the chip's step: 'tile' (8px), 'row' (4px) or 'small' (2px).
+ */
+export function cutoutImg(piece, inset = 'tile') {
+  if (!isCutout(piece)) return ''
+  if (!isDarkGarment(piece.primary_hex)) return CUTOUT_FIT
+  return `${CUTOUT_FIT} ${CHIP_LOOK} ${CHIP_INSET[inset]} ${CHIP_LIGHT}${inset === 'tile' ? ` ${CHIP_SMALL_BOARD} ${CHIP_SMALL_BOARD_LIGHT}` : ''}`
+}
 
 // ---- Garment tiles, Today and the outfit board (#536, slice D5) -----------
 // The look the `.garment-*`, `.today-*`, `.outfit-*` rules used to draw. The

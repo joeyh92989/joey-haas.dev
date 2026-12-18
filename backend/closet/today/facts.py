@@ -5,19 +5,21 @@ turned down, `WeekFacts`, `read_row` and the Today `answer`.
 from __future__ import annotations
 
 import contextlib
+import copy
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import snapshot as closet_snapshot
 from closet.today.base import queue_fields
 from closet.today.reading import effective, feedback_in_force, load_override, worn_today
 from closet.wardrobe.base import OCCASIONS
-from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.garment_out import _image_url, image_states
 from closet.wardrobe.profile_rules import load_profile, profile_out
 from closet.wardrobe.wash import derived_dirty
 from models import (
@@ -353,19 +355,13 @@ async def worn_tiles_for(
         wanted.append(ids)
     every = {i for ids in wanted if ids for i in ids}
     garments: dict[uuid.UUID, Garment] = {}
-    with_photo: set[uuid.UUID] = set()
+    with_photo: Mapping[uuid.UUID, str] = {}
     if every:
         garments = {
             g.id: g
             for g in await session.scalars(select(Garment).where(Garment.id.in_(every)))
         }
-        with_photo = set(
-            await session.scalars(
-                select(GarmentImage.garment_id).where(
-                    GarmentImage.garment_id.in_(every)
-                )
-            )
-        )
+        with_photo = await image_states(session, list(every))
 
     def tile(g: Garment) -> dict[str, Any]:
         slot = g.category.value if g.category is not None else None
@@ -377,7 +373,7 @@ async def worn_tiles_for(
             "color_name": g.color_name,
             "primary_hex": g.primary_hex,
             "secondary_hex": g.secondary_hex,
-            "image": _image_url(g, g.id in with_photo),
+            "image": _image_url(g, g.id in with_photo, with_photo.get(g.id, "none")),
             "qualifier": None,
             "transient": False,
         }
@@ -386,6 +382,74 @@ async def worn_tiles_for(
         None if ids is None else [tile(garments[i]) for i in ids if i in garments]
         for ids in wanted
     ]
+
+
+async def restamp_images(
+    session: AsyncSession, plans: list[dict[str, Any] | None]
+) -> list[dict[str, Any] | None]:
+    """The stored plans with every tile's `image` rebuilt from the garment's
+    CURRENT photo and cutout state (#852). A plan stores the URL it was made
+    with, and a `variant=cutout` URL 404s once the cutout is switched off or
+    the photo replaced; a cutout made later is picked up too. One statement
+    for all the plans; the stored body is never changed, and a tile whose
+    garment is gone (or a transient one) keeps what it has."""
+
+    def tiles(plan: dict[str, Any] | None):
+        outfits = [] if plan is None else [plan.get("lead")]
+        if plan is not None:
+            outfits += plan.get("alternatives") or []
+        return [
+            g
+            for outfit in outfits
+            if outfit
+            for g in outfit.get("garments") or []
+            if isinstance(g, dict) and not g.get("transient") and g.get("image")
+        ]
+
+    ids: set[uuid.UUID] = set()
+    for plan in plans:
+        for g in tiles(plan):
+            with contextlib.suppress(ValueError, TypeError, AttributeError):
+                ids.add(uuid.UUID(str(g["id"])))
+    if not ids:
+        return plans
+    # One statement: the garment, whether it has a photo, its cutout state.
+    state = (
+        select(GarmentImage.cutout_state)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
+    )
+    has_photo = exists().where(GarmentImage.garment_id == Garment.id)
+    rows: dict[uuid.UUID, Garment] = {}
+    states: dict[uuid.UUID, str] = {}
+    for garment, photo, cutout in await session.execute(
+        select(Garment, has_photo, state).where(Garment.id.in_(ids))
+    ):
+        rows[garment.id] = garment
+        if photo:
+            states[garment.id] = cutout or "none"
+    out: list[dict[str, Any] | None] = []
+    for plan in plans:
+        if plan is None:
+            out.append(None)
+            continue
+        fresh = copy.deepcopy(plan)
+        for g in tiles(fresh):
+            try:
+                gid = uuid.UUID(str(g["id"]))
+            except (ValueError, TypeError):
+                continue
+            if gid not in rows:
+                continue
+            current = _image_url(rows[gid], gid in states, states.get(gid, "none"))
+            # Only a change of rendition (or a photo gone) rewrites the URL;
+            # a tile that already points at the right one stays as stored.
+            if ("variant=cutout" in (current or "")) != (
+                "variant=cutout" in g["image"]
+            ):
+                g["image"] = current
+        out.append(fresh)
+    return out
 
 
 async def answer(
@@ -404,6 +468,7 @@ async def answer(
         if plan is not None and queued
         else None
     )
+    plan = (await restamp_images(session, [plan]))[0]
     return {
         **queue_fields(row),
         "plan": plan,

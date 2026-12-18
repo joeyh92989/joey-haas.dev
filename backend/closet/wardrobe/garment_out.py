@@ -5,8 +5,10 @@ session helpers that find a garment or build its full answer. No route.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import cast
 
 from fastapi import (
     HTTPException,
@@ -15,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet.schemas import (
+    CutoutState,
     GarmentOut,
 )
 from closet.wardrobe.wash import dirty_from, product_prices, wash_state
@@ -27,10 +30,13 @@ from models import (
 )
 
 
-def _image_url(row: Garment, has_image: bool) -> str | None:
+def _image_url(row: Garment, has_image: bool, cutout_state: str = "none") -> str | None:
+    """The photo's URL; `variant=cutout` (before `v=`) once the cutout is
+    `ready`, so every payload points a garment at the rendition it shows (#852)."""
     if not has_image:
         return None
-    return f"/api/closet/garments/{row.id}/image?v={_version(row)}"
+    variant = "variant=cutout&" if cutout_state == "ready" else ""
+    return f"/api/closet/garments/{row.id}/image?{variant}v={_version(row)}"
 
 
 def _version(row: Garment) -> int:
@@ -46,6 +52,7 @@ def garment_out(
     row: Garment,
     *,
     has_image: bool,
+    cutout_state: CutoutState = "none",
     wears_12mo: int = 0,
     last_worn: date | None = None,
     dirty: bool = False,
@@ -79,7 +86,8 @@ def garment_out(
         tag_attempts=row.tag_attempts,
         created_at=row.created_at,
         updated_at=row.updated_at,
-        image=_image_url(row, has_image),
+        image=_image_url(row, has_image, cutout_state),
+        cutout_state=cutout_state if has_image else "none",
         wears_12mo=wears_12mo,
         last_worn=last_worn,
         in_hamper_since=row.in_hamper_since,
@@ -115,6 +123,19 @@ async def garment_has_image(session: AsyncSession, garment_id: uuid.UUID) -> boo
     return found is not None
 
 
+async def image_states(
+    session: AsyncSession, ids: Sequence[uuid.UUID] | None = None
+) -> dict[uuid.UUID, CutoutState]:
+    """`cutout_state` of every garment that has a photo (of `ids` if given), in
+    one statement that never loads the photo or cutout bytes."""
+    query = select(GarmentImage.garment_id, GarmentImage.cutout_state)
+    if ids is not None:
+        query = query.where(GarmentImage.garment_id.in_(ids))
+    return cast(
+        dict[uuid.UUID, CutoutState], dict((await session.execute(query)).all())
+    )
+
+
 async def one_out(session: AsyncSession, row: Garment) -> GarmentOut:
     since = owner_today() - timedelta(days=365)
     count = await session.scalar(
@@ -126,10 +147,12 @@ async def one_out(session: AsyncSession, row: Garment) -> GarmentOut:
         select(func.max(Wear.worn_on)).where(Wear.garment_id == row.id)
     )
     state = await wash_state(session, [row])
+    images = await image_states(session, [row.id])
     return garment_out(
         row,
         product_price=(await product_prices(session, [row.id])).get(row.id),
-        has_image=await garment_has_image(session, row.id),
+        has_image=row.id in images,
+        cutout_state=images.get(row.id, "none"),
         wears_12mo=scalar_count(count),
         last_worn=last,
         dirty=row.id in dirty_from(state),

@@ -168,6 +168,7 @@ describe('check-entry-chunk', () => {
         name !== 'PlayNext' &&
         name !== 'WatchLog' &&
         name !== 'WatchQueue' &&
+        name !== 'WatchDiscs' &&
         name !== 'WatchRate',
     )
     expect(publicPages.length).toBeGreaterThan(10)
