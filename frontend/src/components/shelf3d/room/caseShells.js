@@ -26,7 +26,7 @@ export const HOVER_SLIDE = 0.45
  * cover, comes toward the viewer; the cut at its right-hand neighbour hides
  * where it would pass through.
  */
-export const THIN_HOVER = { slide: 0.6, turn: -0.49 }
+const THIN_HOVER = { slide: 0.6, turn: -0.49 }
 /** The share of a pick's flight spent coming all the way out of the slot. */
 export const OUT_PART = 0.42
 /** A pick's flight takes about this long, seconds. */
