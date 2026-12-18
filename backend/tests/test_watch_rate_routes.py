@@ -94,7 +94,7 @@ async def _disc(
     tmdb_id=603,
     title="The Matrix",
     rating=None,
-    owned_format=OwnedFormat.PHYSICAL,
+    owned_format: OwnedFormat | None = OwnedFormat.PHYSICAL,
 ):
     async with factory() as session:
         item = Item(
