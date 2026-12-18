@@ -1,0 +1,458 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": "/ncQ8D4j8GSuL9CzncLEXnhHDxHy.jpg",
+      "first_air_date": "1989-12-17",
+      "genre_ids": [
+        16,
+        35
+      ],
+      "id": 456,
+      "name": "The Simpsons",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The Simpsons",
+      "overview": "Set in Springfield, the average American town, the show focuses on the antics and everyday adventures of the Simpson family; Homer, Marge, Bart, Lisa and Maggie, as well as a virtual cast of thousands. Since the beginning, the series has been a pop culture icon, attracting hundreds of celebrities to guest star. The show has also made name for itself in its fearless satirical take on politics, media and American life in general.",
+      "popularity": 423.5864,
+      "poster_path": "/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg",
+      "softcore": false,
+      "vote_average": 8.03,
+      "vote_count": 11257
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5GLTnUnyGVA2jGFFG9VcWRQGlM8.jpg",
+      "first_air_date": "2021-08-31",
+      "genre_ids": [
+        35,
+        9648,
+        80
+      ],
+      "id": 107113,
+      "name": "Only Murders in the Building",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Only Murders in the Building",
+      "overview": "Three strangers share an obsession with true crime and suddenly find themselves wrapped up in one.",
+      "popularity": 209.881,
+      "poster_path": "/tvdmO28R440JQVdThrNPrOl5vBm.jpg",
+      "softcore": false,
+      "vote_average": 8.386,
+      "vote_count": 2388
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/yYpQV25I7XB6S0POJOScPjxYWV5.jpg",
+      "first_air_date": "1997-04-01",
+      "genre_ids": [
+        16,
+        10759,
+        10765
+      ],
+      "id": 60572,
+      "name": "Pok\u00e9mon",
+      "origin_country": [
+        "JP"
+      ],
+      "original_language": "ja",
+      "original_name": "\u30dd\u30b1\u30c3\u30c8\u30e2\u30f3\u30b9\u30bf\u30fc",
+      "overview": "Join Ash accompanied by his partner Pikachu, as he travels through many regions, meets new friends and faces new challenges on his quest to become a Pok\u00e9mon Master.",
+      "popularity": 204.5194,
+      "poster_path": "/6SltxNQn0MR4PfimSAU07APqgvx.jpg",
+      "softcore": false,
+      "vote_average": 7.994,
+      "vote_count": 2342
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/tHZsAFdtNsKNxE58jopl9Eh4f7a.jpg",
+      "first_air_date": "1997-08-11",
+      "genre_ids": [
+        10767
+      ],
+      "id": 2221,
+      "name": "The View",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The View",
+      "overview": "ABC Daytime's morning chatfest, currently featuring Whoopi Goldberg, Joy Behar, Sunny Hostin, Sara Haines, Alyssa Farah Griffin, and Ana Navarro discussing the most exciting events of the day. Hot topics in the news, the best experts in their field, celebrity interviews and general entertainment are all part of The View.",
+      "popularity": 200.611,
+      "poster_path": "/pEUNIxCMh2jFjUj7u09f4O5CcR4.jpg",
+      "softcore": false,
+      "vote_average": 4.275,
+      "vote_count": 120
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/lH22EnM0ofC7GsVGU8dAA2RXV1c.jpg",
+      "first_air_date": "2015-10-19",
+      "genre_ids": [
+        10759,
+        16,
+        10762
+      ],
+      "id": 65334,
+      "name": "Miraculous: Tales of Ladybug & Cat Noir",
+      "origin_country": [
+        "FR"
+      ],
+      "original_language": "fr",
+      "original_name": "Miraculous, les aventures de Ladybug et Chat Noir",
+      "overview": "Marinette and Adrien, two Parisian teenagers, are entrusted with powerful jewels in order to transform into superheroes Ladybug and Cat Noir. But neither hero knows the other's true identity \u2014 or that they're classmates!",
+      "popularity": 132.3459,
+      "poster_path": "/acrtAy8gmxcsEvrDP09MpMSCeDZ.jpg",
+      "softcore": false,
+      "vote_average": 8.07,
+      "vote_count": 4736
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/hW9NOFs8xUevb90KQYHhbifp9Po.jpg",
+      "first_air_date": "2004-10-03",
+      "genre_ids": [
+        9648,
+        18,
+        35
+      ],
+      "id": 693,
+      "name": "Desperate Housewives",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Desperate Housewives",
+      "overview": "Looking down on her friends and family isn't a way of life for Mary Alice Young... it's a way of death. One day, in her perfect house, in the loveliest of suburbs, Mary Alice ended it all. Now she's taking us into the lives of her family, friends and neighbors, commenting from her elevated P.O.V.",
+      "popularity": 127.4428,
+      "poster_path": "/4qeI51jDzH81PpUUNaJCBrfm7f6.jpg",
+      "softcore": false,
+      "vote_average": 7.879,
+      "vote_count": 2199
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5G4Bnc4Q0YUK1bwLEUYmIsmm2Ib.jpg",
+      "first_air_date": "2011-10-05",
+      "genre_ids": [
+        18,
+        9648,
+        10765
+      ],
+      "id": 1413,
+      "name": "American Horror Story",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "American Horror Story",
+      "overview": "An anthology horror drama series centering on different characters and locations, including a house with a murderous past, an asylum, a witch coven, a freak show, a hotel, a farmhouse in Roanoke, a cult, the apocalypse and a summer camp.",
+      "popularity": 126.1715,
+      "poster_path": "/yCkPLQ10qKIUgRBXmQVVMF1h96d.jpg",
+      "softcore": false,
+      "vote_average": 8.073,
+      "vote_count": 6351
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5MWFjQ3NuNtNeOE9FdrVLeNMNPs.jpg",
+      "first_air_date": "2007-08-17",
+      "genre_ids": [
+        16,
+        35,
+        10751,
+        10765
+      ],
+      "id": 1877,
+      "name": "Phineas and Ferb",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Phineas and Ferb",
+      "overview": "Each day, two kindhearted suburban stepbrothers on summer vacation embark on some grand new project, which annoys their controlling sister, Candace, who tries to bust them. Meanwhile, their pet platypus plots against evil Dr. Doofenshmirtz.",
+      "popularity": 124.9813,
+      "poster_path": "/g6TidT7be954rrzPPBTIXkSmfXj.jpg",
+      "softcore": false,
+      "vote_average": 7.9,
+      "vote_count": 1108
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/w00lfexrsOeR25dO4hsWhbcUnmD.jpg",
+      "first_air_date": "1993-09-10",
+      "genre_ids": [
+        9648,
+        10765,
+        80
+      ],
+      "id": 4087,
+      "name": "The X-Files",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The X-Files",
+      "overview": "The exploits of FBI Special Agents Fox Mulder and Dana Scully who investigate X-Files: marginalized, unsolved cases involving paranormal phenomena. Mulder believes in the existence of aliens and the paranormal while Scully, a skeptic, is assigned to make scientific analyses of Mulder's discoveries that debunk Mulder's work and thus return him to mainstream cases.",
+      "popularity": 115.2571,
+      "poster_path": "/rcBx0p8h51LHceyhquYMxbspJQu.jpg",
+      "softcore": false,
+      "vote_average": 8.37,
+      "vote_count": 3837
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/gvEisYtZ0iBMjnO3zqFU2oM26oM.jpg",
+      "first_air_date": "2005-09-19",
+      "genre_ids": [
+        35
+      ],
+      "id": 1100,
+      "name": "How I Met Your Mother",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "How I Met Your Mother",
+      "overview": "A father recounts to his children - through a series of flashbacks - the journey he and his four best friends took leading up to him meeting their mother.",
+      "popularity": 102.7333,
+      "poster_path": "/b34jPzmB0wZy7EjUZoleXOl2RRI.jpg",
+      "softcore": false,
+      "vote_average": 8.106,
+      "vote_count": 6171
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/q3jHCb4dMfYF6ojikKuHd6LscxC.jpg",
+      "first_air_date": "2021-06-09",
+      "genre_ids": [
+        18,
+        10765
+      ],
+      "id": 84958,
+      "name": "Loki",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Loki",
+      "overview": "After stealing the Tesseract during the events of \u201cAvengers: Endgame,\u201d an alternate version of Loki is brought to the mysterious Time Variance Authority, a bureaucratic organization that exists outside of time and space and monitors the timeline. They give Loki a choice: face being erased from existence due to being a \u201ctime variant\u201d or help fix the timeline and stop a greater threat.",
+      "popularity": 98.7815,
+      "poster_path": "/oJdVHUYrjdS2IqiNztVIP4GPB1p.jpg",
+      "softcore": false,
+      "vote_average": 8.183,
+      "vote_count": 13015
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/m6eRgkR1KC6Mr6gKx6gKCzSn6vD.jpg",
+      "first_air_date": "2008-10-03",
+      "genre_ids": [
+        10759,
+        10765,
+        16,
+        18,
+        10768
+      ],
+      "id": 4194,
+      "name": "Star Wars: The Clone Wars",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Star Wars: The Clone Wars",
+      "overview": "Yoda, Obi-Wan Kenobi, Anakin Skywalker, Mace Windu and other Jedi Knights lead the Grand Army of the Republic against the droid army of the Separatists.",
+      "popularity": 86.5351,
+      "poster_path": "/e1nWfnnCVqxS2LeTO3dwGyAsG2V.jpg",
+      "softcore": false,
+      "vote_average": 8.456,
+      "vote_count": 2497
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/nSJvwZziYaGMbftSDQqQ5GIb47a.jpg",
+      "first_air_date": "2011-10-23",
+      "genre_ids": [
+        18,
+        10765
+      ],
+      "id": 39272,
+      "name": "Once Upon a Time",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Once Upon a Time",
+      "overview": "There is a town in Maine where every story book character you've ever known is trapped between two worlds, victims of a powerful curse. Only one knows the truth and only one can break the spell.",
+      "popularity": 85.0053,
+      "poster_path": "/u95scYysMZvBoekSLmMNJjeqXcY.jpg",
+      "softcore": false,
+      "vote_average": 7.387,
+      "vote_count": 2602
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/mcgZDwhMlrFsfpbvCeg5RY5mhiu.jpg",
+      "first_air_date": "2008-09-03",
+      "genre_ids": [
+        80,
+        18
+      ],
+      "id": 1409,
+      "name": "Sons of Anarchy",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Sons of Anarchy",
+      "overview": "The Sons of Anarchy (SOA) are an outlaw motorcycle club with many charters in the United States and overseas. The show focused on the original and founding charter, Sons of Anarchy Motorcycle Club, Redwood Original, often referred to by the acronym SAMCRO, Sam Crow, or simply Redwood Charter. The charter operates both legal and illegal businesses in the small town of Charming, California. They combine gun-running and a garage, and involvement in porn film industry. Clay, the charter president, likes it old school and violent; while Jax, his stepson and the club's VP, has thoughts about changing the way things are done. Their conflict has effects on both the club and their personal relationship, especially when Jax goes on a personal quest to cleanse the SAMCRO name and image.",
+      "popularity": 84.5614,
+      "poster_path": "/yPLkf4EiCkR0NOvMfmpHMA2zfN3.jpg",
+      "softcore": false,
+      "vote_average": 8.403,
+      "vote_count": 3488
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/dLIKNqBi9L1cVbwuniXkaNOsIXg.jpg",
+      "first_air_date": "2023-12-19",
+      "genre_ids": [
+        10759,
+        10765,
+        18,
+        10751
+      ],
+      "id": 103540,
+      "name": "Percy Jackson and the Olympians",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Percy Jackson and the Olympians",
+      "overview": "Percy Jackson is on a dangerous quest. Outrunning monsters and outwitting gods, he must journey across America to return Zeus's master bolt and stop an all-out war. With the help of his friends Annabeth and Grover, Percy's journey will lead him closer to the answers he seeks: how to fit into a world where he feels out of place, and who he's destined to be.",
+      "popularity": 81.5063,
+      "poster_path": "/zofPiEpwCRYaezOncTlQwXebHFU.jpg",
+      "softcore": false,
+      "vote_average": 7.281,
+      "vote_count": 918
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/p3KI6l6jhsJFO6DgJ3dwCo6pGt5.jpg",
+      "first_air_date": "2004-12-01",
+      "genre_ids": [
+        10764
+      ],
+      "id": 1685,
+      "name": "Project Runway",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Project Runway",
+      "overview": "Aspiring fashion designers compete for a chance to break into the industry. Each week, a designer is eliminated from the competition after exhibiting their work in front of a judges' panel.",
+      "popularity": 79.9052,
+      "poster_path": "/586pDee4pRZpGP6sL1l0hDA9Srw.jpg",
+      "softcore": false,
+      "vote_average": 6.237,
+      "vote_count": 116
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/lBmlLro9ZfY815ZXE5NKhYNxPRQ.jpg",
+      "first_air_date": "1997-03-10",
+      "genre_ids": [
+        35,
+        18,
+        10765
+      ],
+      "id": 95,
+      "name": "Buffy the Vampire Slayer",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Buffy the Vampire Slayer",
+      "overview": "Into every generation a slayer is born: one girl in all the world, a chosen one. She alone will wield the strength and skill to fight the vampires, demons, and the forces of darkness; to stop the spread of their evil and the swell of their number. She is the Slayer.",
+      "popularity": 79.1409,
+      "poster_path": "/y7fVZkyheCEQHDUEHwNmYENGfT2.jpg",
+      "softcore": false,
+      "vote_average": 8.095,
+      "vote_count": 2131
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/1orqm4lN8VtYGlxZ1g12ip6iwmG.jpg",
+      "first_air_date": "2009-05-19",
+      "genre_ids": [
+        35,
+        18
+      ],
+      "id": 1417,
+      "name": "Glee",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Glee",
+      "overview": "In this musical comedy, optimistic high school teacher Will Schuester tries to refuel his own passion while reinventing the high school's glee club and challenging a group of outcasts to realize their star potential as they strive to outshine their singing competition while navigating the cruel halls of McKinley High.",
+      "popularity": 75.9923,
+      "poster_path": "/9WlKHB3lmqMmxO1SfL6MVOJxKPP.jpg",
+      "softcore": false,
+      "vote_average": 6.8,
+      "vote_count": 1012
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/hpvw89Vq6rYx1bzrE3zdnWBGLfS.jpg",
+      "first_air_date": "2012-04-05",
+      "genre_ids": [
+        18
+      ],
+      "id": 39269,
+      "name": "Scandal",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Scandal",
+      "overview": "Everyone has secrets and Olivia Pope has dedicated her life to protecting and defending the public images of the elite by keeping those secrets under wraps. Pope and her team are at the top of their game when it comes to getting the job done for their clients, but it becomes apparent that these \"gladiators in suits,\" who specialize in fixing the lives of other people, have trouble fixing those closest at hand -- their own.",
+      "popularity": 73.1557,
+      "poster_path": "/4XmF8PMSqtHCGNoL15oHbjr5ZuO.jpg",
+      "softcore": false,
+      "vote_average": 7.19,
+      "vote_count": 637
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/iWopHyAvuIDjGX10Yc3nn6UEebW.jpg",
+      "first_air_date": "2013-09-24",
+      "genre_ids": [
+        18,
+        10765,
+        10759
+      ],
+      "id": 1403,
+      "name": "Marvel's Agents of S.H.I.E.L.D.",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Marvel's Agents of S.H.I.E.L.D.",
+      "overview": "Agent Phil Coulson of S.H.I.E.L.D. (Strategic Homeland Intervention, Enforcement and Logistics Division) puts together a team of agents to investigate the new, the strange and the unknown around the globe, protecting the ordinary from the extraordinary.",
+      "popularity": 71.3804,
+      "poster_path": "/cXiETfFK1BTLest5fhTLfDLRdL6.jpg",
+      "softcore": false,
+      "vote_average": 7.48,
+      "vote_count": 3986
+    }
+  ],
+  "total_pages": 63,
+  "total_results": 1251
+}
