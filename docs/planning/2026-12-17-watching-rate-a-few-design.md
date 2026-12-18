@@ -40,23 +40,26 @@ flowchart LR
 
 - **List.** `GET /api/watching/rate?kind=all|movie|tv|disc&page=0`, 24 cards a page, admin only.
   Candidates: pool rows (ordered by snapshot `popularity` desc, then `tmdb_id`) and owned movie
-  items with `external_source = 'tmdb'` (ordered by title). A candidate is left out when its
+  items with `external_source = 'tmdb'` and `owned_format` NULL or not `none` (a want-row is not a
+  disc; ordered by title). A candidate is left out when its
   `watch_titles` row already has a `rating` or `seen_before`, or has any `watches` row (it is
   already in the log). A pool row that is also an owned disc appears once, as a disc, carrying
   its services. `kind=all` interleaves discs first, then the pool. Each card: `media_type`,
   `tmdb_id`, `title`, `year`, `poster_url`, `source` (`pool` or `disc`), `services` (pool only),
-  `disc_format` (discs only), `item_id` (discs only). A response also carries `has_more` and
+  `disc_format` (discs only: dvd, bluray or uhd), `item_id` (discs only). A response also carries `has_more` and
   `pool_empty` (true when `streaming_pool` has no rows, so the page can say the weekly build has not
   run). Titles with no stored title in the snapshot are skipped.
 - **Rate.** `POST /api/watching/rate` `{media_type, tmdb_id, title, year, poster_url, rating}`:
   `watch_log.lock_title` (lock order as `watch_routes.log`: the linked disc item first), then
   `mark_seen_before` (writes the rating on the title and its linked item, sets `seen_before`, writes no
   watch). A rating of null clears it (undo): `set_rating(None)` and `seen_before = False`, but only
-  for a title that has no watches. Returns the `TitleOut` shape. Refusals are 422.
+  for a title that has no watches. Returns the `TitleOut` shape plus `undoable`. Refusals are 422.
   A show can be rated (the film log route is film-only, so this is its own route).
-- **A disc not yet linked.** A disc with a TMDB id but no `watch_titles` row is linked through the
+- **A disc not yet linked.** A disc with a TMDB id and no linked title (no row, or a row with no disc) is linked through the
   existing `watch_log.link` path inside the same transaction, so the rating lands on the item too
-  (`set_rating` writes both copies).
+  (`set_rating` writes both copies). `link` can add dated `disc` watches from the disc's finished
+  runs; a title that then has any watch is rated with `set_rating` only (never `seen_before`) and the
+  answer carries `undoable: false`, so the page hides Undo.
 - **Skip** is client-only: the page drops the card for the session. Nothing is stored.
 
 ## Design

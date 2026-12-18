@@ -14,7 +14,7 @@ const HEAT = {
   poster_url: null,
   source: 'disc',
   services: [],
-  disc_format: '4K',
+  disc_format: 'bluray',
   item_id: 'i1',
 }
 const ANDOR = {
@@ -73,6 +73,7 @@ describe('WatchRate', () => {
     expect(await screen.findByText('Heat')).toBeInTheDocument()
     expect(within(scale('Heat')).getAllByRole('button')).toHaveLength(10)
     expect(screen.getByText('My disc')).toBeInTheDocument()
+    expect(screen.getByText('Blu-ray')).toBeInTheDocument()
     expect(screen.getByText('On Disney+')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Not seen: Andor' }),
@@ -226,6 +227,71 @@ describe('WatchRate', () => {
     expect(screen.getAllByText('Heat')).toHaveLength(1)
     expect(calls.at(-1).url).toBe('/api/watching/rate?kind=all&page=0')
     expect(screen.getByText('No more titles in the list.')).toBeInTheDocument()
+  })
+
+  it('counts saved and changing cards as rated when it asks for more', async () => {
+    const many = Array.from({ length: 25 }, (_, n) => ({
+      ...ANDOR,
+      tmdb_id: 1000 + n,
+      title: `Show ${n}`,
+    }))
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options = {}) => {
+        calls.push({ method: options.method ?? 'GET', url })
+        if (options.method === 'POST') return json({ rating: 3 })
+        return json({ cards: many, has_more: true, pool_empty: false })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Show 0')
+    for (const name of ['Show 0', 'Show 1']) {
+      await user.click(within(scale(name)).getByRole('button', { name: '3' }))
+      await screen.findByText(`Rated ${name} 3.`)
+    }
+    await user.click(
+      screen.getByRole('button', { name: 'Change rating for Show 0' }),
+    )
+    // A row being changed hides Not seen.
+    expect(
+      screen.queryByRole('button', { name: 'Not seen: Show 0' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More titles' }))
+    await waitFor(() =>
+      expect(calls.at(-1).url).toBe('/api/watching/rate?kind=all&page=0'),
+    )
+  })
+
+  it('hides Undo when the answer says the rating cannot be undone', async () => {
+    api({ post: () => json({ rating: 8, undoable: false }) })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Heat')
+    await user.click(within(scale('Heat')).getByRole('button', { name: '8' }))
+    await screen.findByText('Rated Heat 8.')
+    expect(
+      screen.queryByRole('button', { name: 'Undo' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Undo rating for Heat' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('notes an empty pool above the discs that are listed', async () => {
+    api({ list: { cards: [HEAT], has_more: false, pool_empty: true } })
+    renderPage()
+    expect(await screen.findByText('Heat')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /The streaming pool is empty\. The weekly build has not run yet/,
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open Jobs' })).toHaveAttribute(
+      'href',
+      '/admin/jobs',
+    )
   })
 
   it('says the nightly job has not run when the pool is empty', async () => {

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -100,13 +101,16 @@ export default function WatchRate() {
   }
 
   const visible = (cards ?? []).filter((card) => !skipped.has(cardKey(card)))
-  const rated = Object.values(states).filter((s) => s.status === 'rated').length
+  const rated = Object.values(states).filter((s) => s.saved).length
 
   /** The scale of the next card still open, else the More button. */
   function nextTarget(card) {
     const from = visible.findIndex((c) => cardKey(c) === cardKey(card))
     const next = [...visible.slice(from + 1), ...visible.slice(0, from)].find(
-      (c) => !states[cardKey(c)],
+      (c) => {
+        const status = states[cardKey(c)]?.status
+        return !status || status === 'changing' || status === 'error'
+      },
     )
     return next
       ? `[data-card="${cardKey(next)}"] button[tabindex="0"]`
@@ -116,17 +120,24 @@ export default function WatchRate() {
   async function rate(card, rating) {
     const key = cardKey(card)
     if (states[key]?.status === 'saving') return
-    setState(key, { status: 'saving', rating })
+    // `saved` stays true while a saved rating is changed: the API still holds it.
+    const saved = Boolean(states[key]?.saved)
+    setState(key, { status: 'saving', rating, saved })
     setStatus(null)
     try {
-      await rateTitle(card, rating)
-      setState(key, { status: 'rated', rating })
+      const answer = await rateTitle(card, rating)
+      const undoable = answer?.undoable !== false
+      setState(key, { status: 'rated', rating, saved: true, undoable })
       focusFor.current = nextTarget(card)
-      setStatus({ text: `Rated ${card.title} ${rating}.`, undo: { card } })
+      setStatus({
+        text: `Rated ${card.title} ${rating}.`,
+        undo: undoable ? { card } : undefined,
+      })
     } catch (error) {
       setState(key, {
         status: 'error',
         rating,
+        saved,
         message: `Could not save ${rating} for ${card.title}.${
           error.message && error.message !== ACTION_ERROR
             ? ` ${error.message}`
@@ -155,7 +166,7 @@ export default function WatchRate() {
 
   function change(card) {
     const key = cardKey(card)
-    setState(key, { status: 'open', rating: states[key].rating })
+    setState(key, { ...states[key], status: 'changing' })
     focusFor.current = `[data-card="${key}"] button[tabindex="0"]`
   }
 
@@ -184,9 +195,10 @@ export default function WatchRate() {
     setMore('loading')
     // Rated cards leave the API's list, so the next unseen card sits at the
     // count of cards still unrated; the page that holds it may overlap.
-    const unrated = (cards ?? []).filter(
-      (c) => states[cardKey(c)]?.status !== 'rated',
-    ).length
+    const unrated = (cards ?? []).filter((c) => {
+      const state = states[cardKey(c)]
+      return !state?.saved && state?.status !== 'saving'
+    }).length
     try {
       const answer = await fetchRateList(kind, Math.floor(unrated / PAGE_SIZE))
       const seen = new Set((cards ?? []).map(cardKey))
@@ -260,6 +272,12 @@ export default function WatchRate() {
             setTries((n) => n + 1)
           }}
         />
+      )}
+      {poolEmpty && cards !== null && visible.length > 0 && (
+        <p className={MONO}>
+          The streaming pool is empty. The weekly build has not run yet, so only
+          your discs are listed. <Link to="/admin/jobs">Open Jobs</Link>
+        </p>
       )}
       {none && <EmptyState {...(poolEmpty ? EMPTY_POOL : EMPTY_DONE)} />}
       {cards !== null && visible.length > 0 && (

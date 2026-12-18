@@ -23,7 +23,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import watch_log
@@ -59,6 +59,12 @@ class CardOut(BaseModel):
     item_id: uuid.UUID | None = None
 
 
+class RateOut(TitleOut):
+    # False when the title has dated watches: the rating stays, so Undo is
+    # refused and the page hides it.
+    undoable: bool = True
+
+
 class RateListOut(BaseModel):
     cards: list[CardOut]
     has_more: bool
@@ -69,9 +75,9 @@ class RateListOut(BaseModel):
 class RateIn(BaseModel):
     media_type: Literal["movie", "tv"]
     tmdb_id: int = Field(ge=1, le=2_147_483_647)
-    title: str = Field(min_length=1, max_length=300)
+    title: str = Field(min_length=1, max_length=500)
     year: int | None = Field(default=None, ge=1800, le=2100)
-    poster_url: str | None = Field(default=None, max_length=500)
+    poster_url: str | None = Field(default=None, max_length=2000)
     # None clears the rating (undo).
     rating: int | None = None
 
@@ -117,7 +123,8 @@ async def _disc_cards(
         .where(
             Item.type == ItemType.MOVIE,
             Item.external_source == "tmdb",
-            Item.owned_format == OwnedFormat.PHYSICAL,
+            # NULL counts as owned; a want-row is not a disc on the shelf.
+            or_(Item.owned_format.is_(None), Item.owned_format != OwnedFormat.NONE),
             Item.rating.is_(None),
         )
         .order_by(Item.title, Item.id)
@@ -138,9 +145,7 @@ async def _disc_cards(
                 poster_url=item.cover_url,
                 source="disc",
                 services=services.get(tmdb_id, []),
-                disc_format=item.physical_format.value
-                if item.physical_format
-                else None,
+                disc_format=item.disc_format.value if item.disc_format else None,
                 item_id=item.id,
             )
         )
@@ -217,8 +222,8 @@ async def _unlinked_disc(session: AsyncSession, tmdb_id: int) -> Item | None:
     )
 
 
-@router.post("/rate", response_model=TitleOut)
-async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> TitleOut:
+@router.post("/rate", response_model=RateOut)
+async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> RateOut:
     """Rates a title seen before the log, or clears that rating (null). A
     refusal is a 422 with a string `detail`."""
     try:
@@ -233,7 +238,7 @@ async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> Ti
             raise watch_log.WatchLogError("There is no rating to clear.")
         disc: Item | None = None
         item_id = known.item_id if known is not None else None
-        if known is None and body.media_type == "movie":
+        if body.media_type == "movie" and (known is None or known.item_id is None):
             disc = await _unlinked_disc(session, body.tmdb_id)
             item_id = disc.id if disc is not None else None
         # Lock order: the disc item first, then the title.
@@ -246,14 +251,15 @@ async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> Ti
             year=body.year,
             poster_url=body.poster_url,
         )
-        if known is not None:
-            _require_same_link(title, item_id)
-        elif disc is not None and title.item_id is None:
+        if disc is not None and title.item_id is None:
             await watch_log.link(session, title, disc)
+        else:
+            _require_same_link(title, item_id)
+        has_watch = await session.scalar(
+            select(exists().where(Watch.title_id == title.id))
+        )
+        undoable = not has_watch
         if body.rating is None:
-            has_watch = await session.scalar(
-                select(exists().where(Watch.title_id == title.id))
-            )
             if has_watch:
                 raise watch_log.WatchLogError(
                     "This title is in the watch log; its rating stays."
@@ -261,10 +267,17 @@ async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> Ti
             await watch_log.set_rating(session, title, None)
             title.seen_before = False
             await session.flush()
+        elif has_watch:
+            # Linking can add dated `disc` watches from finished runs: a title
+            # with watches is never marked seen before.
+            await watch_log.set_rating(session, title, body.rating)
         else:
             await watch_log.mark_seen_before(session, title, body.rating)
     except watch_log.WatchLogError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    out = _title_out(title, await _hidden_by_item(session, title))
+    out = RateOut(
+        **_title_out(title, await _hidden_by_item(session, title)).model_dump(),
+        undoable=undoable,
+    )
     await session.commit()
     return out

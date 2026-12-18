@@ -1,4 +1,5 @@
 import { Button } from '../ui/button.jsx'
+import { optionLabel } from '../../lib/intake.js'
 import { cardKey } from '../../lib/watch.js'
 import FilmPoster from './FilmPoster.jsx'
 import RatingScale from './RatingScale.jsx'
@@ -27,7 +28,7 @@ function servicesLine(services) {
 
 /**
  * One title to rate. `state` is the page's word for it: undefined (open),
- * `{status: 'saving' | 'rated' | 'error', rating}`. Number keys 1 to 9 and 0
+ * `{status: 'saving' | 'rated' | 'changing' | 'error', rating, undoable?}`. Number keys 1 to 9 and 0
  * (ten) rate and S skips, while focus is anywhere in the row.
  *
  * @param {object} props
@@ -56,7 +57,7 @@ export default function RateRow({
 
   function onKeyDown(event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return
-    if (status !== 'open' && status !== 'error') return
+    if (status !== 'open' && status !== 'error' && status !== 'changing') return
     if (/^[0-9]$/.test(event.key)) {
       event.preventDefault()
       onRate(card, event.key === '0' ? 10 : Number(event.key))
@@ -85,7 +86,9 @@ export default function RateRow({
             {card.media_type === 'tv' ? 'Show' : 'Film'}
           </span>
           {card.disc_format && (
-            <span className={RATE_BADGE}>{card.disc_format}</span>
+            <span className={RATE_BADGE}>
+              {optionLabel('disc_format', card.disc_format)}
+            </span>
           )}
           {meta.map((word) => (
             <span key={word}>{word}</span>
@@ -110,15 +113,17 @@ export default function RateRow({
             >
               Change
             </Button>
-            <Button
-              variant="link"
-              size="sm"
-              className="tap-phone"
-              aria-label={`Undo rating for ${card.title}`}
-              onClick={() => onUndo(card)}
-            >
-              Undo
-            </Button>
+            {state.undoable !== false && (
+              <Button
+                variant="link"
+                size="sm"
+                className="tap-phone"
+                aria-label={`Undo rating for ${card.title}`}
+                onClick={() => onUndo(card)}
+              >
+                Undo
+              </Button>
+            )}
           </>
         ) : (
           <>

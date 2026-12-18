@@ -15,7 +15,10 @@ from models import (
     Item,
     ItemStatus,
     ItemType,
+    MovieDiscFormat,
     OwnedFormat,
+    Playthrough,
+    PlaythroughOutcome,
     StreamingPool,
     Watch,
     WatchTitle,
@@ -86,13 +89,20 @@ async def _pool_movie(factory, tmdb_id, title="Pool Film", popularity=1.0):
         await session.commit()
 
 
-async def _disc(factory, tmdb_id=603, title="The Matrix", rating=None):
+async def _disc(
+    factory,
+    tmdb_id=603,
+    title="The Matrix",
+    rating=None,
+    owned_format=OwnedFormat.PHYSICAL,
+):
     async with factory() as session:
         item = Item(
             type=ItemType.MOVIE,
             title=title,
             status=ItemStatus.BACKLOG,
-            owned_format=OwnedFormat.PHYSICAL,
+            owned_format=owned_format,
+            disc_format=MovieDiscFormat.BLURAY,
             external_source="tmdb",
             external_id=str(tmdb_id),
             year=1999,
@@ -116,7 +126,7 @@ async def test_empty_pool_is_flagged_and_discs_still_list(sessionmaker_for_test)
         out = (await client.get("/api/watching/rate")).json()
     assert out["pool_empty"] is True
     assert [c["source"] for c in out["cards"]] == ["disc"]
-    assert out["cards"][0]["disc_format"] is None
+    assert out["cards"][0]["disc_format"] == "bluray"
 
 
 async def test_pool_lists_by_popularity_with_card_fields(sessionmaker_for_test):
@@ -267,3 +277,138 @@ async def test_a_rating_outside_1_to_10_is_a_422(sessionmaker_for_test, rating):
     assert res.status_code == 422
     async with sessionmaker_for_test() as session:
         assert list(await session.scalars(select(WatchTitle))) == []
+
+
+async def test_owned_filter_lists_a_null_format_and_skips_a_want_row(
+    sessionmaker_for_test,
+):
+    await _disc(sessionmaker_for_test, tmdb_id=10, title="Null", owned_format=None)
+    await _disc(
+        sessionmaker_for_test, tmdb_id=11, title="Want", owned_format=OwnedFormat.NONE
+    )
+    await _disc(
+        sessionmaker_for_test,
+        tmdb_id=12,
+        title="Digital",
+        owned_format=OwnedFormat.DIGITAL,
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        cards = (await client.get("/api/watching/rate")).json()["cards"]
+    assert sorted(c["title"] for c in cards) == ["Digital", "Null"]
+
+
+async def test_post_bounds(sessionmaker_for_test):
+    body = {"media_type": "movie", "tmdb_id": 1, "title": "F", "rating": 5}
+    async with client_for(sessionmaker_for_test) as client:
+        long_title = await client.post(
+            "/api/watching/rate", json={**body, "title": "x" * 501}
+        )
+        long_poster = await client.post(
+            "/api/watching/rate", json={**body, "poster_url": "x" * 2001}
+        )
+        ok = await client.post(
+            "/api/watching/rate",
+            json={**body, "title": "x" * 500, "poster_url": "x" * 2000},
+        )
+    assert long_title.status_code == 422 and long_poster.status_code == 422
+    assert ok.status_code == 200
+
+
+async def test_a_disc_with_a_finished_run_rates_but_is_not_undoable(
+    sessionmaker_for_test,
+):
+    item_id = await _disc(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        session.add(
+            Playthrough(
+                item_id=item_id,
+                number=1,
+                started_on=date(2025, 1, 1),
+                finished_on=date(2025, 1, 5),
+                outcome=PlaythroughOutcome.FINISHED,
+            )
+        )
+        await session.commit()
+    body = {"media_type": "movie", "tmdb_id": 603, "title": "The Matrix", "rating": 9}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+        undo = await client.post("/api/watching/rate", json={**body, "rating": None})
+    assert res.status_code == 200
+    assert res.json()["undoable"] is False and res.json()["rating"] == 9
+    assert res.json()["seen_before"] is False
+    assert undo.status_code == 422
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, item_id)
+        assert item is not None and item.rating == 9
+
+
+async def test_a_plain_rating_is_undoable(sessionmaker_for_test):
+    body = {"media_type": "movie", "tmdb_id": 9001, "title": "Pool Film", "rating": 7}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.json()["undoable"] is True
+
+
+async def test_a_known_title_without_a_disc_links_the_unlinked_disc(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=603, title="The Matrix"))
+        await session.commit()
+    item_id = await _disc(sessionmaker_for_test)
+    body = {"media_type": "movie", "tmdb_id": 603, "title": "The Matrix", "rating": 8}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.status_code == 200
+    async with sessionmaker_for_test() as session:
+        title = await session.scalar(select(WatchTitle))
+        item = await session.get(Item, item_id)
+        assert title is not None and title.item_id == item_id
+        assert item is not None and item.rating == 8
+
+
+async def test_undo_on_a_linked_disc_clears_the_item_rating(sessionmaker_for_test):
+    item_id = await _disc(sessionmaker_for_test)
+    body = {"media_type": "movie", "tmdb_id": 603, "title": "The Matrix", "rating": 6}
+    async with client_for(sessionmaker_for_test) as client:
+        await client.post("/api/watching/rate", json=body)
+        res = await client.post("/api/watching/rate", json={**body, "rating": None})
+    assert res.status_code == 200
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, item_id)
+        assert item is not None and item.rating is None
+
+
+async def test_a_show_and_a_film_sharing_a_tmdb_id_stay_separate(
+    sessionmaker_for_test,
+):
+    await _seed_pool_row(sessionmaker_for_test, "tv", 603, "Matrix Show")
+    await _disc(sessionmaker_for_test, tmdb_id=603)
+    body = {"media_type": "tv", "tmdb_id": 603, "title": "Matrix Show", "rating": 4}
+    async with client_for(sessionmaker_for_test) as client:
+        before = (await client.get("/api/watching/rate")).json()["cards"]
+        await client.post("/api/watching/rate", json=body)
+        after = (await client.get("/api/watching/rate")).json()["cards"]
+    assert sorted(c["media_type"] for c in before) == ["movie", "tv"]
+    assert [(c["media_type"], c["source"]) for c in after] == [("movie", "disc")]
+
+
+async def _seed_pool_row(factory, media_type, tmdb_id, title=None):
+    async with factory() as session:
+        session.add(
+            StreamingPool(
+                media_type=media_type,
+                tmdb_id=tmdb_id,
+                snapshot={"title": title} if title else {},
+                services=[],
+            )
+        )
+        await session.commit()
+
+
+async def test_a_pool_row_without_a_title_is_skipped(sessionmaker_for_test):
+    await _seed_pool_row(sessionmaker_for_test, "movie", 5)
+    await _pool_movie(sessionmaker_for_test, 6, title="Has Title")
+    async with client_for(sessionmaker_for_test) as client:
+        cards = (await client.get("/api/watching/rate")).json()["cards"]
+    assert [c["tmdb_id"] for c in cards] == [6]

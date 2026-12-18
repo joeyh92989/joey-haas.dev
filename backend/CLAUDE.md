@@ -1063,11 +1063,12 @@ only while its item is public. Admin routes stay keyed by id.
   finished run of the same day (a finish counts once) and gives every other dated finished run a
   `disc` watch. **A created TMDB film links in `commit_items` through `watch_log.link_new_items`** (#1065, batched in #1230): one ordered `FOR UPDATE` over the batch's titles, one bulk insert of the missing ones, and an in-memory link for a new title and an item with no finished run; any other case calls `link`. A 1,000-film commit is about 1,010 statements (was 13,000); `tests/test_bulk_link_cost.py` pins the extra. Title locks are taken in `tmdb_id` order before the (invisible, uncommitted) new items' locks.
 - **Rate a few** (`watch_rate_routes.py`, #1072, admin only, `/api/watching/rate`): `GET ?kind=all|movie|tv|disc&page=`
-  lists 24 unrated cards a page (owned physical TMDB film discs first, then `streaming_pool` rows by snapshot `popularity`;
+  lists 24 unrated cards a page (owned TMDB film discs, `owned_format` NULL or not `none`, first, then `streaming_pool` rows by snapshot `popularity`;
   `{cards[], has_more, pool_empty}`). A title with a rating, `seen_before` or any watch, or a rated disc, is left out; a pool film
   that is also a disc shows once, as the disc, with its services. Stored rows only. `POST` `{media_type, tmdb_id, title, year,
-  poster_url, rating}` locks the disc item then the title (as the film log), links an unlinked disc, and calls
-  `mark_seen_before` (a show rates too); `rating: null` clears it, refused (422) once the title has a watch. Answers `TitleOut`.
+  poster_url, rating}` locks the disc item then the title (as the film log), links an unlinked disc (also for a known title with no disc), and calls
+  `mark_seen_before` (a show rates too), or `set_rating` only when the title has dated watches (a disc's finished runs); the answer is
+  `TitleOut` plus `undoable` (false then); `rating: null` clears it, refused (422) once the title has a watch.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
   admin item page (`components/PlayJournal.jsx`, `shelf/journal_routes.py`): one
   row per day played, optional minutes, a private note. The public diary,
