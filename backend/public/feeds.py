@@ -1,4 +1,4 @@
-"""The feed routes: GET /next, /pick-for-me, /watched, /comics and /status."""
+"""The feed routes: GET /next, /pick-for-me, /watched, /queue, /comics and /status."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from public.outputs import (
     load_public_next,
 )
 from public.pick_for_me import PublicPickForMeOut, load_pick_for_me
+from public.queue import PublicQueueOut, load_public_queue
 from public.watched import PublicWatchedOut, load_public_watched
 from shelf import playthroughs
 
@@ -63,6 +64,16 @@ async def public_watched(
     The public-read Cache-Control (public_cache.py) applies, so a title
     made private can stay visible for a few minutes."""
     return await load_public_watched(session)
+
+
+@router.get("/queue", response_model=PublicQueueOut)
+async def public_queue(
+    session: AsyncSession = Depends(get_session),
+) -> PublicQueueOut:
+    """This week's Watching queue: title, year, poster, film or show and
+    state only (public/queue.py). Read-only, no auth; no server-side cache.
+    The public-read Cache-Control (public_cache.py) applies."""
+    return await load_public_queue(session)
 
 
 @router.get("/comics", response_model=PublicComicsOut)
