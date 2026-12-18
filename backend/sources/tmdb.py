@@ -14,6 +14,7 @@ page footer.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import httpx2
@@ -32,6 +33,7 @@ from sources.base import (
     read_json,
     year_from_date,
 )
+from sources.tmdb_discover import DiscoverRow, parse_discover
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,11 @@ POSTER_SIZE = "w342"
 THUMBNAIL_SIZE = "w185"
 SEARCH_LIMIT = 10
 TIMEOUT = 10.0
+# One retry on a 429 or 5xx, after this many seconds (a numeric Retry-After
+# shorter than MAX_RETRY_WAIT replaces it).
+RETRY_DELAY = 1.0
+MAX_RETRY_WAIT = 5.0
+WATCH_REGION = "US"
 http_pool.register("tmdb", timeout=TIMEOUT)
 
 # The one-line version, for the intake tiles' status text.
@@ -74,26 +81,44 @@ class TmdbSource:
         return self._token
 
     async def _get(self, path: str, params: dict) -> dict:
+        """One GET, retried once after a 429 or 5xx (a transient failure)."""
         token = self._require_token()
-        await self._throttle.wait()
         headers = {"Authorization": f"Bearer {token}", "accept": "application/json"}
-        try:
-            async with http_pool.client_for("tmdb") as client:
-                response = await client.get(
-                    f"{API_ROOT}{path}", params=params, headers=headers
+        for attempt in (1, 2):
+            await self._throttle.wait()
+            try:
+                async with http_pool.client_for("tmdb") as client:
+                    response = await client.get(
+                        f"{API_ROOT}{path}", params=params, headers=headers
+                    )
+            except httpx2.HTTPError as error:
+                raise SourceError(
+                    self.source_name, f"request failed: {error}"
+                ) from error
+
+            logger.info("tmdb GET %s -> %s", path, response.status_code)
+
+            transient = response.status_code == 429 or response.status_code >= 500
+            if transient and attempt == 1:
+                await asyncio.sleep(self._retry_wait(response))
+                continue
+            if response.status_code == 429:
+                raise SourceRateLimited(self.source_name, "rate limited by TMDB")
+            if response.status_code >= 400:
+                raise SourceError(
+                    self.source_name, f"HTTP {response.status_code} from TMDB"
                 )
-        except httpx2.HTTPError as error:
-            raise SourceError(self.source_name, f"request failed: {error}") from error
+            return read_json(response, self.source_name, dict)
+        raise AssertionError("unreachable")  # pragma: no cover
 
-        logger.info("tmdb GET %s -> %s", path, response.status_code)
-
-        if response.status_code == 429:
-            raise SourceRateLimited(self.source_name, "rate limited by TMDB")
-        if response.status_code >= 400:
-            raise SourceError(
-                self.source_name, f"HTTP {response.status_code} from TMDB"
-            )
-        return read_json(response, self.source_name, dict)
+    @staticmethod
+    def _retry_wait(response: httpx2.Response) -> float:
+        """Seconds to wait before the retry: a numeric Retry-After, capped, else
+        RETRY_DELAY."""
+        try:
+            return min(float(response.headers["retry-after"]), MAX_RETRY_WAIT)
+        except (KeyError, ValueError):
+            return RETRY_DELAY
 
     def _image_url(self, poster_path: str | None, size: str) -> str | None:
         return f"{IMAGE_ROOT}/{size}{poster_path}" if poster_path else None
@@ -189,3 +214,27 @@ class TmdbSource:
             first = seasons[0]["season_number"]
             season = await self._get(f"/tv/{external_id}/season/{first}", {})
         return tmdb_tv.parse_detail(payload, season)
+
+    async def discover(
+        self, media_type: str, provider_ids: tuple[int, ...], page: int
+    ) -> tuple[list[DiscoverRow], int]:
+        """One page of the titles `flatrate` on any of `provider_ids` in the US
+        (ids are OR-joined: a service and its ad tier are one query), most
+        popular first, with the result's total page count. `media_type` is
+        `movie` or `tv`."""
+        params = {
+            "watch_region": WATCH_REGION,
+            "with_watch_providers": "|".join(str(i) for i in provider_ids),
+            "with_watch_monetization_types": "flatrate",
+            "include_adult": "false",
+            "sort_by": "popularity.desc",
+            "page": str(page),
+        }
+        payload = await self._get(f"/discover/{media_type}", params)
+        return parse_discover(media_type, payload), int(payload.get("total_pages") or 0)
+
+    async def fetch_title(self, media_type: str, tmdb_id: int) -> SourceDetail:
+        """Detail for a film (`movie`) or a show (`tv`) by TMDB id."""
+        if media_type == "tv":
+            return await self.fetch_tv(str(tmdb_id))
+        return await self.fetch(str(tmdb_id))
