@@ -105,4 +105,9 @@ Backfill runs on the next nightly summary call. Nothing the smoke pins changes; 
 
 ## Outcome
 
-(filled at PR time)
+PR 1 (backend): items 1, 2, 3-backend built. Findings while building:
+- Item 2: the pin response is `{day, occasion, bike, state}` and carries no plan, so only the swap response needed
+  re-stamping (done; test pins that the pin body has no `plan`). Adding a plan to pin is an API change, not done.
+- Item 3: see section above (rejected keeps bytes, `variant=preview`).
+- Snapshot-built tiles carry `cutout_luma` null (snapshot unchanged); stored plans get it on read via `restamp_images`.
+- Item 4: left open (see above).
