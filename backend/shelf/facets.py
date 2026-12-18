@@ -135,8 +135,8 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
     **_rows("comicvine", "locations", "space", "Space"),
     **_rows("igdb", "themes", "science fiction", "Science fiction"),
     **_rows("tmdb", "genres", "science fiction", "Science Fiction"),
-    # TMDB's TV genre pairs the two; it reads as science fiction, since the
-    # shows carrying it in the fixtures (Andor, Severance, The Boys) are.
+    # TMDB's TV genre pairs the two; a row maps to one facet, so it reads as
+    # science fiction only and a fantasy show is read as science fiction.
     **_rows("tmdb", "genres", "science fiction", "Sci-Fi & Fantasy"),
     **_rows("igdb", "themes", "fantasy", "Fantasy"),
     **_rows("tmdb", "genres", "fantasy", "Fantasy"),
@@ -342,7 +342,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "violence",
         "extreme violence",
     ),
-    **_rows("tmdb", "keywords", "grim", "gore", "violence", "darkness"),
+    **_rows("tmdb", "keywords", "grim", "gore", "violence"),
     **_rows("igdb", "keywords", "melancholy", "emotional", "depression", "tragic hero"),
     **_rows("igdb", "keywords", "noir", "noir", "film noir", "pulp fiction"),
     **_rows("igdb", "keywords", "surreal", "surreal", "weird"),

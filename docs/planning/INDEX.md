@@ -6,7 +6,6 @@
 |---|---|---|---|---|---|
 | 2026-12-17 | [Spike card: time-of-day light for the 3D bedroom, measured on a phone (#853)](2026-12-17-shelf3d-time-of-day-spike-card.md) | spike-card | planned | #853 | #820 |
 | 2026-12-17 | [Spike findings: time-of-day light for the 3D bedroom (#853)](2026-12-17-shelf3d-time-of-day-spike-findings.md) | spike-findings | planned | #853 | #820 |
-| 2026-12-17 | [Watching: film and TV facets (#1066)](2026-12-17-watching-facets-design.md) | design | planned | #1066 | #933 |
 | 2026-12-17 | [Watching: record the TMDB fixtures and pin the provider ids (#1060, epic #933)](2026-12-17-watching-fixtures-design.md) | plan | active | #1060 | #933 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
@@ -163,6 +162,7 @@
 | 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
 | 2026-12-17 | [Watching: a linked intake disc inherits its title's visibility (#1236, epic #933)](2026-12-17-disc-inherits-visibility-design.md) | plan | done | #1236 | #933 |
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | done | #1065 | #933 |
+| 2026-12-17 | [Watching: film and TV facets (#1066)](2026-12-17-watching-facets-design.md) | design | done | #1066 | #933 |
 | 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |
 | 2026-12-14 | [Watching: log a film by search, the admin log page, and the source credit](2026-12-14-watch-log-page-design.md) | plan | done | #1062 | #933 |
 | 2026-12-14 | [Watching: the watch log tables and writer](2026-12-14-watch-log-tables-plan.md) | plan | done | #1061 | #933 |

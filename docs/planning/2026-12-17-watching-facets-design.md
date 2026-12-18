@@ -1,8 +1,10 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1066
 epic: 933
+kind: feature
+pr: 1243
 mode: auto
 ---
 # Watching: film and TV facets (#1066)
@@ -28,7 +30,7 @@ Backend only. `shelf/facets.py` and `tests/test_facets.py`. No change to `source
   `adventure` form. `based on comic` and `based on video game` map to the `licensed` form,
   matching IGDB's `based on - ...`.
 - Left unmapped on purpose: Action, Drama, Family, Animation (no facet), and keywords that name
-  no existing facet (multiverse, heist-adjacent plot words, relationships).
+  no existing facet (multiverse, relationships, plot words).
 
 ## Tests
 
