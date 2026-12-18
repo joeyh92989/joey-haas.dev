@@ -34,6 +34,7 @@ export const WHATIF = {
           garments: [
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000001',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
@@ -47,6 +48,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
@@ -60,6 +62,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000003',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1',
@@ -73,6 +76,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000004',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
@@ -86,6 +90,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000005',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
@@ -105,6 +110,7 @@ export const WHATIF = {
           garments: [
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000001',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
@@ -118,6 +124,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
@@ -131,6 +138,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000006',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1',
@@ -144,6 +152,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000004',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
@@ -157,6 +166,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000005',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
@@ -253,6 +263,7 @@ export const WHATIF = {
         garments: [
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000007',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1',
@@ -266,6 +277,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000008',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
@@ -279,6 +291,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000009',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
@@ -292,6 +305,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000010',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000010/image?v=1',
@@ -305,6 +319,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000011',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1',
@@ -513,6 +528,7 @@ export const WHATIF = {
           garments: [
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000001',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
@@ -526,6 +542,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
@@ -539,6 +556,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000003',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1',
@@ -552,6 +570,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000004',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
@@ -565,6 +584,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000005',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
@@ -584,6 +604,7 @@ export const WHATIF = {
           garments: [
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000001',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
@@ -597,6 +618,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
@@ -610,6 +632,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000006',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1',
@@ -623,6 +646,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000004',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
@@ -636,6 +660,7 @@ export const WHATIF = {
             },
             {
               color_name: null,
+              cutout_luma: null,
               id: '00000000-0000-4000-8000-000000000005',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
@@ -732,6 +757,7 @@ export const WHATIF = {
         garments: [
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000007',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1',
@@ -745,6 +771,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000008',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
@@ -758,6 +785,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000009',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
@@ -771,6 +799,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000010',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000010/image?v=1',
@@ -784,6 +813,7 @@ export const WHATIF = {
           },
           {
             color_name: null,
+            cutout_luma: null,
             id: '00000000-0000-4000-8000-000000000011',
             image:
               '/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1',
