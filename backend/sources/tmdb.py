@@ -242,3 +242,23 @@ class TmdbSource:
         if media_type == "tv":
             return await self.fetch_tv(str(tmdb_id))
         return await self.fetch(str(tmdb_id))
+
+    async def watch_providers(self, media_type: str, tmdb_id: int) -> set[int]:
+        """The TMDB provider ids streaming a title `flatrate` in the US now
+        (`/{movie|tv}/{id}/watch/providers`). Empty when TMDB lists no US
+        flatrate for it; a failed call raises a SourceError, so a caller can
+        tell "nowhere" from "unknown"."""
+        payload = await self._get(f"/{media_type}/{tmdb_id}/watch/providers", {})
+        return parse_watch_providers(payload)
+
+
+def parse_watch_providers(payload: dict) -> set[int]:
+    """The US flatrate provider ids of a watch/providers body."""
+    results = payload.get("results")
+    region = results.get(WATCH_REGION) if isinstance(results, dict) else None
+    rows = region.get("flatrate") if isinstance(region, dict) else None
+    return {
+        row["provider_id"]
+        for row in rows or []
+        if isinstance(row, dict) and isinstance(row.get("provider_id"), int)
+    }
