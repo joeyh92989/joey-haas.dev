@@ -6,7 +6,7 @@
 | `deploy.yml` | push to `main` (after cutover), or by hand | push only: wait for that commit's `backend` and `frontend` CI jobs (`scripts/wait-for-ci.sh`); then migrate Neon, deploy the API, wait, rebuild the static site (its hook) and wait for its snapshot, smoke. A manual run skips the wait |
 | `update-visual-baselines.yml` | by hand (`workflow_dispatch`) | regenerate the visual baselines on ubuntu and commit them to the branch it ran on; the only workflow with `contents: write`, and it refuses `main` |
 | `pr-closed.yml` | a PR closes | delete the PR's Neon rehearsal branch |
-| `nightly.yml` | 00:17 UTC | the data refreshes and the snapshot deploy (see its header) |
+| `nightly.yml` | 00:17 UTC | the data refreshes and the snapshot deploy (see its header). Mondays (or a run started by hand with the `watching_pool` input) also build the Watching streaming pool: `POST /api/watching/jobs/pool`, early in the 120-minute refresh step, a 600 s call. It makes no model call. Production has no `TMDB_API_TOKEN` yet, and the route then answers 200 `skipped: "tmdb not configured"`, which the step counts as ok; the token belongs on Render alone, never in GitHub Secrets (#1068) |
 
 ## Docs-only changes skip the heavy jobs
 

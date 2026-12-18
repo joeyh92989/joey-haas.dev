@@ -82,6 +82,19 @@ flowchart LR
 - The single source of "today" on the server is `playthroughs.server_today()`
   (the UTC day); route code takes the clock from there so tests can freeze it.
 
+## Watching streaming pool
+
+`watching_pool.py` and `watching_pool_routes.py` (#1068, `streaming_pool`, migration 0049) keep
+a weekly list of the films and shows on Prime Video (with its ad tier), HBO Max and Disney+.
+`POST /api/watching/jobs/pool` is a job route (`core.auth.JOB_ROUTES`) that nightly.yml calls
+on Mondays: five TMDB discover pages per service and type (`flatrate`, US), at most 200 detail
+fetches a run (new titles first, then details older than 30 days), and the whole table swapped
+in one transaction, so a failed run keeps last week's pool. No `TMDB_API_TOKEN` (production has
+none yet): 200 `skipped`, nothing written. No model call. The pure steps (`merge_discover`,
+`plan_details`, `build_rows`) are tested without a source; the discover mapping and the film
+fixture caveat are in [sources/README.md](sources/README.md). Plan:
+`docs/planning/2026-12-17-watching-pool-design.md`.
+
 ## Closet week snapshot
 
 `closet/snapshot.py` (#982) loads everything the week planner reads for `first..last` in

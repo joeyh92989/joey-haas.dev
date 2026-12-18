@@ -1027,6 +1027,21 @@ only while its item is public. Admin routes stay keyed by id.
   `/playthroughs` add, edit, delete) call `watch_log`'s `set_rating` and `item_*` functions,
   which log the run a finish writes, move a watch with its run's date and delete it with its
   run; deleting the disc keeps the watches. Nothing reads TMDB here, and nothing is public yet.
+- **The streaming pool** (migration `0049`, #1068, epic #933; `watching_pool.py`,
+  `watching_pool_routes.py`, `sources/tmdb_discover.py`): `streaming_pool` is keyed by
+  `(media_type, tmdb_id)` with a `snapshot` (the discover row's fields, plus the detail call's once
+  fetched), `services` (the `POOL_SERVICES` keys `prime`, `hbo_max`, `disney_plus` whose discover held
+  the title this build), `last_seen_at` and `detail_fetched_at` (null: waiting for detail).
+  `POST /api/watching/jobs/pool` (in `JOB_ROUTES`; nightly.yml calls it Mondays, or on the
+  `watching_pool` dispatch input) runs `TmdbSource.discover` per service and type, five pages, `flatrate`,
+  US (Prime's query ORs its ad tier in), fetches at most `DETAIL_CAP` (200) details for new titles, most
+  popular first, then ones older than 30 days, then swaps the whole table in one transaction
+  (`replace_pool`). `release_transaction` runs before the TMDB calls; a discover failure or an empty
+  result is a 502 and the old pool stays; one failed detail is skipped and a rate limit that survived
+  the retry ends the detail phase. No TMDB token: 200 `{ok: true, skipped: "tmdb not configured"}`.
+  A second call while one runs is a 409. No model call. `TmdbSource._get` retries once on a 429 or 5xx.
+  No movie discover page is recorded, so the film mapping follows TMDB's reference and is tested on the
+  TV page re-keyed (`sources/README.md`).
 - **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
   registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
   failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);
