@@ -13,14 +13,14 @@ or drop a dependency a handler declares.
 | `schemas.py` | The `Public*Out` models and the metadata allowlist constants |
 | `shaping.py` | Helpers the handlers share: run dates, last played, similar strip, `_to_public*`, `_shelf_number`, `_resolve_key` |
 | `collection.py` | `GET /items`, `/diary`, `/stats` |
-| `feeds.py` | `GET /next`, `/pick-for-me`, `/watched`, `/comics`, `/status` (and `REFRESH_SOURCES`) |
+| `feeds.py` | `GET /next`, `/pick-for-me`, `/watched`, `/queue`, `/comics`, `/status` (and `REFRESH_SOURCES`) |
 | `comic_pages.py` | `GET /comic-issues`, `/items/{id}/issues`, `/issues/{n}`, `/volumes/{slug}` |
 | `item_detail.py` | `GET /items/{item_id}` |
 | `list_routes.py` | `GET /lists`, `/lists/{slug}` |
 | `routes.py` | `ROUTERS` and `install(app, deps)` only |
 
 The older `comics.py`, `issues.py`, `lists.py`, `outputs.py`, `pick_for_me.py`,
-`picks.py`, `watched.py`, `next_cache.py` and `next_inputs.py` hold the builders
+`picks.py`, `queue.py`, `watched.py`, `next_cache.py` and `next_inputs.py` hold the builders
 the handlers call.
 
 ## Rules
