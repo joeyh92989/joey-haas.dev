@@ -12,6 +12,12 @@ import { garmentTitle, statLine, washThreshold } from '../lib/closet.js'
 import { btn, chipBtn } from '../components/closetClasses.js'
 import ConfirmDelete from '../components/ConfirmDelete.jsx'
 import {
+  canSwitchCutout,
+  cutoutLine,
+  cutoutState,
+  setCutout,
+} from '../lib/closetCutout.js'
+import {
   hamperLine,
   hasLaundry,
   laundryRefusal,
@@ -146,6 +152,40 @@ export default function AdminGarment() {
     }
   }
 
+  /** Cutout: on shows the background-removed picture in tiles and boards. */
+  async function toggleCutout() {
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await setCutout(id, cutoutState(garment) !== 'ready')
+      if (!response.ok) {
+        setError(await errorMessage(response))
+        return
+      }
+      const { cutout_state: next } = await response.json()
+      // The shared list moves first, so the closet and the boards agree at
+      // once; the re-read then brings the new image URL (`variant=cutout`).
+      queryClient.setQueryData(ADMIN_KEYS.closetGarments, (body) =>
+        body?.garments
+          ? {
+              ...body,
+              garments: body.garments.map((g) =>
+                g.id === id ? { ...g, cutout_state: next } : g,
+              ),
+            }
+          : body,
+      )
+      setGarment((was) => ({ ...was, cutout_state: next }))
+      await refreshGarments(queryClient)
+      // The list now holds the new image URL; show it over the older copy.
+      setOverride(null)
+    } catch {
+      setError(adminCopy.closetCutout.failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove() {
     setBusy(true)
     setError(null)
@@ -200,6 +240,22 @@ export default function AdminGarment() {
             setVersion((v) => v + 1)
           }}
         />
+      )}
+      {garment && (
+        <p className="m-0 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={chipBtn}
+            aria-pressed={cutoutState(garment) === 'ready'}
+            disabled={busy || !canSwitchCutout(garment)}
+            onClick={toggleCutout}
+          >
+            {adminCopy.closetCutout.label}
+          </button>
+          <span className="muted" role="status">
+            {cutoutLine(garment)}
+          </span>
+        </p>
       )}
       {garment && hasLaundry(garment) && (
         <p className="m-0 flex flex-wrap items-center gap-2">

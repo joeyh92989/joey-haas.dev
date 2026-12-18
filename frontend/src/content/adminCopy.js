@@ -918,6 +918,17 @@ export const adminCopy = {
     backToCloset: '← Closet',
     title: 'Garment',
   },
+  // The garment page's cutout switch (#852): one line per state the server
+  // reports. `none` is a disabled switch; `rejected` can still be turned on.
+  closetCutout: {
+    label: 'Cutout',
+    none: 'No cutout yet. The nightly job makes one.',
+    ready: 'Tiles and boards show this piece with the background removed.',
+    off: 'Tiles and boards show the photo.',
+    rejected:
+      'The cutout did not pass the quality check. Turn it on to use it anyway.',
+    failed: 'The change did not reach the server. Check your connection.',
+  },
   closetWeek: {
     title: 'This week',
     // The title of a week that is not the server's current one.

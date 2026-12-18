@@ -454,6 +454,127 @@ describe('AdminGarment', () => {
     })
   })
 
+  describe('Cutout (#852)', () => {
+    const PIECE = { ...GARMENT, status: 'active', name: 'Navy oxford' }
+    const withState = (cutout_state) => ({ ...PIECE, cutout_state })
+
+    it('none: the switch is disabled and says the nightly job makes one', async () => {
+      stubApi({ 'GET /api/closet/garments/g1': () => json(withState('none')) })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      expect(toggle).toBeDisabled()
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(
+        screen.getByText('No cutout yet. The nightly job makes one.'),
+      ).toBeInTheDocument()
+    })
+
+    it('ready: the switch is on, and one press PUTs enabled false', async () => {
+      let state = 'ready'
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () => json(withState(state)),
+        'PUT /api/closet/garments/g1/cutout': (options) => {
+          state = JSON.parse(options.body).enabled ? 'ready' : 'off'
+          return json({ cutout_state: state })
+        },
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      expect(
+        screen.getByText(/with the background removed/),
+      ).toBeInTheDocument()
+      await userEvent.click(toggle)
+      await waitFor(() =>
+        expect(toggle).toHaveAttribute('aria-pressed', 'false'),
+      )
+      expect(
+        screen.getByText('Tiles and boards show the photo.'),
+      ).toBeInTheDocument()
+      expect(calls.find((c) => c.method === 'PUT').body).toEqual({
+        enabled: false,
+      })
+    })
+
+    it('off: the switch is off, and a press turns it on', async () => {
+      let state = 'off'
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () => json(withState(state)),
+        'PUT /api/closet/garments/g1/cutout': (options) => {
+          state = JSON.parse(options.body).enabled ? 'ready' : 'off'
+          return json({ cutout_state: state })
+        },
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(toggle).toBeEnabled()
+      await userEvent.click(toggle)
+      await waitFor(() =>
+        expect(toggle).toHaveAttribute('aria-pressed', 'true'),
+      )
+      expect(calls.find((c) => c.method === 'PUT').body).toEqual({
+        enabled: true,
+      })
+    })
+
+    it('rejected: says so, stays off, and can be turned on', async () => {
+      let state = 'rejected'
+      stubApi({
+        'GET /api/closet/garments/g1': () => json(withState(state)),
+        'PUT /api/closet/garments/g1/cutout': () => {
+          state = 'ready'
+          return json({ cutout_state: state })
+        },
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      expect(
+        screen.getByText(/The cutout did not pass the quality check/),
+      ).toBeInTheDocument()
+      expect(toggle).toBeEnabled()
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      await userEvent.click(toggle)
+      await waitFor(() =>
+        expect(toggle).toHaveAttribute('aria-pressed', 'true'),
+      )
+    })
+
+    it('updates the shared closet list so the closet agrees at once', async () => {
+      let state = 'ready'
+      stubApi({
+        'GET /api/closet/garments/g1': () => json(withState(state)),
+        'PUT /api/closet/garments/g1/cutout': () => {
+          state = 'off'
+          return json({ cutout_state: 'off' })
+        },
+      })
+      const { client } = renderAt('/admin/closet/g1')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Cutout' }),
+      )
+      await waitFor(() =>
+        expect(
+          client.getQueryData(ADMIN_KEYS.closetGarments).garments[0]
+            .cutout_state,
+        ).toBe('off'),
+      )
+    })
+
+    it('shows the server refusal and leaves the switch where it was', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () => json(withState('off')),
+        'PUT /api/closet/garments/g1/cutout': () =>
+          json({ detail: 'That garment has no cutout to turn on' }, 409),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      await userEvent.click(toggle)
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    })
+  })
+
   describe('Needs wash (#831)', () => {
     const ACTIVE = { ...GARMENT, status: 'active', name: 'Navy oxford' }
 
