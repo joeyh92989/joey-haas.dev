@@ -241,6 +241,22 @@ async def test_only_the_public_title_disc_is_made_public_in_a_bulk(
     assert all(t.item_id is not None for t in titles.values())
 
 
+async def test_a_public_disc_does_not_make_a_private_title_public(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=438631, title="Dune"))
+        await session.commit()
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631", is_public=True),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id is not None
+    assert title.is_public is False
+    assert (await _items(sessionmaker_for_test))["Dune"].is_public is True
+
+
 async def test_a_private_title_stays_private_with_a_private_disc(
     sessionmaker_for_test,
 ):
