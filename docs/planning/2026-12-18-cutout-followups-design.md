@@ -48,15 +48,20 @@ Cleared (set NULL) wherever `cutout` bytes are replaced or cleared (photo replac
 **2. Re-stamp swap and pin.** Both responses pass their plan through `restamp_images` (as `today.py` and the stored-plan
 reads do). Test: a ready cutout's garment appears with `variant=cutout&v=` in both responses.
 
-**3. Preview before turning on (my call).** In the garment page switch, for state `rejected` show the cutout preview
-thumbnail (the stored cutout, fetched with `?variant=cutout`, same admin-gated route) beside the status line, with the
-existing text, so Joey sees what failed before pressing the chip. `ready`/`off` keep their current look. No new route:
-the image route already serves a stored cutout in any state (to be verified in task 3; if it 404s for `rejected`, note
-that a rejected cutout has no bytes per #851 ("rejected = no bytes")). **Check first:** per #851 a rejected photo
-stores no bytes, so there may be nothing to show. If so the "preview" is the original photo with the status line
-("the original photo, what the job saw"), which is already visible; then the call is: show the photo composite as a
-checkerboard-free thumbnail is not possible, so item 3 becomes copy plus showing the photo next to the line. The
-implementer reports which case holds; whichever holds is recorded under "Outcome" below.
+**3. Preview before turning on (my call).** Found while reading the code: a gate-rejected photo is posted `rejected`
+with no bytes (#851), so there is no preview to show, and the existing copy "Turn it on to use it anyway" is a 409
+today (`PUT .../cutout` needs stored bytes; the route already anticipates `rejected` with bytes). Fix at the source:
+- **Runner and job route:** when rembg produced a cutout that only failed the gate, the runner posts `rejected` *with*
+  the WebP; the result route validates it like a `ready` body (WebP, alpha, same size, <= 2 MB) and stores it with
+  state `rejected` (and its `cutout_luma`). An undecodable photo or a rembg exception still posts `rejected` with no
+  bytes. Existing rejected rows stay as they are (no bytes; nothing is rewritten).
+- **Preview route:** `GET /garments/{id}/image` gains `variant=preview`: the stored cutout bytes in any state that holds
+  them (`ready`, `off`, `rejected`), same admin gate, same `?v=` rule, ETag suffix `-preview`/`-preview-thumb`. `variant=cutout`
+  stays "ready only", so tiles and boards never show a rejected cutout.
+- **UI:** on the garment page, for `off` and `rejected`, a small preview thumbnail (on the chip ground) sits beside the
+  switch, with `alt` text; if the preview 404s (no stored bytes) the image hides itself and the line stays. The
+  `rejected` line becomes "The cutout did not pass the quality check. Preview shown; turn it on to use it anyway."
+  when a preview loaded, and "...No preview was kept." when not.
 
 **4. D3 validation.** The cutout code merged 2026-12-18 (05:34Z and 06:24Z); the last `Nightly` run (05:14Z) predates it.
 There are no real cutout runs yet, and the owner-only `GET /api/closet/status` needs an admin session. Outcome: left open.
@@ -65,7 +70,7 @@ The PR uses `Refs #1253`, and #1253 gets a comment: after two or more nights wit
 
 ## Tasks
 
-Backend first, then frontend; one implementer at a time (shared closet files). Model: Sonnet for all.
+Backend (1, 1b, 2 in order, same files overlap), then frontend; one implementer at a time (shared closet files). Model: Sonnet for all.
 
 1. **Migration + luma backend.** Files: `backend/migrations/versions/0051_cutout_luma.py`, `backend/closet/models.py`,
    `backend/closet/wardrobe/cutout_jobs.py`, `backend/closet/wardrobe/photos.py` (clear on replace), payload builders
@@ -75,14 +80,18 @@ Backend first, then frontend; one implementer at a time (shared closet files). M
    luma of known fixtures (all-black cutout ~0, white ~1, transparent pixels ignored); result route stores it; summary
    backfills NULLs (50 cap, only that column); photo replace clears it; payloads carry it only when the cutout is
    ready/stored; `pytest tests/test_migrations.py` up/down/up; pyright clean.
+1b. **Rejected keeps its bytes + preview variant.** Files: `backend/scripts/cutouts.py`, `backend/tests/test_cutouts_script.py`,
+   `backend/closet/wardrobe/cutout_jobs.py`, `backend/closet/wardrobe/photos.py`, tests, `backend/scripts/README.md`,
+   `backend/CLAUDE.md`. Acceptance: runner posts gate failures with bytes; route stores them as `rejected` (invalid body
+   422, no-bytes rejected still works); `variant=preview` serves ready/off/rejected bytes with ETag/304, 404 when none,
+   401 signed out; `variant=cutout` still 404 for rejected; switch `rejected` -> `ready` works with stored bytes.
 2. **Re-stamp swap and pin.** Files: `backend/closet/today/plans.py`, tests. Acceptance as above.
 3. **Frontend luma + rejected preview.** Files: `frontend/src/lib/closetCutoutImage.js`, `closetClasses.js`, tile/board
    components that call `isDarkGarment`, `pages/AdminGarment.jsx`, `lib/adminCopy.js`, tests, `frontend/changelog.md`
-   entry. Acceptance: `cutout_luma` wins over `primary_hex` when present, fallback otherwise; rejected state shows a
-   preview; lint, typecheck, `npm test` targeted.
+   entry. Acceptance: `cutout_luma` wins over `primary_hex` when present, fallback otherwise; off/rejected shows the preview and the corrected copy; lint, typecheck, `npm test` targeted.
 4. `python3 scripts/docs-index.py write`.
 
-Two PRs: PR 1 = tasks 1-2 (migration, luma, re-stamp, backend); PR 2 = task 3 (frontend), after PR 1 is deployed, so
+Two PRs: PR 1 = tasks 1, 1b, 2 (migration, luma, rejected bytes + preview route, re-stamp: backend); PR 2 = task 3 (frontend), after PR 1 is deployed, so
 the frontend never reads a field the live API lacks. PR 1 `Refs #1253`; PR 2 `Refs #1253` (item 4 open).
 
 ## Ship notes
