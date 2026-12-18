@@ -126,14 +126,21 @@ def _rows(source: str, kind: str, facet: str, *values: str) -> dict:
 FACET_MAP: dict[tuple[str, str, str], str] = {
     # --- themes ---
     **_rows("igdb", "keywords", "post-apocalyptic", "post-apocalyptic", "apocalypse"),
+    **_rows("tmdb", "keywords", "post-apocalyptic", "post-apocalyptic future"),
     **_rows("igdb", "keywords", "dystopia", "dystopian"),
     **_rows("tmdb", "keywords", "dystopia", "dystopia"),
     **_rows("igdb", "keywords", "space", "space", "spaceship", "planet", "alien world"),
     **_rows("tmdb", "keywords", "space", "space", "space opera"),
+    **_rows("tmdb", "keywords", "space", "space war"),
     **_rows("comicvine", "locations", "space", "Space"),
     **_rows("igdb", "themes", "science fiction", "Science fiction"),
     **_rows("tmdb", "genres", "science fiction", "Science Fiction"),
+    # TMDB's TV genre pairs the two; a row maps to one facet, so it reads as
+    # science fiction only and a fantasy show is read as science fiction.
+    **_rows("tmdb", "genres", "science fiction", "Sci-Fi & Fantasy"),
     **_rows("igdb", "themes", "fantasy", "Fantasy"),
+    **_rows("tmdb", "genres", "fantasy", "Fantasy"),
+    **_rows("tmdb", "keywords", "fantasy", "magic", "witch"),
     **_rows(
         "igdb",
         "keywords",
@@ -156,6 +163,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "cosmic horror",
     ),
     **_rows("igdb", "themes", "war", "Warfare"),
+    **_rows("tmdb", "genres", "war", "War & Politics"),
     **_rows(
         "igdb",
         "keywords",
@@ -176,7 +184,10 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "mafia",
         "crime fighting",
     ),
+    **_rows("tmdb", "genres", "crime", "Crime"),
+    **_rows("tmdb", "keywords", "crime", "heist"),
     **_rows("igdb", "themes", "mystery", "Mystery"),
+    **_rows("tmdb", "genres", "mystery", "Mystery"),
     **_rows(
         "igdb",
         "keywords",
@@ -199,6 +210,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "artificial intelligence",
     ),
     **_rows("comicvine", "locations", "robots", "Robot Kingdom"),
+    **_rows("tmdb", "keywords", "robots", "artificial intelligence (a.i.)"),
     **_rows("igdb", "keywords", "aliens", "aliens", "alien", "ufo"),
     **_rows(
         "igdb",
@@ -230,6 +242,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "youkai",
         "demons",
     ),
+    **_rows("tmdb", "keywords", "supernatural", "youkai", "spirit"),
     **_rows("igdb", "keywords", "ocean", "underwater", "shark", "dolphin"),
     **_rows(
         "igdb",
@@ -244,6 +257,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
     **_rows(
         "igdb", "keywords", "mythology", "mythology", "irish mythology", "folklore"
     ),
+    **_rows("tmdb", "keywords", "mythology", "japanese mythology"),
     **_rows("igdb", "themes", "history", "Historical"),
     **_rows(
         "igdb",
@@ -255,6 +269,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
     ),
     **_rows("igdb", "keywords", "steampunk", "steampunk"),
     **_rows("igdb", "keywords", "cyberpunk", "cyberpunk"),
+    **_rows("tmdb", "keywords", "cyberpunk", "cyberpunk"),
     **_rows("igdb", "keywords", "desert", "desert"),
     **_rows("tmdb", "keywords", "desert", "desert", "sand dune"),
     **_rows("igdb", "keywords", "revenge", "revenge"),
@@ -274,6 +289,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
     **_rows("tmdb", "keywords", "monsters", "creature", "giant creature"),
     **_rows("igdb", "keywords", "politics", "political thriller", "conspiracy"),
     **_rows("tmdb", "keywords", "politics", "empire", "treason"),
+    **_rows("tmdb", "keywords", "politics", "political thriller", "imperialism"),
     **_rows(
         "igdb",
         "keywords",
@@ -285,7 +301,9 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
     **_rows(
         "igdb", "keywords", "anime", "anime", "based on - anime", "based on - manga"
     ),
+    **_rows("tmdb", "keywords", "anime", "anime"),
     **_rows("igdb", "themes", "survival", "Survival"),
+    **_rows("tmdb", "keywords", "survival", "survival"),
     **_rows("igdb", "keywords", "aviation", "flight", "helicopter"),
     # --- tones ---
     **_rows("igdb", "themes", "comedy", "Comedy"),
@@ -301,6 +319,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "surreal comedy",
         "dark humor",
     ),
+    **_rows("tmdb", "keywords", "comedy", "satire", "hilarious", "action comedy"),
     **_rows(
         "igdb",
         "keywords",
@@ -323,13 +342,16 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "violence",
         "extreme violence",
     ),
+    **_rows("tmdb", "keywords", "grim", "gore", "violence"),
     **_rows("igdb", "keywords", "melancholy", "emotional", "depression", "tragic hero"),
     **_rows("igdb", "keywords", "noir", "noir", "film noir", "pulp fiction"),
     **_rows("igdb", "keywords", "surreal", "surreal", "weird"),
+    **_rows("tmdb", "keywords", "surreal", "surrealism"),
     **_rows("igdb", "keywords", "spooky", "spooky", "creepy", "halloween"),
     # --- forms (type-scoped when stored) ---
     **_rows("igdb", "genres", "adventure", "Adventure"),
     **_rows("tmdb", "genres", "adventure", "Adventure"),
+    **_rows("tmdb", "genres", "adventure", "Action & Adventure"),
     **_rows("igdb", "genres", "platformer", "Platform"),
     **_rows(
         "igdb",
@@ -430,6 +452,7 @@ FACET_MAP: dict[tuple[str, str, str], str] = {
         "based on - tv show",
         "based on - cartoons",
     ),
+    **_rows("tmdb", "keywords", "licensed", "based on comic", "based on video game"),
 }
 
 # Tags that say nothing about taste: store features, festivals, awards,

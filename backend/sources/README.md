@@ -102,6 +102,10 @@ The detail call is `/movie/{id}` with `append_to_response=credits,keywords`
 (`DETAIL_PARAMS`), still one request. Keywords land in
 `source_metadata.keywords` by name, every one of them, and the key is absent
 when the film has none; the recommendation engine reads them as facets.
+The TMDB genre and keyword strings in the film and TV fixtures
+(`tests/fixtures/watching/`) are mapped in `shelf/facets.py`'s `FACET_MAP`, and
+`tests/test_facets.py` holds each to a fixture. A show's keywords sit under
+`results`, not `keywords`, so facet code that reads a TV response must look there.
 `scripts/record_tmdb_fixtures.py` records the fixture.
 
 #### Watching: confirmed from recorded fixtures (2026-12-17)

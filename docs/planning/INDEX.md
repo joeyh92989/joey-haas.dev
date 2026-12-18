@@ -162,6 +162,7 @@
 | 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
 | 2026-12-17 | [Watching: a linked intake disc inherits its title's visibility (#1236, epic #933)](2026-12-17-disc-inherits-visibility-design.md) | plan | done | #1236 | #933 |
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | done | #1065 | #933 |
+| 2026-12-17 | [Watching: film and TV facets (#1066)](2026-12-17-watching-facets-design.md) | design | done | #1066 | #933 |
 | 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |
 | 2026-12-14 | [Watching: log a film by search, the admin log page, and the source credit](2026-12-14-watch-log-page-design.md) | plan | done | #1062 | #933 |
 | 2026-12-14 | [Watching: the watch log tables and writer](2026-12-14-watch-log-tables-plan.md) | plan | done | #1061 | #933 |
