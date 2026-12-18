@@ -12,13 +12,13 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.jsx'
 import {
-  CUT_OFF,
   DISC_VIEWS,
   JUSTWATCH_CREDIT,
   LOAD_FAILED,
   PAGE_LINE,
   POOL_EMPTY,
   SKIPPED_HELP,
+  cutOff,
   poolBuilt,
   skippedSummary,
 } from '../content/watchDiscs.js'
@@ -43,12 +43,12 @@ import { Link } from 'react-router'
 import { YEAR } from '../components/watchLogClasses.js'
 
 /** The discs the pool cannot check, as a disclosure. */
-function Skipped({ discs }) {
-  if (discs.length === 0) return null
+function Skipped({ discs, count }) {
+  if (count === 0) return null
   return (
     <details className={`group ${DISC_SKIPPED}`}>
       <summary className={DISC_SKIPPED_SUMMARY}>
-        {skippedSummary(discs.length)}
+        {skippedSummary(count)}
       </summary>
       <ul className={DISC_SKIPPED_LIST}>
         {discs.map((disc) => (
@@ -59,7 +59,7 @@ function Skipped({ discs }) {
             >
               {disc.title}
             </Link>{' '}
-            {disc.year && <span className={YEAR}>{disc.year}</span>}
+            {disc.year != null && <span className={YEAR}>{disc.year}</span>}
           </li>
         ))}
       </ul>
@@ -69,13 +69,15 @@ function Skipped({ discs }) {
 }
 
 /** One tab's body: loading, failed, a state, or the list. */
-function ViewBody({ view, answer, failed, onRetry }) {
+function ViewBody({ view, answer, total, failed, onRetry }) {
   if (failed)
     return <LoadState failed message={LOAD_FAILED} onRetry={onRetry} />
   if (!answer) return <LoadState loading />
   const onService = view.key === 'on_service'
   if (onService && answer.pool_empty) return <EmptyState {...POOL_EMPTY} />
-  const skipped = onService ? <Skipped discs={answer.unlinked} /> : null
+  const skipped = onService ? (
+    <Skipped discs={answer.unlinked} count={answer.unlinked_count} />
+  ) : null
   if (answer.rows.length === 0)
     return (
       <>
@@ -100,7 +102,9 @@ function ViewBody({ view, answer, failed, onRetry }) {
           ))}
         </ul>
       </Card>
-      {answer.truncated && <p className={DISC_ABOUT}>{CUT_OFF}</p>}
+      {answer.truncated && (
+        <p className={DISC_ABOUT}>{cutOff(answer.rows.length, total)}</p>
+      )}
       {skipped}
     </>
   )
@@ -121,12 +125,28 @@ export default function WatchDiscs() {
 
   const attempt = tries[view] ?? 0
   useEffect(() => {
+    const seen = asked.current
     const key = `${view}:${attempt}`
-    if (asked.current.has(key)) return
-    asked.current.add(key)
-    fetchDiscs(view)
-      .then((data) => setAnswers((old) => ({ ...old, [view]: data })))
-      .catch(() => setFailed((old) => ({ ...old, [view]: true })))
+    if (seen.has(key)) return
+    seen.add(key)
+    const controller = new AbortController()
+    let settled = false
+    fetchDiscs(view, controller.signal)
+      .then((data) => {
+        settled = true
+        setAnswers((old) => ({ ...old, [view]: data }))
+      })
+      .catch((error) => {
+        if (error?.name === 'AbortError') return
+        settled = true
+        setFailed((old) => ({ ...old, [view]: true }))
+      })
+    return () => {
+      // Leaving mid-read cancels it; opening the tab again asks again.
+      if (settled) return
+      controller.abort()
+      seen.delete(key)
+    }
   }, [view, attempt])
 
   function retry(key) {
@@ -134,7 +154,7 @@ export default function WatchDiscs() {
     setTries((old) => ({ ...old, [key]: (old[key] ?? 0) + 1 }))
   }
 
-  const known = Object.values(answers)[0]
+  const known = answers[view] ?? Object.values(answers)[0]
   const counts = known?.counts
   const countOf = (key) =>
     !counts || (key === 'on_service' && known.pool_empty) ? null : counts[key]
@@ -154,7 +174,10 @@ export default function WatchDiscs() {
             <TabsTrigger key={v.key} value={v.key} className={DISC_TAB}>
               {v.label}
               {countOf(v.key) !== null && (
-                <span className={DISC_TAB_COUNT}>{countOf(v.key)}</span>
+                <>
+                  {' '}
+                  <span className={DISC_TAB_COUNT}>{countOf(v.key)}</span>
+                </>
               )}
             </TabsTrigger>
           ))}
@@ -164,6 +187,7 @@ export default function WatchDiscs() {
             <ViewBody
               view={v}
               answer={answers[v.key]}
+              total={counts?.[v.key]}
               failed={failed[v.key]}
               onRetry={() => retry(v.key)}
             />

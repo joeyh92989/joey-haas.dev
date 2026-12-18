@@ -39,9 +39,9 @@ shelf's want-list rows are told apart; the implementer confirms against `shelf/m
 `core/item_helpers.py` and records the rule in the route docstring). The route returns, per view,
 the rows plus counts for all three views, so the tabs show counts from one call.
 
-- **unwatched**: no finished watch. For a linked disc that means the title has no `watches` row
-  with `minutes_in IS NULL` and `seen_before` is false; for an unlinked disc, `times_completed = 0`
-  and no finished playthrough on the item. A disc rated seen-before counts as watched.
+- **unwatched**: no finished watch, one rule for every disc. Watched means `times_completed > 0`,
+  or a finished playthrough on the item (a dateless finished run has no `watches` row), or a linked
+  title with a `watches` row with `minutes_in IS NULL` or `seen_before` true. A disc rated seen-before counts as watched.
 - **upgrade**: `disc_format = 'dvd'`. The only signal is the format, so there is no price or
   availability claim: copy says "DVD, a Blu-ray or 4K copy would be a step up".
 - **on_service**: the disc's linked title (`item_id` to `watch_titles`, media_type movie) has a

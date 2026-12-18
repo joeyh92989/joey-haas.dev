@@ -76,10 +76,10 @@ describe('WatchDiscs', () => {
     )
     expect(screen.getByText('Blu-ray')).toBeInTheDocument()
     expect(
-      screen.getByRole('tab', { name: /^Unwatched\s*2$/ }),
+      screen.getByRole('tab', { name: /^Unwatched\s+2$/ }),
     ).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.getByRole('tab', { name: /^Worth upgrading\s*1$/ }),
+      screen.getByRole('tab', { name: /^Worth upgrading\s+1$/ }),
     ).toBeVisible()
     expect(screen.getByText(/4/, { selector: 'b' })).toBeInTheDocument()
     expect(
@@ -135,6 +135,38 @@ describe('WatchDiscs', () => {
       'href',
       '/admin/jobs',
     )
+  })
+
+  it('counts the skipped discs from unlinked_count, not the list', async () => {
+    serve({ on_service: { ...ANSWERS.on_service, unlinked_count: 3 } })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('link', { name: 'Alien' })
+    await user.click(screen.getByRole('tab', { name: /Also on a service/ }))
+    expect(
+      await screen.findByText('3 discs are skipped: no TMDB link'),
+    ).toBeVisible()
+  })
+
+  it('says how many discs the cut-off list shows of the total', async () => {
+    serve({ unwatched: { ...ANSWERS.unwatched, truncated: true } })
+    renderPage()
+    expect(
+      await screen.findByText('Showing the first 2 of 2 discs.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a year of 0 and passes the abort signal', async () => {
+    serve({
+      unwatched: {
+        ...ANSWERS.unwatched,
+        rows: [disc(1, 'Alien', { year: 0 })],
+      },
+    })
+    renderPage()
+    await screen.findByRole('link', { name: 'Alien' })
+    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(fetch.mock.calls[0][1]).toHaveProperty('signal')
   })
 
   it('says a view is empty', async () => {

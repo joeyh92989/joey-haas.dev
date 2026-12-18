@@ -36,7 +36,7 @@ export default function DiscRow({ disc }) {
           <Link className={DISC_TITLE} to={itemPath(disc.item_id)}>
             {disc.title}
           </Link>
-          {disc.year && <span className={YEAR}>{disc.year}</span>}
+          {disc.year != null && <span className={YEAR}>{disc.year}</span>}
         </div>
         {disc.disc_format && (
           <div className={DISC_META}>

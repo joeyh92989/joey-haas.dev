@@ -12,10 +12,11 @@ on a public page.
 owned). The want list (`none`) and any other type are not discs.
 Plan: docs/planning/2026-12-17-watching-disc-views-design.md.
 
-- **unwatched**: no finished watch. A linked disc (a `watch_titles` row with
-  its `item_id`) has no `watches` row with `minutes_in IS NULL` and is not
-  `seen_before`; an unlinked disc has `times_completed = 0` and no finished
-  playthrough. A stopped watch is not a finished one.
+- **unwatched**: no finished watch, one rule for every disc. Watched means
+  `times_completed > 0`, or a finished playthrough on the item (a finished
+  run with no date has no `watches` row), or a linked title (a `watch_titles`
+  row with its `item_id`) with a `watches` row with `minutes_in IS NULL` or
+  `seen_before`. A stopped watch is not a finished one.
 - **upgrade**: `disc_format = 'dvd'`. The format is the only signal, so
   nothing here claims a price or an availability.
 - **on_service**: the disc's TMDB id (its linked title's, else the item's own
@@ -107,6 +108,13 @@ def _tmdb_id(item: Item, title: WatchTitle | None) -> int | None:
     return None
 
 
+def _service_keys(services: object) -> list[str]:
+    """The string service keys of a pool row; anything but a list yields none."""
+    if not isinstance(services, list):
+        return []
+    return [key for key in services if isinstance(key, str)]
+
+
 @router.get("/discs", response_model=DiscsOut)
 async def discs(
     view: View = Query(default="unwatched"),
@@ -161,18 +169,17 @@ async def discs(
     )
     tmdb_ids = {item.id: _tmdb_id(item, titles.get(item.id)) for item in items}
     wanted = [tmdb for tmdb in tmdb_ids.values() if tmdb is not None]
-    pool = {
-        row.tmdb_id: [str(service) for service in row.services]
-        for row in (
-            await session.execute(
-                select(StreamingPool).where(
-                    StreamingPool.media_type == "movie",
-                    StreamingPool.tmdb_id.in_(wanted),
-                )
-            )
-        ).scalars()
-        if row.services
-    }
+    pool: dict[int, list[str]] = {}
+    pool_result = await session.execute(
+        select(StreamingPool).where(
+            StreamingPool.media_type == "movie",
+            StreamingPool.tmdb_id.in_(wanted),
+        )
+    )
+    for pool_row in pool_result.scalars():
+        keys = _service_keys(pool_row.services)
+        if keys:
+            pool[pool_row.tmdb_id] = keys
     pool_rows, pool_built_at = (
         await session.execute(
             select(func.count(), func.max(StreamingPool.last_seen_at)).select_from(
@@ -182,10 +189,12 @@ async def discs(
     ).one()
 
     def unwatched(item: Item) -> bool:
+        if item.times_completed > 0 or item.id in run_items:
+            return False
         title = titles.get(item.id)
-        if title is not None:
-            return title.id not in finished_titles and not title.seen_before
-        return item.times_completed == 0 and item.id not in run_items
+        if title is None:
+            return True
+        return title.id not in finished_titles and not title.seen_before
 
     members: dict[str, list[Item]] = {
         "unwatched": [item for item in items if unwatched(item)],

@@ -46,8 +46,9 @@ export const PAGE_LINE = 'Three ways to look at the movie discs you own.'
 /** The load failure's own words. */
 export const LOAD_FAILED = 'Could not load the discs.'
 
-/** The list is cut at the API's cap. */
-export const CUT_OFF = 'Showing the first discs only. The list is cut off.'
+/** The list is cut at the API's cap: how many of how many it shows. */
+export const cutOff = (shown, total) =>
+  `Showing the first ${shown} of ${total} discs.`
 
 /** The line over the service list: when the pool was last built. */
 export const poolBuilt = (day) => `Streaming pool last built ${day}.`

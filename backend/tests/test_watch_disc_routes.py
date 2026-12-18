@@ -158,6 +158,31 @@ async def test_unwatched_holds_discs_with_no_finished_watch(sessionmaker_for_tes
     assert body["truncated"] is False
 
 
+async def test_a_linked_disc_finished_without_a_date_is_not_unwatched(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        await _disc(session, "Counted", tmdb=1, times_completed=1)
+        await _disc(session, "Undated run", tmdb=2, finished_run=True)
+        await _disc(session, "Fresh", tmdb=3)
+        await session.commit()
+    body = await _get(sessionmaker_for_test)
+    assert _titles(body) == ["Fresh"]
+    assert body["counts"]["unwatched"] == 1
+
+
+async def test_odd_services_values_are_guarded(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        await _disc(session, "Text", tmdb=1, services="prime")
+        await _disc(session, "Mapping", tmdb=2, services={"prime": True})
+        await _disc(session, "Mixed", tmdb=3, services=["prime", 7])
+        await session.commit()
+    body = await _get(sessionmaker_for_test, "on_service")
+    assert {row["title"]: row["services"] for row in body["rows"]} == {
+        "Mixed": ["prime"]
+    }
+
+
 async def test_unwatched_row_fields(sessionmaker_for_test):
     async with sessionmaker_for_test() as session:
         item = await _disc(session, "Blade", tmdb=3, year=2017, fmt=MovieDiscFormat.UHD)
