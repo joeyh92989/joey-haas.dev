@@ -36,6 +36,8 @@ FORBIDDEN = (
     "built_at",
     "snapshot",
     "title_id",
+    "title_public",
+    "is_public",
     "prime",
     "secret reason",
 )

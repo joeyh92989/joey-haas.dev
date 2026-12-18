@@ -23,15 +23,15 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import watch_log
 import watching_queue
 from core.auth import require_admin
-from core.deps import get_session, state_of
+from core.deps import get_session, require_lock, state_of
 from db import release_transaction
-from models import ItemType, StreamingPool, WatchQueueSlot, WatchTitle
+from models import ItemType, StreamingPool, Watch, WatchQueueSlot, WatchTitle
 from shelf import playthroughs
 from shelf.picker import build_taste
 from shelf.picker_routes import load_log_items
@@ -46,6 +46,7 @@ SKIPPED = "tmdb not configured"
 SHOWN = ("open", "watched", "stopped")
 CHECKED_KEY = "availability_checked"
 NO_SWAP = "Nothing in the pool fits this slot."
+BUSY = "The queue is being rebuilt or swapped; try again."
 
 
 class EntryOut(BaseModel):
@@ -66,6 +67,10 @@ class EntryOut(BaseModel):
     status: str
     # False only when no service carries it after a re-check; null before one.
     available: bool | None
+    # The log title this entry is, once one exists (null before): its id, and
+    # whether the public diary shows it. Admin only; the public queue has neither.
+    title_id: uuid.UUID | None
+    title_public: bool | None
 
 
 class QueueOut(BaseModel):
@@ -134,7 +139,7 @@ def install(app: FastAPI, deps: QueueAdminDeps) -> None:
     app.include_router(router)
 
 
-def _entry_out(slot: WatchQueueSlot) -> EntryOut:
+def _entry_out(slot: WatchQueueSlot, title: WatchTitle | None = None) -> EntryOut:
     snapshot = slot.snapshot or {}
     year = snapshot.get("year")
     checked = bool(snapshot.get(CHECKED_KEY))
@@ -155,6 +160,17 @@ def _entry_out(slot: WatchQueueSlot) -> EntryOut:
         reason=slot.reason,
         status=slot.status,
         available=bool(slot.services) if checked else None,
+        title_id=title.id if title is not None else slot.title_id,
+        title_public=title.is_public if title is not None else None,
+    )
+
+
+async def _log_title(session: AsyncSession, slot: WatchQueueSlot) -> WatchTitle | None:
+    return await session.scalar(
+        select(WatchTitle).where(
+            WatchTitle.media_type == slot.media_type,
+            WatchTitle.tmdb_id == slot.tmdb_id,
+        )
     )
 
 
@@ -183,12 +199,23 @@ async def read_queue(session: AsyncSession = Depends(get_session)) -> QueueOut:
             .order_by(WatchQueueSlot.position)
         )
     )
+    keys = {(s.media_type, s.tmdb_id) for s in slots}
+    titles = {}
+    if keys:
+        titles = {
+            (t.media_type, t.tmdb_id): t
+            for t in await session.scalars(
+                select(WatchTitle).where(
+                    tuple_(WatchTitle.media_type, WatchTitle.tmdb_id).in_(keys)
+                )
+            )
+        }
     built = max((s.built_at for s in slots), default=None)
     return QueueOut(
         built_at=built.isoformat() if built else None,
         slots_total=watching_queue.CAPACITY,
         slots_used=sum(s.slots_used for s in slots),
-        entries=[_entry_out(s) for s in slots],
+        entries=[_entry_out(s, titles.get((s.media_type, s.tmdb_id))) for s in slots],
     )
 
 
@@ -233,6 +260,10 @@ async def recheck(
         if slot is None or slot.status != "open":
             continue  # swapped, skipped or logged while the lookups ran
         slot.services = services
+        if slot.kind == "new":
+            slot.reason = watching_queue.reason_for(
+                services, slot.media_type, slot.minutes or 0, checked=True
+            )
         slot.snapshot = {**(slot.snapshot or {}), CHECKED_KEY: checked_on}
     await session.commit()
     return RecheckOut(ok=True, checked=len(found))
@@ -268,7 +299,8 @@ async def _planned_episodes(
     session: AsyncSession, slot: WatchQueueSlot, title: WatchTitle
 ) -> list[tuple[int, int]]:
     """The slot's episodes in order: `episodes` of them from `(season,
-    episode)`, rolling into the next season where the counts say so."""
+    episode)`, rolling into the next season where the counts say so, less the
+    ones the title already has a watch row for (logged since the build)."""
     snapshot = title.snapshot or {}
     if not watching_queue.season_counts(snapshot):
         pooled = await session.scalar(
@@ -284,7 +316,15 @@ async def _planned_episodes(
         if following is None:
             break
         planned.append(following)
-    return planned
+    logged = {
+        (row.season, row.episode)
+        for row in await session.execute(
+            select(Watch.season, Watch.episode).where(
+                Watch.title_id == title.id, Watch.season.is_not(None)
+            )
+        )
+    }
+    return [pair for pair in planned if pair not in logged]
 
 
 @router.post("/{slot_id}/watched", response_model=EntryOut)
@@ -323,7 +363,7 @@ async def watched(
         raise HTTPException(status_code=422, detail=str(error)) from error
     slot.status = "watched"
     slot.title_id = title.id
-    out = _entry_out(slot)
+    out = _entry_out(slot, title)
     await session.commit()
     return out
 
@@ -349,18 +389,31 @@ async def stopped(
         raise HTTPException(status_code=422, detail=str(error)) from error
     slot.status = "stopped"
     slot.title_id = title.id
-    out = _entry_out(slot)
+    out = _entry_out(slot, title)
     await session.commit()
     return out
 
 
 @router.post("/{slot_id}/swap", response_model=EntryOut)
 async def swap(
-    slot_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    request: Request,
+    slot_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
 ) -> EntryOut:
     """Replaces an open entry with the best scored pool title that takes no
     more slots and is not already queued or logged. The old row becomes
-    `swapped`; the new one takes its position. 409 when nothing fits."""
+    `swapped`; the new one takes its position. 409 when nothing fits, or while
+    the weekly build or another swap holds the queue lock (two swaps could
+    otherwise pick the same title)."""
+    lock = state_of(
+        request, "watching_queue", "watching_queue_routes.install(app, ...)"
+    ).lock
+    require_lock(lock, detail=BUSY)
+    async with lock:
+        return await _swap(session, slot_id)
+
+
+async def _swap(session: AsyncSession, slot_id: uuid.UUID) -> EntryOut:
     slot = await _open_slot(session, slot_id)
     today = playthroughs.server_today()
     pool = await watching_queue.load_pool(session)
@@ -399,7 +452,7 @@ async def swap(
     )
     session.add(new)
     await session.flush()
-    out = _entry_out(new)
+    out = _entry_out(new, await _log_title(session, new))
     await session.commit()
     return out
 
@@ -411,6 +464,6 @@ async def skip(
     """ "Not this week": the entry is skipped and hidden from the page."""
     slot = await _open_slot(session, slot_id)
     slot.status = "skipped"
-    out = _entry_out(slot)
+    out = _entry_out(slot, await _log_title(session, slot))
     await session.commit()
     return out

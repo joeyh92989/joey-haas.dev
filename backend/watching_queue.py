@@ -369,6 +369,20 @@ def _service_label(services: Sequence[str]) -> str:
     return ", ".join(s.replace("_", " ") for s in services)
 
 
+def reason_for(
+    services: Sequence[str], media_type: str, minutes: int, *, checked: bool = False
+) -> str:
+    """A new pick's reason: where it is, then its length (a film) or its start
+    (a show). `checked` is a re-check's answer: no service now reads "Not on
+    your services now" instead of the build's "In the pool"."""
+    if services:
+        where = f"On {_service_label(services)}"
+    else:
+        where = "Not on your services now" if checked else "In the pool"
+    tail = f"{minutes} minutes" if media_type == "movie" else "starts at S1E1"
+    return f"{where}; {tail}"
+
+
 def candidate_entries(
     pool: Sequence[PoolTitle],
     taste: Taste,
@@ -397,15 +411,12 @@ def candidate_entries(
                 snapshot.get("poster_url"),
             ),
         }
-        where = (
-            f"On {_service_label(title.services)}" if title.services else "In the pool"
-        )
         if title.media_type == "movie":
             entries.append(
                 Entry(
                     slots_used=film_slots(runtime),
                     minutes=runtime,
-                    reason=f"{where}; {runtime} minutes",
+                    reason=reason_for(title.services, "movie", runtime),
                     **common,
                 )
             )
@@ -415,7 +426,7 @@ def candidate_entries(
             Entry(
                 slots_used=1,
                 minutes=runtime * len(upcoming),
-                reason=f"{where}; starts at S1E1",
+                reason=reason_for(title.services, "tv", runtime),
                 season=1,
                 episode=1,
                 episodes=len(upcoming),

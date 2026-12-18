@@ -1067,7 +1067,7 @@ only while its item is public. Admin routes stay keyed by id.
   not `open`. Watched/stopped reuse `watch_routes._lock_item` / `_require_same_link` and `watch_log` (lock
   the disc item, then the title; a show logs `episodes` from `season`/`episode`, rolling seasons by the
   title's or the pool's `seasons`, and a title with no state becomes `watching` so next week carries it).
-  `/recheck` calls `release_transaction` before its (at most three) `watch_providers` lookups, rewrites
+  `swap` holds the `watching_queue` lock (`require_lock`, 409 "The queue is being rebuilt or swapped; try again.") for its run; `_planned_episodes` drops episodes the title already has a watch row for; `EntryOut` adds `title_id`/`title_public` (admin only). `/recheck` rebuilds a `new` slot's `reason` via `watching_queue.reason_for`, and calls `release_transaction` before its (at most three) `watch_providers` lookups, rewrites
   `services` from `POOL_SERVICES` and stamps `snapshot.availability_checked`: `available` is that stamp
   present and `services` non-empty, `false` when empty, `null` with no stamp. A lookup failure keeps the
   entry untouched; no TMDB token is 200 `skipped`. Swap = `candidate_entries` over the pool minus the log's
