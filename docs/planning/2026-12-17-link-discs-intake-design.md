@@ -35,8 +35,10 @@ stay two records, and the disc's rating and watches do not reconcile.
   finished unlinked watches are pushed onto the new item (rating, past runs, a finish).
 - A hand-entered movie (no TMDB id), a non-TMDB source and any other item type stay unlinked.
 - A title already linked to another disc is left alone (no error, the item is still created).
-- Privacy: a disc added through intake or bulk is private by default, so linking makes an
-  already-public title private. `link` never widens (`is_public`); this is deliberate, per #1153.
+- Privacy: a disc added through intake or bulk is private by default, but when it links to an
+  already-public title that existed before the call, the disc inherits the title's visibility
+  (#1236; the title was made private per #1153). `link` itself never widens (`is_public`), so a
+  manual link of a private item still makes the title private.
 - No TMDB call at runtime or in tests; the id is already on the row.
 
 ```mermaid

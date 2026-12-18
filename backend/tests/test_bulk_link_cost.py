@@ -26,6 +26,9 @@ SIZES = (200, 1000)
 # every title exists (the full `link` path); ceiling 8.
 LINK_EXTRA_CEILING = 9
 EXISTING_PER_FILM_CEILING = 8
+# A public title also makes the new disc public (#1236): one more UPDATE items
+# flush per film. Measured 2026-12-17: 8.10 per film; ceiling 9.
+EXISTING_PUBLIC_PER_FILM_CEILING = 9
 
 
 def _linked_rows(count: int) -> list[ItemIn]:
@@ -123,25 +126,42 @@ async def test_new_films_cost_a_constant_over_the_baseline(sessionmaker_for_test
     assert extras[0] <= LINK_EXTRA_CEILING
 
 
-async def test_existing_titles_cost_a_bounded_amount_per_film(sessionmaker_for_test):
-    """Titles that already exist take the full `link` per film; bound that
-    path so it does not regress."""
+async def _existing_titles_per_film(factory, *, is_public: bool) -> float:
     size = 20
-    await _clean(sessionmaker_for_test)
-    async with sessionmaker_for_test() as session:
+    await _clean(factory)
+    async with factory() as session:
         for n in range(size):
             session.add(
-                WatchTitle(media_type="movie", tmdb_id=100000 + n, title=f"Film {n}")
+                WatchTitle(
+                    media_type="movie",
+                    tmdb_id=100000 + n,
+                    title=f"Film {n}",
+                    is_public=is_public,
+                )
             )
         await session.commit()
-    statements, _seconds, _verbs = await measure(
-        sessionmaker_for_test, _linked_rows(size)
-    )
-    async with sessionmaker_for_test() as session:
+    statements, _seconds, _verbs = await measure(factory, _linked_rows(size))
+    async with factory() as session:
         titles = (await session.scalars(select(WatchTitle))).all()
     assert len(titles) == size
     assert all(t.item_id is not None for t in titles)
-    baseline = await _statements(sessionmaker_for_test, _baseline_rows(size))
-    per_film = (statements - baseline) / size
+    baseline = await _statements(factory, _baseline_rows(size))
+    return (statements - baseline) / size
+
+
+async def test_existing_titles_cost_a_bounded_amount_per_film(sessionmaker_for_test):
+    """Titles that already exist take the full `link` per film; bound that
+    path so it does not regress."""
+    per_film = await _existing_titles_per_film(sessionmaker_for_test, is_public=False)
     print(f"\nexisting-title extra statements per film: {per_film:.2f}")
     assert per_film <= EXISTING_PER_FILM_CEILING
+
+
+async def test_existing_public_titles_cost_a_bounded_amount_per_film(
+    sessionmaker_for_test,
+):
+    """A public title makes the new disc public (#1236), one more UPDATE
+    items flush per film."""
+    per_film = await _existing_titles_per_film(sessionmaker_for_test, is_public=True)
+    print(f"\nexisting public-title extra statements per film: {per_film:.2f}")
+    assert per_film <= EXISTING_PUBLIC_PER_FILM_CEILING

@@ -40,7 +40,8 @@ from shelf.schemas import ItemIn
 def shelf_row(kind: Kind, entry: IntakeEntry) -> dict[str, Any]:
     """The item an entry writes: the kind's row, with the defaults the
     photo importer sent (backlog; the detected title and year when no match
-    gave one) and never public."""
+    gave one) and never public. Linking can still make the disc public to
+    match a public watch title (#1236)."""
     payload = entry.payload or {}
     row = kind.to_row({"chosen": entry.chosen, "payload": payload})
     if not row.get("title"):
