@@ -51,6 +51,7 @@ EXPECTED_TABLES = frozenset(
         "shelf_list_entries",
         "shelf_lists",
         "store_listings",
+        "streaming_pool",
         "watch_titles",
         "watches",
         "wears",

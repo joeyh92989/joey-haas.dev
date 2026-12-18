@@ -1027,6 +1027,40 @@ class WatchTitle(Base):
     updated_at: Mapped[datetime] = _updated_column()
 
 
+class StreamingPool(Base):
+    """A film or show on one of Joey's streaming services (migration 0049, #1068).
+
+    Rebuilt weekly by `watching_pool.py` from TMDB discover (`flatrate`, US),
+    keyed by `(media_type, tmdb_id)`. `services` lists the service keys whose
+    discover result held the title this build. `snapshot` starts as the
+    discover row's fields and gains the detail call's once it is fetched
+    (`detail_fetched_at`; null means the title still waits for its detail).
+    """
+
+    __tablename__ = "streaming_pool"
+    __table_args__ = (
+        CheckConstraint(
+            _in_check("media_type", WATCH_MEDIA_TYPES),
+            name="streaming_pool_media_type",
+        ),
+    )
+
+    media_type: Mapped[str] = mapped_column(String(5), primary_key=True)
+    tmdb_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    snapshot: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    services: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    detail_fetched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 @event.listens_for(Item, "before_delete")
 def _keep_a_private_items_title_private(mapper, connection, target) -> None:
     """The DB's ON DELETE SET NULL unlinks a title without the ORM seeing it,
