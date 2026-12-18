@@ -58,6 +58,7 @@ from sources.registry import build_registry, configured_sources
 from submissions import SubmissionsDeps
 from submissions import install as install_submissions
 from version_route import create_version_router
+from watch_rate_routes import install as install_watch_rate
 from watch_routes import WatchDeps
 from watch_routes import install as install_watch
 from watching_pool_routes import PoolDeps
@@ -176,6 +177,7 @@ install_intake(
 )
 install_watch(app, WatchDeps(registry=registry))
 install_watching_pool(app, PoolDeps(registry=registry, lock=asyncio.Lock()))
+install_watch_rate(app)
 install_watching_queue(app, QueueDeps(lock=asyncio.Lock()))
 app.include_router(picker_routes.router)
 app.include_router(journal_routes.router)

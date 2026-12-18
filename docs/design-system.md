@@ -449,6 +449,11 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   each recent row says Public or Private in words beside a ghost "Make private" / "Make public" button that changes
   the film, so every row of it follows; the change is announced in the page's `role="status"` line.
   `TmdbCredit` ends the page. Classes are `components/watchLogClasses.js`, tokens only.
+- **Rate a few** (#1072, admin, `/admin/watching/rate`) is a Tool page in the 45rem column: `AdminPageHeader` (tally "N rated" for this
+  visit), labelled `FilterChips` (All, Films, Shows, My discs), an always-mounted `role="status"` line ("Rated Heat 7." with Undo), then
+  one `Card` list. Each row has a poster, title, year, type badge and where it is held, and the 1-10 scale: a labelled group of ten
+  buttons with roving focus (arrows move, Enter or Space rates, 1-9 and 0 for ten, S skips). An instant-save scale uses buttons, not
+  radios, because a pick saves at once. Classes are `components/watchRateClasses.js`, tokens only.
 
 ## Experience timeline
 
