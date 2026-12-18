@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-18
+
+- In the [3D shelf](/shelf/3d), the room's light now follows the time of day on your device: morning, golden hour, dusk or night, easing from one to the next. A Light row under the room can pin any of them or go back to Auto, and the choice is remembered on this device. The theme still sets the colours, and the still picture shown when 3D is off is unchanged.
+
 ## 2026-12-17
 
 - [This week](/shelf/queue): the films and shows I have queued for this week, three at most, rebuilt every Monday night. Each shows its year, whether it is a film or a show, and whether it is up next, watched or paused. Where to stream them stays private. It credits TMDB and JustWatch.

@@ -53,6 +53,32 @@ const games = (n) => (n === 1 ? '1 game' : `${n} games`)
 /** The lamp switch (#854): the button's label and the proxy's hover name. */
 export const shelf3dLamp = { label: 'Lamp' }
 
+/**
+ * The Light control under the stage (#856): Auto follows the visitor's clock,
+ * the others pin a preset. `line` is the visible caption and the live region.
+ */
+const LIGHT_NAMES = {
+  auto: 'Auto',
+  morning: 'Morning',
+  golden: 'Golden',
+  dusk: 'Dusk',
+  night: 'Night',
+}
+export const shelf3dLight = {
+  label: 'Light',
+  names: LIGHT_NAMES,
+  // "Light:" alone, for the bold lead of the caption.
+  lead: 'Light:',
+  current: (choice, preset) =>
+    choice === 'auto'
+      ? `${LIGHT_NAMES.auto} (${LIGHT_NAMES[preset]})`
+      : LIGHT_NAMES[choice],
+  line: (choice, preset) =>
+    `${shelf3dLight.lead} ${shelf3dLight.current(choice, preset)}`,
+  // The Auto option's accessible name says what it is showing.
+  autoName: (preset) => `${LIGHT_NAMES.auto}, ${LIGHT_NAMES[preset]} now`,
+}
+
 /** The N64's games, as the data names the platform (`platform` filter value, #855). */
 export const N64_PLATFORM = 'Nintendo 64'
 

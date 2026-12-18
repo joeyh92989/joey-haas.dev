@@ -199,6 +199,7 @@ describe('check-entry-chunk', () => {
     'sharedClasses',
     'shelfClasses',
     'shelfListClasses',
+    'tabsClasses',
     'tasteMatchClasses',
     'tonightClasses',
     'tourClasses',

@@ -5,11 +5,13 @@ import RoomSheet, { SHEET_TITLE_ID } from '../components/shelf3d/RoomSheet.jsx'
 import RoomWantList from '../components/shelf3d/RoomWantList.jsx'
 import RoomFacts from '../components/shelf3d/RoomFacts.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
+import LightControl from '../components/shelf3d/LightControl.jsx'
 import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import ShelfStage from '../components/shelf3d/ShelfStage.jsx'
 import ShelfStageActions from '../components/shelf3d/ShelfStageActions.jsx'
 import ShelfTop from '../components/shelf3d/ShelfTop.jsx'
+import { useRoomLight } from '../components/shelf3d/useRoomLight.js'
 import { STAGE_ID, useShelfBody } from '../components/shelf3d/useShelfBody.js'
 import { cn } from '../lib/utils.js'
 import { itemPath } from '../lib/spinePaths.js'
@@ -79,6 +81,9 @@ export default function Shelf3D() {
     setLampOverride(!lampOn)
     writeShelfPref(LAMP_KEY, lampOn ? 'off' : 'on')
   }, [lampOn])
+  // The room's light (#856): Auto follows the visitor's clock, or a stored
+  // preset; the scene gets the resolved preset, the row under the stage the choice.
+  const roomLight = useRoomLight()
   // The lit cases. A new Set only when the matching ids change, so the memoised
   // scene does not re-render on a hover.
   const visibleKey = visible.map((i) => i.id).join('|')
@@ -183,6 +188,7 @@ export default function Shelf3D() {
                 setWantOpen={setWantOpen}
                 lampOn={lampOn}
                 onLamp={onLamp}
+                roomLight={roomLight}
               />
             </SelectionProvider>
           </RoomWantProvider>
@@ -207,6 +213,7 @@ function ShelfBody(props) {
     visible,
     numbers,
     poster,
+    roomLight,
     touchy,
     selectedId,
     select,
@@ -317,6 +324,13 @@ function ShelfBody(props) {
               {drawer}
               {wantPanel}
             </div>
+            {!poster && (
+              <LightControl
+                choice={roomLight.choice}
+                preset={roomLight.preset}
+                onChange={roomLight.setChoice}
+              />
+            )}
             <RoomStrip items={roomItems} />
             {!railed && (
               <RoomFacts
