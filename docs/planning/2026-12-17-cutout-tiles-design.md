@@ -3,6 +3,7 @@ type: plan
 status: done
 issue: 852
 epic: 816
+pr: 1251
 kind: UI + feature (backend image URL, frontend tiles and boards)
 mode: auto
 ---
