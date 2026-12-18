@@ -17,6 +17,7 @@ import { shelf3dPage } from './shelf3d.js'
 import { spine } from './spine.js'
 import { tasteMatch } from './tasteMatch.js'
 import { watched } from './watched.js'
+import { watchedQueue } from './watchedQueue.js'
 
 const SITE_DESCRIPTION =
   'Joey Haas is a senior software engineer in Denver building payments and ledger systems, and My Shelf, a tracker for his physical game collection.'
@@ -102,6 +103,13 @@ export const STATIC_PAGES = [
     'movies',
     'diary',
   ]),
+  row(
+    watchedQueue.path,
+    watchedQueue.title,
+    watchedQueue.headTitle,
+    watchedQueue.description,
+    ['queue', 'films', 'shows', 'week'],
+  ),
   row(
     '/now',
     'Now',

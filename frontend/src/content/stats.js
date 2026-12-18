@@ -52,6 +52,7 @@ export const PAGE_NAMES = {
   '/shelf/year': 'My Shelf · This year',
   '/shelf/taste': 'My Shelf · Taste Match',
   '/shelf/watched': 'My Shelf · Watched',
+  '/shelf/queue': 'My Shelf · This week',
 }
 
 /** The all-time tiles' detail: counting began on a date, so all time is short. */

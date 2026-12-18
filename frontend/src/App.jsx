@@ -20,6 +20,7 @@ const Kitchen = lazy(() => import('./pages/Kitchen.jsx'))
 const KitchenRecipe = lazy(() => import('./pages/KitchenRecipe.jsx'))
 const TasteMatch = lazy(() => import('./pages/TasteMatch.jsx'))
 const Watched = lazy(() => import('./pages/Watched.jsx'))
+const WatchedQueue = lazy(() => import('./pages/WatchedQueue.jsx'))
 const Lists = lazy(() => import('./pages/Lists.jsx'))
 const ShelfList = lazy(() => import('./pages/ShelfList.jsx'))
 const IntakeDemo = lazy(() => import('./pages/IntakeDemo.jsx'))
@@ -225,6 +226,7 @@ export default function App() {
         <Route path="shelf/how" element={<HowItWorks />} />
         <Route path="shelf/taste" element={<TasteMatch />} />
         <Route path="shelf/watched" element={<Watched />} />
+        <Route path="shelf/queue" element={<WatchedQueue />} />
         <Route path="shelf/year" element={<CurrentYear />} />
         <Route path="shelf/year/:year" element={<YearInReview />} />
         <Route path="shelf/journal/:month" element={<MonthInReview />} />

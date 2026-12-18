@@ -35,6 +35,7 @@ export default defineConfig({
     'shelf-lists.spec.js',
     'taste-match.spec.js',
     'watched.spec.js',
+    'watched-queue.spec.js',
     'recommend.spec.js',
     'shelf-cards-parity.spec.js',
     'shelf-chrome.spec.js',

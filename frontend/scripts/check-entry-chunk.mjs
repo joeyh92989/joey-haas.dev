@@ -112,6 +112,7 @@ export const PUBLIC_CHUNKS = [
   'Stats',
   'TasteMatch',
   'Watched',
+  'WatchedQueue',
   'YearInReview',
 ]
 
