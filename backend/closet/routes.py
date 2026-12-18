@@ -7,7 +7,15 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from closet.wardrobe import garments, laundry, listing, photos, profile, tagging
+from closet.wardrobe import (
+    cutout_jobs,
+    garments,
+    laundry,
+    listing,
+    photos,
+    profile,
+    tagging,
+)
 from closet.wardrobe.deps import ClosetDeps
 
 # Route order is the contract: `/openapi.json` path order and the route
@@ -22,6 +30,7 @@ ROUTERS = (
     photos.router,
     profile.router,
     tagging.router,
+    cutout_jobs.router,
 )
 
 

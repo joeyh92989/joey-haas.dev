@@ -1,0 +1,268 @@
+"""The cutout job routes (#851): pending, photo, result, summary."""
+
+import hashlib
+import io
+
+import pytest
+from PIL import Image
+from sqlalchemy.orm import undefer
+
+from core.auth import JOB_ROUTES
+from models import ClosetSetting, GarmentImage
+from tests.test_closet_cutout import _set_cutout, url
+from tests.test_closet_routes import client_for, photos
+
+pytestmark = pytest.mark.asyncio
+
+JOBS = "/api/closet/jobs/cutouts"
+
+
+async def _upload(client, n=1):
+    made = (await client.post("/api/closet/garments/photos", files=photos(n))).json()
+    return [g["id"] for g in made["garments"]]
+
+
+async def _image(factory, gid):
+    async with factory() as session:
+        return await session.get(
+            GarmentImage, gid, options=[undefer(GarmentImage.cutout)]
+        )
+
+
+async def _md5(factory, gid) -> str:
+    return hashlib.md5((await _image(factory, gid)).webp).hexdigest()
+
+
+async def _size(factory, gid):
+    image = await _image(factory, gid)
+    return image.width, image.height
+
+
+def _webp(size, alpha=True, fmt="WEBP") -> bytes:
+    image = Image.new(
+        "RGBA" if alpha else "RGB", size, (10, 20, 30) + ((0,) if alpha else ())
+    )
+    out = io.BytesIO()
+    image.save(out, format=fmt)
+    return out.getvalue()
+
+
+async def _post(client, gid, md5, result="ready", body=b""):
+    return await client.post(
+        f"{JOBS}/{gid}?photo={md5}&result={result}",
+        content=body,
+        headers={"content-type": "application/octet-stream"},
+    )
+
+
+async def test_the_four_routes_are_job_routes():
+    assert ("GET", "/api/closet/jobs/cutouts/pending") in JOB_ROUTES
+    assert ("POST", "/api/closet/jobs/cutouts/{garment_id}") in JOB_ROUTES
+
+
+async def test_pending_lists_waiting_photos_oldest_first_with_md5(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        ids = await _upload(client, 3)
+        await _set_cutout(sessionmaker_for_test, ids[0], state="off")
+        body = (await client.get(f"{JOBS}/pending?limit=1")).json()
+        assert len(body["garments"]) == 1
+        assert body["remaining"] == 1
+        everything = (await client.get(f"{JOBS}/pending")).json()
+    assert {g["garment_id"] for g in everything["garments"]} == set(ids[1:])
+    assert everything["remaining"] == 0
+    first = everything["garments"][0]
+    assert first["photo"] == await _md5(sessionmaker_for_test, first["garment_id"])
+    assert (first["width"], first["height"]) == await _size(
+        sessionmaker_for_test, first["garment_id"]
+    )
+
+
+async def test_pending_limit_is_1_to_100(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        assert (await client.get(f"{JOBS}/pending?limit=0")).status_code == 422
+        assert (await client.get(f"{JOBS}/pending?limit=101")).status_code == 422
+
+
+async def test_the_photo_route_serves_the_stored_bytes(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        response = await client.get(f"{JOBS}/{gid}/photo")
+        missing = await client.get(f"{JOBS}/00000000-0000-0000-0000-000000000001/photo")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert response.content == (await _image(sessionmaker_for_test, gid)).webp
+    assert missing.status_code == 404
+
+
+async def test_a_ready_cutout_is_stored_and_moves_the_etag(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        before = (await client.get(url(gid))).headers["etag"]
+        size = await _size(sessionmaker_for_test, gid)
+        body = _webp(size)
+        response = await _post(
+            client, gid, await _md5(sessionmaker_for_test, gid), body=body
+        )
+        after = (await client.get(url(gid))).headers["etag"]
+        served = await client.get(url(gid, variant="cutout"))
+    assert response.status_code == 200, response.text
+    assert response.json() == {"cutout_state": "ready"}
+    assert before != after
+    assert served.status_code == 200
+    assert served.content == body
+
+
+async def test_a_wrong_md5_is_409_and_writes_nothing(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        body = _webp(await _size(sessionmaker_for_test, gid))
+        response = await _post(client, gid, "0" * 32, body=body)
+    assert response.status_code == 409
+    image = await _image(sessionmaker_for_test, gid)
+    assert image.cutout_state == "none"
+    assert image.cutout is None
+
+
+async def test_a_decided_garment_is_409(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _set_cutout(sessionmaker_for_test, gid, state="off")
+        body = _webp(await _size(sessionmaker_for_test, gid))
+        ready = await _post(
+            client, gid, await _md5(sessionmaker_for_test, gid), body=body
+        )
+        rejected = await _post(
+            client, gid, await _md5(sessionmaker_for_test, gid), "rejected"
+        )
+    assert ready.status_code == rejected.status_code == 409
+    assert (await _image(sessionmaker_for_test, gid)).cutout_state == "off"
+
+
+async def test_a_wrong_size_is_422(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        response = await _post(
+            client,
+            gid,
+            await _md5(sessionmaker_for_test, gid),
+            body=_webp((10, 10)),
+        )
+    assert response.status_code == 422
+    assert (await _image(sessionmaker_for_test, gid)).cutout_state == "none"
+
+
+async def test_a_body_without_alpha_is_422(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        size = await _size(sessionmaker_for_test, gid)
+        response = await _post(
+            client,
+            gid,
+            await _md5(sessionmaker_for_test, gid),
+            body=_webp(size, alpha=False),
+        )
+    assert response.status_code == 422
+
+
+async def test_a_png_or_garbage_or_empty_body_is_422(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        md5 = await _md5(sessionmaker_for_test, gid)
+        size = await _size(sessionmaker_for_test, gid)
+        png = await _post(client, gid, md5, body=_webp(size, fmt="PNG"))
+        junk = await _post(client, gid, md5, body=b"not an image")
+        empty = await _post(client, gid, md5)
+    assert png.status_code == junk.status_code == empty.status_code == 422
+
+
+async def test_a_body_over_2_mb_is_422(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        response = await _post(
+            client,
+            gid,
+            await _md5(sessionmaker_for_test, gid),
+            body=b"\0" * (2 * 1024 * 1024 + 1),
+        )
+    assert response.status_code == 422
+
+
+async def test_rejected_stores_no_bytes_and_leaves_the_queue(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        response = await _post(
+            client, gid, await _md5(sessionmaker_for_test, gid), "rejected"
+        )
+        pending = (await client.get(f"{JOBS}/pending")).json()
+    assert response.json() == {"cutout_state": "rejected"}
+    image = await _image(sessionmaker_for_test, gid)
+    assert (image.cutout_state, image.cutout) == ("rejected", None)
+    assert pending["garments"] == []
+
+
+async def test_an_unknown_garment_is_404(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        response = await _post(
+            client, "00000000-0000-0000-0000-000000000001", "0" * 32, "rejected"
+        )
+    assert response.status_code == 404
+
+
+async def test_the_summary_is_stamped_by_the_server_and_listed_in_status(
+    sessionmaker_for_test,
+):
+    sent = {
+        "ready": 3,
+        "rejected": 1,
+        "skipped": 0,
+        "failed": 0,
+        "cap": 25,
+        "remaining": 4,
+    }
+    async with client_for(sessionmaker_for_test) as client:
+        status = (await client.get("/api/closet/status")).json()
+        assert status["cutout.last_run"] is None
+        response = await client.post(f"{JOBS}/summary", json=sent)
+        failed = await client.post(f"{JOBS}/summary", json={**sent, "failed": 2})
+        status = (await client.get("/api/closet/status")).json()
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert response.json()["at"]
+    assert failed.json()["ok"] is False
+    stored = status["cutout.last_run"]
+    assert stored["at"] and stored["ok"] is False
+    assert {k: stored[k] for k in sent} == {**sent, "failed": 2}
+    async with sessionmaker_for_test() as session:
+        row = await session.get(ClosetSetting, "cutout.last_run")
+        assert row.value == stored
+
+
+async def test_an_oversized_body_is_422_before_parsing(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        response = await _post(
+            client,
+            gid,
+            await _md5(sessionmaker_for_test, gid),
+            body=b"\0" * (2 * 1024 * 1024 + 8192),
+        )
+    assert response.status_code == 422
+
+
+async def test_signed_out_everything_is_401_including_the_cutout(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _set_cutout(sessionmaker_for_test, gid)
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        answers = [
+            await client.get(f"{JOBS}/pending"),
+            await client.get(f"{JOBS}/{gid}/photo"),
+            await client.post(f"{JOBS}/{gid}?photo={'0' * 32}&result=rejected"),
+            await client.post(f"{JOBS}/summary", json={}),
+            await client.get(url(gid, variant="cutout")),
+        ]
+    assert [a.status_code for a in answers] == [401] * 5
