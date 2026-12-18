@@ -13,7 +13,7 @@ vi.mock('@react-three/fiber', () => ({
 
 import RoomTime from './RoomTime.jsx'
 import { buildShell } from './room/buildShell.js'
-import { buildLighting, THEMES } from './room/lighting.js'
+import { SUN_AIM, buildLighting, THEMES } from './room/lighting.js'
 import { windowAt } from './room/motion.js'
 import { PRESETS, lookFor } from './room/timeOfDay.js'
 
@@ -112,6 +112,41 @@ describe('RoomTime', () => {
     expect(state.scene.environmentIntensity).toBe(before.env)
     expect(state.gl.toneMappingExposure).toBe(before.exp)
     expect(state.scene.background.equals(before.bg)).toBe(true)
+  })
+
+  it('goes from a preset back to null by writing the theme own values once', () => {
+    const { rerender } = render(<RoomTime theme="dark" light="dusk" still />)
+    tick()
+    const sun = state.scene.getObjectByName('sun')
+    const hemi = state.scene.getObjectByName('hemi')
+    const blinds = state.scene.getObjectByName('blinds')
+    const sky = state.scene.getObjectByName('sky')
+    const dark = THEMES.dark
+    state.invalidate.mockClear()
+    rerender(<RoomTime theme="dark" light={null} still />)
+    expect(state.invalidate).toHaveBeenCalled()
+    tick()
+    expect(sun.intensity).toBeCloseTo(dark.sunI)
+    expect(sun.color.getHex()).toBe(dark.sun)
+    const own = new THREE.Vector3(0.74, -0.46, 0.49).normalize()
+    const dir = sun.position.clone().sub(SUN_AIM).normalize().negate()
+    expect(dir.distanceTo(own)).toBeLessThan(1e-6)
+    expect(hemi.intensity).toBeCloseTo(dark.hemi)
+    expect(hemi.color.getHex()).toBe(dark.hemiSky)
+    expect(state.scene.environmentIntensity).toBeCloseTo(dark.env)
+    expect(state.scene.background.getHex()).toBe(dark.bg)
+    expect(state.gl.toneMappingExposure).toBeCloseTo(dark.exposure)
+    expect(blinds.material.emissive.getHex()).toBe(dark.blind)
+    expect(blinds.material.emissiveIntensity).toBeCloseTo(dark.blindI)
+    expect(sky.material.color.r).toBeCloseTo(dark.skyI)
+    // Once only: later frames write nothing.
+    sun.intensity = 123
+    tick()
+    expect(sun.intensity).toBe(123)
+    // And a preset after it snaps, with no stale fade.
+    rerender(<RoomTime theme="dark" light="night" still />)
+    tick()
+    expect(hemi.intensity).toBeCloseTo(lookFor(dark, PRESETS.night).hemiI)
   })
 
   it('snaps on the first paint, then eases a change and asks for frames while it moves', () => {

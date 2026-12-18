@@ -88,7 +88,7 @@ export function themeFor(name) {
 }
 
 /** Where the sun looks: a low shaft from the window, in the mockup's units. */
-const SUN_DIR = new THREE.Vector3(0.74, -0.46, 0.49).normalize()
+export const SUN_DIR = new THREE.Vector3(0.74, -0.46, 0.49).normalize()
 /** The point the sun looks at, and the shadow camera's target. */
 export const SUN_AIM = new THREE.Vector3(4.5, 6, 5)
 

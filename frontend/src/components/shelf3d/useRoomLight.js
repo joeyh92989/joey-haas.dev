@@ -22,7 +22,7 @@ function untilNextHour() {
  * The room's light (#856): the visitor's choice (`auto` or a preset, kept in
  * storage as `shelf.public.room.light`; when storage throws it still holds for
  * the visit) and the preset it resolves to. Auto follows the local hour and
- * re-resolves on mount, when the tab becomes visible again, and at the next
+ * re-resolves on mount, when the tab becomes visible again or the window gains focus or is shown (`pageshow`), and at the next
  * hour boundary.
  *
  * @returns {{choice: string, preset: string, setChoice: (next: string) => void}}
@@ -39,7 +39,14 @@ export function useRoomLight() {
       if (document.visibilityState === 'visible') refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    // A restored tab (bfcache) or a refocused window can be hours late too.
+    window.addEventListener('focus', refresh)
+    window.addEventListener('pageshow', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('pageshow', refresh)
+    }
   }, [])
 
   useEffect(() => {

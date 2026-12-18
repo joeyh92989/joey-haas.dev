@@ -18,11 +18,12 @@ export const LOWEST = TIERS.length - 1
 /**
  * Reads the page's quality switches from its query string: `?quality=high|medium|low`
  * pins a tier (no adaptive step-down, and the live room even on a software
- * renderer), `?hud=1` shows the overlay and `?poster=1` forces the poster. (`?q=` is the
+ * renderer), `?hud=1` shows the overlay, `?poster=1` forces the poster and `?light=theme` shows
+ * the theme's own look, with no time of day (how the poster is baked). (`?q=` is the
  * shelf's search box and is not a quality switch.)
  *
  * @param {URLSearchParams | string} [search]
- * @returns {{ pinned: number | null, hud: boolean, poster: boolean }}
+ * @returns {{ pinned: number | null, hud: boolean, poster: boolean, themeLight: boolean }}
  */
 export function parseQuality(search = '') {
   const params =
@@ -32,6 +33,7 @@ export function parseQuality(search = '') {
     pinned: pinned >= 0 ? pinned : null,
     hud: params.get('hud') === '1',
     poster: params.get('poster') === '1',
+    themeLight: params.get('light') === 'theme',
   }
 }
 

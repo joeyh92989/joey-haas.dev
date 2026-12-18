@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { FOCUS_PRIORITY, windowAt } from './room/motion.js'
 import { SUN_AIM, themeFor } from './room/lighting.js'
-import { PRESETS, lerpLook, lookFor } from './room/timeOfDay.js'
+import { PRESETS, lerpLook, lookFor, ownLook } from './room/timeOfDay.js'
 
 /** Seconds the crossfade between two looks takes. */
 const FADE = 0.6
@@ -69,7 +69,8 @@ function paintSky(sky, top, bottom, intensity) {
  * @param {object} props
  * @param {string} props.theme `'light'` or `'dark'`.
  * @param {keyof typeof PRESETS | null} props.light The preset to show; `null`
- *   writes nothing (the theme's own look).
+ *   is the theme's own look (once back from a preset it writes the raw values
+ *   one time, then nothing).
  * @param {boolean} props.still Reduced motion or a software renderer: no easing.
  */
 export default function RoomTime({ theme, light, still }) {
@@ -89,37 +90,12 @@ export default function RoomTime({ theme, light, still }) {
     theme,
   })
   const lastSky = useRef(null)
+  // True once a preset's look is on screen, so going back to null clears it.
+  const applied = useRef(false)
 
-  // A change needs one frame to start its fade (or to snap).
-  useEffect(() => {
-    if (goal) invalidate()
-  }, [goal, still, invalidate])
-
-  useFrame((state, delta) => {
-    if (!goal) return
+  /** Writes `look` onto the live scene objects; `repaint` forces the sky canvas. */
+  const write = (state, look, repaint) => {
     const { scene, gl } = state
-    const f = fade.current
-    const changed = f.goal !== goal
-    if (changed) {
-      const snap = still || !f.now || f.theme !== theme
-      if (snap) {
-        f.now = lerpLook(goal, goal, 0, f.now)
-        f.progress = 1
-      } else {
-        f.from = lerpLook(f.now, f.now, 0, f.from)
-        f.progress = 0
-      }
-      f.goal = goal
-      f.theme = theme
-    }
-    const moving = f.progress < 1
-    if (moving) {
-      f.progress = Math.min(1, f.progress + Math.min(delta, MAX_STEP) / FADE)
-      const eased = f.progress * f.progress * (3 - 2 * f.progress)
-      lerpLook(f.from, goal, eased, f.now)
-      if (f.progress < 1) state.invalidate()
-    }
-    const look = f.now
 
     const sun = find(scene, 'sun', (o) => o.isLight && o.name === 'sun')
     if (sun) {
@@ -151,10 +127,54 @@ export default function RoomTime({ theme, light, still }) {
       blinds.material.emissiveIntensity = look.blindI
     }
     const sky = find(scene, 'sky', (o) => o.isMesh && o.name === 'sky')
-    if (sky?.material && (changed || moving || lastSky.current !== sky)) {
+    if (sky?.material && (repaint || lastSky.current !== sky)) {
       paintSky(sky, look.sky0, look.sky1, look.skyI)
       lastSky.current = sky
     }
+  }
+
+  // A change needs one frame to start its fade (or to snap).
+  useEffect(() => {
+    if (goal || applied.current) invalidate()
+  }, [goal, still, invalidate])
+
+  useFrame((state, delta) => {
+    if (!goal) {
+      // Back to the theme's own look: write its raw values once, then idle.
+      if (applied.current) {
+        write(state, ownLook(themeFor(theme)), true)
+        applied.current = false
+        const f = fade.current
+        f.goal = null
+        f.now = null
+        f.from = null
+        f.progress = 1
+      }
+      return
+    }
+    applied.current = true
+    const f = fade.current
+    const changed = f.goal !== goal
+    if (changed) {
+      const snap = still || !f.now || f.theme !== theme
+      if (snap) {
+        f.now = lerpLook(goal, goal, 0, f.now)
+        f.progress = 1
+      } else {
+        f.from = lerpLook(f.now, f.now, 0, f.from)
+        f.progress = 0
+      }
+      f.goal = goal
+      f.theme = theme
+    }
+    const moving = f.progress < 1
+    if (moving) {
+      f.progress = Math.min(1, f.progress + Math.min(delta, MAX_STEP) / FADE)
+      const eased = f.progress * f.progress * (3 - 2 * f.progress)
+      lerpLook(f.from, goal, eased, f.now)
+      if (f.progress < 1) state.invalidate()
+    }
+    write(state, f.now, changed || moving)
   }, TIME_PRIORITY)
   return null
 }

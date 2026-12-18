@@ -111,6 +111,26 @@ describe('useRoomLight (#856)', () => {
     expect(result.current.preset).toBe('golden')
   })
 
+  it.each(['focus', 'pageshow'])('Auto re-resolves on window %s', (name) => {
+    const { result } = renderHook(() => useRoomLight())
+    expect(result.current.preset).toBe('golden')
+    at(22)
+    act(() => {
+      window.dispatchEvent(new Event(name))
+    })
+    expect(result.current.preset).toBe('night')
+  })
+
+  it('stops listening for focus and pageshow on unmount', () => {
+    const remove = vi.spyOn(window, 'removeEventListener')
+    const { unmount } = renderHook(() => useRoomLight())
+    unmount()
+    const names = remove.mock.calls.map((c) => c[0])
+    expect(names).toContain('focus')
+    expect(names).toContain('pageshow')
+    remove.mockRestore()
+  })
+
   it('stops listening and clears its timer on unmount', () => {
     const { unmount } = renderHook(() => useRoomLight())
     unmount()

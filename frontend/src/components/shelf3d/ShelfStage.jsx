@@ -99,7 +99,7 @@ export default function ShelfStage({ body }) {
                   staged={zoomOff}
                   lampOn={lampOn}
                   onLamp={onLamp}
-                  light={roomLight.preset}
+                  light={quality.themeLight ? null : roomLight.preset}
                   lampInBar={railed && target != null}
                   onDaily={crtDaily}
                   quality={quality}

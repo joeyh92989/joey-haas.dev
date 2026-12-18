@@ -213,6 +213,7 @@ function ShelfBody(props) {
     visible,
     numbers,
     poster,
+    quality,
     roomLight,
     touchy,
     selectedId,
@@ -324,7 +325,7 @@ function ShelfBody(props) {
               {drawer}
               {wantPanel}
             </div>
-            {!poster && (
+            {!poster && !quality.themeLight && (
               <LightControl
                 choice={roomLight.choice}
                 preset={roomLight.preset}

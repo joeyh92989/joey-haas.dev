@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { SUN_DIR } from './lighting.js'
 
 /** How far a preset pulls the site theme's colours (0 is the theme, 1 the preset). */
 export const MIX = 0.75
@@ -80,7 +81,7 @@ export const PRESETS = {
 }
 
 // The hour mapping lives in `../lightPresets.js` (three-free, so the Light
-// control stays out of the heavy part of the chunk); re-exported for the scene.
+// control and its hook import no three.js); re-exported for the scene.
 export { PRESET_NAMES, presetAt } from '../lightPresets.js'
 
 const COLOURS = ['sun', 'hemiSky', 'hemiGround', 'bg', 'sky0', 'sky1', 'blind']
@@ -115,6 +116,33 @@ export function lookFor(themeDef, preset) {
     skyI: themeDef.skyI * preset.skyI,
     blind: mixed(themeDef.blind, preset.blind),
     blindI: themeDef.blindI * preset.blindI,
+  }
+}
+
+/**
+ * The theme's own look, as a look: its raw colours and intensities, the sun
+ * along `SUN_DIR`. `RoomTime` writes it once when the light goes back to
+ * `null`, so nothing of a preset stays on screen.
+ *
+ * @param {typeof import('./lighting.js').THEMES.dark} themeDef A `THEMES` entry.
+ */
+export function ownLook(themeDef) {
+  return {
+    elev: (Math.asin(-SUN_DIR.y) * 180) / Math.PI,
+    yaw: (Math.atan2(SUN_DIR.z, SUN_DIR.x) * 180) / Math.PI,
+    sun: new THREE.Color(themeDef.sun),
+    sunI: themeDef.sunI,
+    hemiSky: new THREE.Color(themeDef.hemiSky),
+    hemiGround: new THREE.Color(themeDef.hemiGround),
+    hemiI: themeDef.hemi,
+    env: themeDef.env,
+    bg: new THREE.Color(themeDef.bg),
+    exp: themeDef.exposure,
+    sky0: new THREE.Color(themeDef.sky[0]),
+    sky1: new THREE.Color(themeDef.sky[1]),
+    skyI: themeDef.skyI,
+    blind: new THREE.Color(themeDef.blind),
+    blindI: themeDef.blindI,
   }
 }
 

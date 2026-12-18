@@ -128,6 +128,7 @@ describe('the room page: poster routing', () => {
       pinned: 2,
       hud: true,
       poster: false,
+      themeLight: false,
     })
   })
 

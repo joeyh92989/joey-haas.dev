@@ -144,6 +144,13 @@ describe('the Light control on the room page (#856)', () => {
     expect(scene.props.light).toBe('golden')
   })
 
+  it('?light=theme gives the scene the theme own look (null) from first load, and hides the row', () => {
+    const { container } = mount({ search: '?light=theme' })
+    expect(scene.props.light).toBeNull()
+    expect(container.querySelector('[data-light-row]')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Light' })).toBeNull()
+  })
+
   it('is not shown with the poster', () => {
     const { container } = mount({ search: '?poster=1' })
     expect(container.querySelector('[data-light-row]')).toBeNull()
