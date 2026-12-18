@@ -63,6 +63,8 @@ class GarmentOut(BaseModel):
     # fetched again; null for a garment without one.
     image: str | None
     # The stored cutout's state (#850); `none` for a garment without a photo.
+    # Review, intake and match payloads build the body without reading it, so
+    # they stay `none` (and a plain image URL) whatever is stored.
     cutout_state: CutoutState = "none"
     wears_12mo: int
     last_worn: date | None

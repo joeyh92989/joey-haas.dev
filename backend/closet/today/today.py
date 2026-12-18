@@ -39,6 +39,7 @@ from closet.today.facts import (
     names_inactive,
     names_turned_down,
     read_row,
+    restamp_images,
     week_facts,
     worn_tiles_for,
 )
@@ -211,14 +212,19 @@ async def read_week(
         )
     facts = await week_facts(session, [k[4] for k in keyed], start, last)
     worn = await worn_tiles_for(session, [k[4] for k in keyed])
-    for (d, override, occasion, bike, row), tiles in zip(keyed, worn, strict=True):
+    plans = await restamp_images(
+        session, [None if k[4] is None else dict(k[4].body) for k in keyed]
+    )
+    for (d, override, occasion, bike, row), tiles, plan in zip(
+        keyed, worn, plans, strict=True
+    ):
         usual_occasion, usual_bike = defaults_for(profile, d)
         days.append(
             {
                 **_day_out(profile, d, override),
                 "usual": {"occasion": usual_occasion, "bike": usual_bike},
                 **await read_row(session, row, d, occasion, facts),
-                "plan": dict(row.body) if row is not None else None,
+                "plan": plan,
                 "worn": tiles,
                 "weather": _weather_out(closet.read_weather(hours, d), bike, d),
             }

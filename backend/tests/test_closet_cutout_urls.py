@@ -28,7 +28,7 @@ from models import (
     OutfitPlan,
     OutfitPlanState,
 )
-from tests.test_closet_cutout import _set_cutout
+from tests.test_closet_cutout import _set_cutout, _with_photo
 from tests.test_closet_routes import client_for, photos
 
 pytestmark = pytest.mark.asyncio
@@ -159,3 +159,70 @@ async def test_the_public_site_never_builds_a_garment_image_url():
         if "garment_out" in path.read_text()
     ]
     assert offenders == []
+
+
+async def _stored_plan(factory, gid: str, image: str | None):
+    tile = {"slot": "top", "id": gid, "transient": False, "image": image}
+    return {
+        "occasion": "work",
+        "bike": False,
+        "lead": {"garments": [tile]},
+        "alternatives": [{"garments": [dict(tile)]}],
+    }
+
+
+async def test_a_stored_plans_tiles_follow_the_current_cutout_state(
+    sessionmaker_for_test,
+):
+    from closet.today.facts import answer, restamp_images
+
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, "ready")
+        async with sessionmaker_for_test() as session:
+            row = await session.get(Garment, uuid.UUID(gid))
+            assert row is not None
+            stored_cutout = f"/api/closet/garments/{gid}/image?variant=cutout&v=1"
+            stored_plain = f"/api/closet/garments/{gid}/image?v=1"
+            plan = await _stored_plan(sessionmaker_for_test, gid, stored_cutout)
+            [fresh] = await restamp_images(session, [plan])
+            assert fresh is not None and CUTOUT.match(
+                fresh["lead"]["garments"][0]["image"]
+            )
+            assert (
+                fresh["alternatives"][0]["garments"][0]["image"]
+                == (fresh["lead"]["garments"][0]["image"])
+            )
+            # The stored body is untouched.
+            assert plan["lead"]["garments"][0]["image"] == stored_cutout
+        # Switched off: the stored cutout URL is replaced by the plain one.
+        await _set_cutout(sessionmaker_for_test, gid, "off")
+        async with sessionmaker_for_test() as session:
+            plan = await _stored_plan(sessionmaker_for_test, gid, stored_cutout)
+            shown = (await answer(session, date(2026, 12, 17), plan, False))["plan"]
+            assert PLAIN.match(shown["lead"]["garments"][0]["image"])
+            # A plan stored plain picks a cutout made later.
+            await _set_cutout(sessionmaker_for_test, gid, "ready")
+            plan = await _stored_plan(sessionmaker_for_test, gid, stored_plain)
+            [later] = await restamp_images(session, [plan])
+            assert later is not None and CUTOUT.match(
+                later["lead"]["garments"][0]["image"]
+            )
+
+
+async def test_restamping_leaves_garments_without_a_photo_or_row_alone(
+    sessionmaker_for_test,
+):
+    from closet.today.facts import restamp_images
+    from tests.test_closet_routes import _garment
+
+    bare = await _garment(sessionmaker_for_test, name="Bare")
+    gone = str(uuid.uuid4())
+    async with sessionmaker_for_test() as session:
+        plan = await _stored_plan(sessionmaker_for_test, str(bare.id), "/x?v=1")
+        plan["alternatives"][0]["garments"][0]["id"] = gone
+        [fresh] = await restamp_images(session, [plan])
+        assert fresh is not None
+        assert fresh["lead"]["garments"][0]["image"] == "/x?v=1"
+        assert fresh["alternatives"][0]["garments"][0]["image"] == "/x?v=1"
+        assert await restamp_images(session, [None]) == [None]
