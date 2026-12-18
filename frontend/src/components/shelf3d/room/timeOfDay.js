@@ -79,23 +79,9 @@ export const PRESETS = {
   },
 }
 
-/** The preset names, in the order of the day. */
-export const PRESET_NAMES = ['morning', 'golden', 'dusk', 'night']
-
-/**
- * The preset for a local hour (fixed hours, no network): 06:00-14:59 morning,
- * 15:00-17:59 golden, 18:00-20:59 dusk, 21:00-05:59 night. Takes a whole or
- * fractional hour 0 to 24.
- *
- * @param {number} hour
- * @returns {'morning' | 'golden' | 'dusk' | 'night'}
- */
-export function presetAt(hour) {
-  if (hour >= 6 && hour < 15) return 'morning'
-  if (hour >= 15 && hour < 18) return 'golden'
-  if (hour >= 18 && hour < 21) return 'dusk'
-  return 'night'
-}
+// The hour mapping lives in `../lightPresets.js` (three-free, so the Light
+// control stays out of the heavy part of the chunk); re-exported for the scene.
+export { PRESET_NAMES, presetAt } from '../lightPresets.js'
 
 const COLOURS = ['sun', 'hemiSky', 'hemiGround', 'bg', 'sky0', 'sky1', 'blind']
 const NUMBERS = ['elev', 'yaw', 'sunI', 'hemiI', 'env', 'exp', 'skyI', 'blindI']

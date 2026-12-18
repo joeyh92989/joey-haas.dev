@@ -1,8 +1,8 @@
 /**
  * The room's four light presets and the hour that picks one (#856), with no
  * three.js import, so the Light control and its hook stay out of the Shelf3D
- * chunk's heavy part. The scene's own copy of the hours is
- * `room/timeOfDay.js`; keep the two in step.
+ * chunk's heavy part. The single source of the hours: `room/timeOfDay.js`
+ * re-exports `PRESET_NAMES` and `presetAt` from here.
  */
 
 /** The preset names, in the order of the day. */
