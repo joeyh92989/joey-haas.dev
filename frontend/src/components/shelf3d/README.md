@@ -127,3 +127,30 @@ high tier, all games in place, under 250 KB each. Re-bake them when the room cha
 - **Figures.** `lib/shelfFigures.js` `shelfFigures(stats)` is the one function for the cards page's three tiles (`Games.jsx`), the tally board and the rail's note: owned, finished (`by_status.finished`), finished this year, the share, and the year from `ownerYear()` (Denver), the same source the cards page labels its third tile with. `Shelf3D.jsx` gives it `useGamesShelf().stats` (the same snapshot-then-live read) and passes the result to `RoomScene` and `RoomRail`.
 - **Board.** `room/buildTallyBoard.js`: a wooden frame box and a plane with the painted chalkboard face, on the right wall (x 10.97, y 3.4, z 12.5, 2.6 by 1.9). Two draw calls and 14 triangles (measured at +3 calls with its shadow, +14 triangles, on 109 games at 1280 high). Readable from the whole-room view (the mockup's size). Zoom view, hit box and the rail entry are in `room/targets.js` and `room/hitProxies.js`. On the board zoom the stage has an "Open the overview" link beside Back to the room (the first stage action; the TV has "Open today’s Daily" while nothing plays and the N64 "Show N64 games", #855).
 - **Strip and empty state.** `RoomStrip` (above) sits under the stage. When search or filters match nothing, `Shelf3D.jsx` overlays the stage with `EmptyState` (`No games match these filters.` / `No games match "query".`, from `content/spine.js`) and a `Clear filters` button that calls the same `clearAll` as the result bar (resets and focuses the search). The list below keeps its own empty state.
+
+## Light control (#856)
+
+`LightControl.jsx` is the row under the live stage (`pages/Shelf3D.jsx` places it between the stage and `RoomStrip`, and not beside the poster): a caption such as `Light: Auto (Golden)`, a radiogroup named Light (Auto, Morning, Golden, Dusk, Night) with a roving tab stop on the checked radio, arrows (wrapping) that move and choose, Home and End, and a polite live region that repeats the caption. The options wear the Tabs trigger look through `ui/tabsClasses.js` (`TAB_LOOK`, `TAB_CHECKED`). `useRoomLight.js` keeps the choice in `shelf.public.room.light` (`auto|morning|golden|dusk|night`; anything else is `auto`; a throwing storage still holds the choice for the visit) and resolves Auto from the local hour, again on mount, when the tab becomes visible and at the next hour boundary. The page passes the resolved name to `RoomScene` as `light`. `lightPresets.js` (`PRESET_NAMES`, `LIGHT_CHOICES`, `presetAt`) has no three.js import, so the control and the hook stay out of the heavy part of the chunk; the scene's own hour mapping is `room/timeOfDay.js`, and the two must agree (the `presetAt` tests in both pin the same boundaries). Words are `shelf3dLight` in `content/shelf3d.js`.
+
+## Time of day (#856)
+
+`RoomTime.jsx` (inside the Canvas, after `RoomMotion`, `useFrame` priority
+`FOCUS_PRIORITY + 0.1`) shows one of four presets from `room/timeOfDay.js`.
+`RoomScene` takes `light` (a preset name, default `null`) and passes it with
+`still` (reduced motion or software GL).
+
+- **What it writes** (values only, every frame, onto objects found by name:
+  `sun`, `hemi`, `sky`, `blinds`, plus the scene and renderer): the sun's
+  direction, colour and intensity (`look.sunI * windowAt(t)`: it runs after
+  `RoomMotion`, which also writes the sun, so the window's breath stays), the
+  hemisphere light, `scene.environmentIntensity`, the background, the tone-mapping
+  exposure, the sky canvas gradient and the blinds' emissive. Per-frame writes
+  mean a theme flip's rebuilt shell and rig are covered on their first frame.
+- **What it never does:** add, remove or toggle a light, or replace a material,
+  so nothing recompiles. The lamp keeps its own switch.
+- **Crossfade:** a change of `light` eases over 0.6 s (smoothstep, steps capped at
+  50 ms), asking for the next frame only while it moves. The first paint, a theme
+  flip and `still` snap. The sky canvas is repainted only on a frame where the look
+  changed, or when the sky mesh is new.
+- **`light={null}`** writes nothing: the theme's own look, as before the feature
+  (and a value already written stays until the next theme build).

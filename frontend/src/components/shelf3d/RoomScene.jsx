@@ -14,6 +14,7 @@ import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
 import RoomMotion from './RoomMotion.jsx'
+import RoomTime from './RoomTime.jsx'
 import RoomProps from './RoomProps.jsx'
 import RoomStageUi from './RoomStageUi.jsx'
 import { useStage } from './useStage.js'
@@ -61,6 +62,11 @@ import { useRoomCovers } from './useRoomCovers.js'
  * Daily pool, the CRT shows the Daily card and a click on it calls this (not
  * in a staged canvas's shelf view, where a tap is for the bookcase).
  *
+ * Time of day (#856): `light` is a preset name (`morning`, `golden`, `dusk` or
+ * `night`; `room/timeOfDay.js`) and `RoomTime` eases the sun, the ambient and
+ * the window to it (snapping under reduced motion or software GL). `null`
+ * (the default) writes nothing: the theme's own look.
+ *
  * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
  * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
@@ -97,6 +103,7 @@ export default function RoomScene({
   onLamp = undefined,
   lampInBar = false,
   onDaily = undefined,
+  light = null,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -200,6 +207,7 @@ export default function RoomScene({
             focus={focus}
             lampOn={lampOn}
           />
+          <RoomTime theme={tokens.theme} light={light} still={still} />
           <RoomProps
             theme={tokens.theme}
             items={items}

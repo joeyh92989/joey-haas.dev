@@ -89,7 +89,8 @@ export function themeFor(name) {
 
 /** Where the sun looks: a low shaft from the window, in the mockup's units. */
 const SUN_DIR = new THREE.Vector3(0.74, -0.46, 0.49).normalize()
-const SUN_AIM = new THREE.Vector3(4.5, 6, 5)
+/** The point the sun looks at, and the shadow camera's target. */
+export const SUN_AIM = new THREE.Vector3(4.5, 6, 5)
 
 // The lamp and TV stand are later stories; their lights sit where those props will.
 const FILL_AT = [-1.65, 9.2, 2.2]
