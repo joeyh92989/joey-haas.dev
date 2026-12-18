@@ -124,20 +124,31 @@ async def cutout_summary(
     elif stored.get("ok") is None:
         stored["ok"] = True
     await put_setting(session, ClosetSetting, CUTOUT_STATUS_KEY, stored)
-    await _backfill_luma(session)
     await session.commit()
+    try:
+        await _backfill_luma(session)
+        await session.commit()
+    except Exception:
+        # The summary is already stored; a bad stored cutout must not fail the run.
+        await session.rollback()
+        logger.exception("closet cutouts: luma backfill failed")
     logger.info("closet cutouts: %s", stored)
     return stored
 
 
 async def _backfill_luma(session: AsyncSession) -> int:
-    """Measures up to `LUMA_BACKFILL_CAP` stored cutouts with no luma, in any
-    state, writing only `cutout_luma` (no `updated_at`, no other column). A
-    cutout that cannot be measured (no opaque pixel) stays NULL."""
+    """Measures up to `LUMA_BACKFILL_CAP` stored `ready` or `off` cutouts with no
+    luma, writing only `cutout_luma` (no `updated_at`, no other column). A
+    `rejected` cutout is left out: it may be unmeasurable (no opaque pixel) and
+    would come back every night."""
     rows = (
         await session.execute(
             select(GarmentImage.garment_id, GarmentImage.cutout)
-            .where(GarmentImage.cutout_luma.is_(None), GarmentImage.cutout.is_not(None))
+            .where(
+                GarmentImage.cutout_luma.is_(None),
+                GarmentImage.cutout.is_not(None),
+                GarmentImage.cutout_state.in_(("ready", "off")),
+            )
             .order_by(GarmentImage.garment_id)
             .limit(LUMA_BACKFILL_CAP)
         )
@@ -151,7 +162,11 @@ async def _backfill_luma(session: AsyncSession) -> int:
             continue
         await session.execute(
             update(GarmentImage)
-            .where(GarmentImage.garment_id == garment_id)
+            .where(
+                GarmentImage.garment_id == garment_id,
+                GarmentImage.cutout_luma.is_(None),
+                GarmentImage.cutout.is_not(None),
+            )
             .values(cutout_luma=luma)
         )
         filled += 1

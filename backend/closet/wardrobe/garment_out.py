@@ -75,7 +75,6 @@ def garment_out(
     *,
     has_image: bool,
     cutout_state: CutoutState = "none",
-    cutout_luma: float | None = None,
     wears_12mo: int = 0,
     last_worn: date | None = None,
     dirty: bool = False,

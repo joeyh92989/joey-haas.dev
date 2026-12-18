@@ -224,6 +224,21 @@ async def test_a_gate_failure_is_posted_rejected_with_the_cutout_body():
 
 
 @pytest.mark.asyncio
+async def test_a_preview_encode_failure_still_posts_rejected_without_bytes(
+    monkeypatch,
+):
+    def broken(_image, _size=None):
+        raise RuntimeError("encoder blew up")
+
+    monkeypatch.setattr(cutouts, "encode_webp", broken)
+    api = FakeApi([garment(7)])
+    assert await run(api, tiny_cutter) == 0
+    [(identifier, _md5, result, body)] = api.posts
+    assert (identifier, result, body) == ("7", "rejected", b"")
+    assert b'"failed":0' in api.summary_text()
+
+
+@pytest.mark.asyncio
 async def test_an_undecodable_photo_is_posted_rejected_and_the_loop_goes_on():
     api = FakeApi([garment(1), garment(2)])
     calls = []

@@ -315,3 +315,38 @@ async def test_a_snapshot_built_tile_has_no_luma(sessionmaker_for_test):
         assert not any("luma" in f.name for f in dataclasses.fields(snap))
         count = await session.scalar(select(func.count()).select_from(GarmentImage))
     assert count == 4
+
+
+async def test_the_backfill_skips_rejected_rows(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _store(
+            sessionmaker_for_test, gid, _png((8, 8), (255, 255, 255, 255)), "rejected"
+        )
+        assert (await client.post(f"{JOBS}/summary", json={})).status_code == 200
+    assert await _luma(sessionmaker_for_test, gid) is None
+
+
+async def test_a_backfill_that_raises_keeps_the_summary(
+    sessionmaker_for_test, monkeypatch
+):
+    def boom(_body):
+        raise RuntimeError("decompression bomb")
+
+    monkeypatch.setattr("closet.wardrobe.cutout_jobs.luma_of_webp", boom)
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _store(
+            sessionmaker_for_test, gid, _png((8, 8), (255, 255, 255, 255)), "ready"
+        )
+        response = await client.post(f"{JOBS}/summary", json={"ready": 1})
+        assert response.status_code == 200
+        async with sessionmaker_for_test() as session:
+            stored = await session.scalar(
+                text(
+                    "SELECT value::text FROM closet_settings "
+                    "WHERE key = 'cutout.last_run'"
+                )
+            )
+    assert stored is not None and '"ready"' in stored
+    assert await _luma(sessionmaker_for_test, gid) is None

@@ -1498,8 +1498,8 @@ only while its item is public. Admin routes stay keyed by id.
   stored with its `cutout_luma`, state `rejected`, no `updated_at` move; an empty body (undecodable photo) stores nothing.
 - **Cutout luma (#1253, migration `0051`):** `garment_images.cutout_luma` (REAL, NULL) is the mean luma (0.299R+0.587G+0.114B
   over 255, so 0..1) of the cutout's pixels with alpha above 50%, computed by the API in `cutout_jobs.py` when a `ready`
-  cutout is stored and set NULL wherever the cutout is cleared (`closet_product.store_photo`). Cutouts made before 0051 are
-  filled lazily: the nightly `POST /jobs/cutouts/summary` measures up to 50 stored cutouts (any state) per call, writing
+  cutout, or a `rejected` cutout with bytes, is stored and set NULL wherever the cutout is cleared (`closet_product.store_photo`). Cutouts made before 0051 are
+  filled lazily: the nightly `POST /jobs/cutouts/summary` measures up to 50 stored `ready` or `off` cutouts per call (`rejected` rows are skipped), writing
   only that column (no `updated_at`); a cutout with no opaque pixel stays NULL. Payloads that carry `image` and
   `primary_hex` (garments, Today/plan tiles, trips, looks, fit-check overlap) also carry `cutout_luma`, set only while
   `cutout_state` is `ready` (else null); the state travels as a `PhotoState` (a `str` with `.luma`) from `image_states`

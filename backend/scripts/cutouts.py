@@ -240,9 +240,11 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> bool:
             logger.info("%s: rejected: %s", garment_id, reason)
             try:
                 body = encode_webp(image, size)
-            except ValueError:
+            except Exception as error:
                 # Only the preview is lost; the rejection still stands.
-                logger.info("%s: no preview kept (over 2 MB)", garment_id)
+                logger.info(
+                    "%s: no preview kept (%s)", garment_id, type(error).__name__
+                )
     except (UnidentifiedImageError, OSError) as error:
         # The photo itself cannot be read: rejected, so it is not retried.
         logger.info("%s: rejected: undecodable (%s)", garment_id, type(error).__name__)
