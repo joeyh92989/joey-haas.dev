@@ -148,6 +148,8 @@ describe('areaFor', () => {
     ['/admin/catalogue', 'shelf', 'Sources'],
     ['/admin/store-list', 'shelf', 'Store list'],
     ['/admin/analytics', 'site', 'Analytics'],
+    ['/admin/watching/queue', 'watching', 'Queue'],
+    ['/admin/watching/log', 'watching', 'Film log'],
   ])('puts %s in %s on %s', (path, key, label) => {
     const area = areaFor(path)
     expect(area.key).toBe(key)

@@ -80,9 +80,10 @@ export const ADMIN_AREAS = [
     key: 'watching',
     label: 'Watching',
     icon: '▷',
-    home: '/admin/watching/log',
-    description: 'films I log',
+    home: '/admin/watching/queue',
+    description: 'the weekly queue and the films I log',
     pages: [
+      { to: '/admin/watching/queue', label: 'Queue' },
       { to: '/admin/watching/log', label: 'Film log' },
       { to: '/admin/watching/discs', label: 'Disc views' },
       { to: '/admin/watching/rate', label: 'Rate a few' },

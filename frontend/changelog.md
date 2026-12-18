@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-17
 
+- Watching: a Queue page in the admin lists this week's picks, three 60-minute slots. Each pick can be marked watched with a date, rating and note, stopped part-way, swapped for another, or put off for the week. A pick that has left my streaming services says so. It credits TMDB and JustWatch.
 - Closet: garment photos can show with the background removed. Tiles, lists and outfit boards use the cutout, and a dark piece sits on a light patch in the dark theme so it still shows. Each garment page has a Cutout switch to turn it off or back on. The nightly job makes the cutouts, so nothing changes until it has run.
 
 ## 2026-12-15

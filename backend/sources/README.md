@@ -404,3 +404,8 @@ TV), and its test runs on a TV page re-keyed to those names. It proves the mappi
 real film response: record one (`record_watching_fixtures.py`) when a key is available and
 replace the synthetic page. The service-to-provider-id map is
 `watching_providers.POOL_SERVICES`; the build is documented in `docs/planning/2026-12-17-watching-pool-design.md`.
+
+**Watch providers (#1070).** `TmdbSource.watch_providers(media_type, tmdb_id)` calls
+`/{movie|tv}/{id}/watch/providers` and returns the set of US `flatrate` provider ids (empty when TMDB lists
+none; a failed call raises, so "nowhere" and "unknown" differ). `parse_watch_providers` is tested against the
+recorded standalone responses `tests/fixtures/watching/providers_*.json`, so no new fixture was needed.

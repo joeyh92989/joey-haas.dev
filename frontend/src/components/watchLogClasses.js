@@ -103,3 +103,54 @@ export const CONFIRM_ROW = 'flex flex-wrap items-center gap-x-3 gap-y-2 text-sm'
 /** A heading's gap above the diary, and the credit's above the page end. */
 export const RECENT = 'mt-8 mb-3'
 export const CREDIT = 'mt-8'
+
+// ---- The queue page (pages/WatchQueue.jsx, components/watch/Queue*.jsx) ----
+// Direction A of docs/planning/mockups/2026-12-17-watching-queue-page/
+// (git-ignored): one "This week" panel, a row per entry.
+
+/** The header's right-hand slot: the slot meter over the built time. */
+export const QUEUE_HEAD_END = 'grid justify-items-end gap-1 text-right'
+export const QUEUE_USED =
+  'flex items-center gap-2 font-mono text-[0.8125rem] text-foreground'
+
+/** Slot pips and the header meter: filled segments are the used slots. */
+export const QUEUE_METER = 'inline-flex gap-0.5'
+export const QUEUE_METER_SEG =
+  'block h-2 w-6 rounded-xs border border-line-card bg-background'
+export const QUEUE_PIPS = 'inline-flex gap-0.5 align-middle'
+export const QUEUE_PIP =
+  'block size-2 rounded-xs border border-line-card bg-background'
+export const QUEUE_ON = 'border-(--accent) bg-(--accent)'
+
+/** The panel's body is the list; the rows draw their own padding. */
+export const QUEUE_PANEL = 'p-0'
+export const QUEUE_LIST = 'm-0 list-none p-0'
+export const QUEUE_ROW =
+  'flex gap-4 border-t border-line-card p-4 first:border-t-0 [@media(max-width:700px)]:gap-3 [@media(max-width:700px)]:p-3'
+export const QUEUE_ROW_OPEN =
+  'items-center border-t border-line-card p-4 text-sm text-muted-foreground'
+export const QUEUE_POSTER_WRAP = 'flex-none'
+export const QUEUE_BODY = 'grid min-w-0 flex-1 gap-2'
+export const QUEUE_TOP = 'flex flex-wrap items-baseline justify-between gap-x-3'
+export const QUEUE_SLOTS =
+  'flex items-center gap-2 font-mono text-xs whitespace-nowrap text-muted-foreground'
+export const QUEUE_REASON = 'm-0 text-foreground'
+export const QUEUE_EP =
+  'rounded-xs border border-line-card px-1 text-foreground'
+
+/** The unavailable block: a warn-edged note, never colour alone. */
+export const QUEUE_GONE =
+  "grid gap-1 border-l-[3px] border-(--warn) bg-(--accent-soft) px-3 py-2 [&>strong]:flex [&>strong]:items-center [&>strong]:gap-2 [&>strong]:font-semibold [&>strong]:before:size-2 [&>strong]:before:flex-none [&>strong]:before:rounded-[2px] [&>strong]:before:bg-(--warn) [&>strong]:before:content-['']"
+
+/** An entry's actions: wrapping on desktop, a two-column grid on a phone. */
+export const QUEUE_ACTS =
+  'flex flex-wrap items-center gap-2 [@media(max-width:700px)]:grid [@media(max-width:700px)]:grid-cols-2'
+export const QUEUE_DONE = 'm-0 flex flex-wrap items-center gap-x-3 gap-y-2'
+
+/** "Stopped here": the inline minutes prompt under a row's body. */
+export const QUEUE_STOP =
+  'grid gap-2 border-t border-line-card pt-3 [&_input]:w-24'
+
+/** The Wrap up sheet's body. */
+export const QUEUE_SHEET = 'grid gap-4 p-4'
+export const QUEUE_SHEET_HEAD = '[&_h2]:text-lg [&_p]:mt-1'

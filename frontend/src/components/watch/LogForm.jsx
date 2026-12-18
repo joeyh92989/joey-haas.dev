@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Input } from '../ui/input.jsx'
 import { Button } from '../ui/button.jsx'
+import Chip from './Chip.jsx'
 import { CALM } from '../adminHomeClasses.js'
 import { ownerDay } from '../../lib/formatDate.js'
 import {
@@ -12,9 +13,7 @@ import {
 } from '../../lib/watch.js'
 import {
   WATCH_ACTIONS,
-  WATCH_CHIP,
   CHIPS,
-  CHIP_INPUT,
   CHIP_RATING,
   DATE_FIELD,
   FIELDSET,
@@ -30,32 +29,6 @@ import {
   REASON_PLAIN,
   WHY,
 } from '../watchLogClasses.js'
-
-/** A radio drawn as a chip: the native input stays, invisible, on top. */
-function Chip({
-  name,
-  value,
-  checked,
-  onChange,
-  onClick,
-  className,
-  children,
-}) {
-  return (
-    <label className={className ? `${WATCH_CHIP} ${className}` : WATCH_CHIP}>
-      <input
-        className={CHIP_INPUT}
-        type="radio"
-        name={name}
-        value={value}
-        checked={checked}
-        onChange={onChange}
-        onClick={onClick}
-      />
-      {children}
-    </label>
-  )
-}
 
 /**
  * Step 2, "Log it": how it went, the fields that go with it, one Save. The

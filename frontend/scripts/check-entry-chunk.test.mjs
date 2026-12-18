@@ -167,6 +167,7 @@ describe('check-entry-chunk', () => {
         !name.startsWith('Admin') &&
         name !== 'PlayNext' &&
         name !== 'WatchLog' &&
+        name !== 'WatchQueue' &&
         name !== 'WatchDiscs' &&
         name !== 'WatchRate',
     )

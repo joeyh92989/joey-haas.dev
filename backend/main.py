@@ -64,6 +64,8 @@ from watch_routes import WatchDeps
 from watch_routes import install as install_watch
 from watching_pool_routes import PoolDeps
 from watching_pool_routes import install as install_watching_pool
+from watching_queue_admin_routes import QueueAdminDeps
+from watching_queue_admin_routes import install as install_watching_queue_admin
 from watching_queue_routes import QueueDeps
 from watching_queue_routes import install as install_watching_queue
 from weather_routes import WeatherDeps
@@ -181,6 +183,7 @@ install_watching_pool(app, PoolDeps(registry=registry, lock=asyncio.Lock()))
 install_watch_discs(app)
 install_watch_rate(app)
 install_watching_queue(app, QueueDeps(lock=asyncio.Lock()))
+install_watching_queue_admin(app, QueueAdminDeps(registry=registry))
 app.include_router(picker_routes.router)
 app.include_router(journal_routes.router)
 app.include_router(shelf_lists.router)
