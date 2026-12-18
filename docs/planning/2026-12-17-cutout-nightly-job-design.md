@@ -1,8 +1,9 @@
 ---
 type: plan
-status: planned
+status: done
 issue: 851
 epic: 816
+pr: 1246
 kind: architectural (new nightly batch step on the runner, job routes) + feature
 mode: auto
 ---
