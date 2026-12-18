@@ -1,7 +1,8 @@
 ---
 type: design
-status: active
+status: done
 issue: 1064
+pr: 1242
 epic: 933
 kind: feature
 mode: auto
