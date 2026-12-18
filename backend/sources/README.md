@@ -113,7 +113,8 @@ them (`tests/test_watching_providers.py` pins each one):
 - **Provider ids (corrected).** From `provider_list_tv_us.json` and
   `provider_list_movie_us.json`: Netflix 8, Amazon Prime Video 9, Amazon Prime
   Video with Ads 2100, HBO Max 1899, Disney Plus 337, Hulu 15, Apple TV 350.
-  Disney Plus is 337; the spike's 2706 was the JustWatch id. The constant is
+  Disney Plus is 337; the spike read 2706 from a rendered page; it is not a
+  provider id in the recorded TMDB US lists. The constant is
   `watching_providers.BASE_PROVIDER_IDS`.
 - **Ad tier is separate (confirmed).** `providers_the_boys.json` lists 9 and
   2100 under `flatrate` and 613 ("Amazon Prime Video Free with Ads") under

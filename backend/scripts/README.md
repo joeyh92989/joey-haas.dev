@@ -159,8 +159,9 @@ edit the fixture by hand.
 
 Records live TMDB answers for the Watching feature into
 `tests/fixtures/watching/`: US provider lists, a TV detail/keywords/season/
-search for The Last of Us, one `/discover/tv` page per base streaming service
-(provider ids resolved by name from the recorded list), `/watch/providers`
+search for The Last of Us, one `/discover/tv` page per service whose name matches the
+US TV list exactly (provider ids resolved by name from the recorded list; Apple
+TV has none, since TMDB lists it as 'Apple TV' not 'Apple TV Plus'), `/watch/providers`
 for three hand-check titles, and movie and TV detail answers (including a
 show with an empty `episode_run_time`, if one is found).
 
