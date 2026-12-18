@@ -137,6 +137,7 @@
 |---|---|---|---|---|---|
 | 2026-12-17 | [Spike card: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-card.md) | spike-card | done | #849 | #816 |
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
+| 2026-12-17 | [Closet cutouts: the nightly cutout job (#851)](2026-12-17-cutout-nightly-job-design.md) | plan | done | #851 | #816 |
 | 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | done | #850 | #816 |
 
 ### Epic #820
@@ -165,6 +166,8 @@
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | done | #1065 | #933 |
 | 2026-12-17 | [Watching: film and TV facets (#1066)](2026-12-17-watching-facets-design.md) | design | done | #1066 | #933 |
 | 2026-12-17 | [Watching: the streaming pool job (#1068)](2026-12-17-watching-pool-design.md) | design | done | #1068 | #933 |
+| 2026-12-17 | [Watching: the weekly queue build (#1069)](2026-12-17-watching-queue-build-design.md) | design | done | #1069 | #933 |
+| 2026-12-17 | [Watching: rate a few to start the profile (#1072, epic #933)](2026-12-17-watching-rate-a-few-design.md) | plan | done | #1072 | #933 |
 | 2026-12-17 | [Watching: films and TV in the admin taste profile](2026-12-17-watching-taste-profile-design.md) | design | done | #1067 | #933 |
 | 2026-12-17 | [Watching: TV titles and progress (#1064, epic #933, story 5)](2026-12-17-watching-tv-titles-design.md) | design | done | #1064 | #933 |
 | 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |

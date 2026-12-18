@@ -1046,6 +1046,21 @@ only while its item is public. Admin routes stay keyed by id.
   A second call while one runs is a 409. No model call. `TmdbSource._get` retries once on a 429 or 5xx.
   No movie discover page is recorded, so the film mapping follows TMDB's reference and is tested on the
   TV page re-keyed (`sources/README.md`).
+- **The weekly queue** (migration `0050`, #1069, epic #933; `watching_queue.py`,
+  `watching_queue_routes.py`): `watch_queue_slots` holds one row per queue entry (`position`, `kind`
+  `carry` or `new`, `slots_used` 1-3 of three 60-minute slots, a show's next `season`/`episode`/`episodes`,
+  `score`, `reason`, `services`, `snapshot`, `status` default `open` whose moves belong to story 11).
+  `POST /api/watching/jobs/queue` (in `JOB_ROUTES`; nightly.yml, Mondays or the `watching_queue` input,
+  right after `watching-pool`) reads Postgres only and swaps the table in one transaction
+  (`replace_queue`); an empty pool is 200 `{ok: true, skipped: "pool empty"}` and leaves the queue, a
+  build that raises is a 502 with the old queue kept, a held lock a 409. Carry-overs first (stopped
+  film: `ceil(left / 60)` slots; `watching` show: next episodes by runtime within one slot, from
+  `watch_log.next_episode`), then pool titles the log has not finished, dropped, seen before or linked to
+  a disc, greedy by score. Scoring reuses `picker.score_pool` (terms `affinity` and `quality`, only
+  `quality` while the profile is empty) on the log's taste (`load_log_items`; Play Next's disc items are
+  not read) with a `TV` strategy defined in the module, outside `STRATEGIES`; a workout-fit factor marks
+  down, never excludes. `services` are admin only: story 12 must never expose them. nightly.yml's
+  `call()` lists a 200 body with a top-level `skipped` as skipped, not ok.
 - **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
   registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
   failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);
@@ -1063,6 +1078,13 @@ only while its item is public. Admin routes stay keyed by id.
   finished run of the same day (a finish counts once) and gives every other dated finished run a
   `disc` watch. **A created TMDB film links in `commit_items` through `watch_log.link_new_items`** (#1065, batched in #1230): one ordered `FOR UPDATE` over the batch's titles, one bulk insert of the missing ones, and an in-memory link for a new title and an item with no finished run; any other case calls `link`. A 1,000-film commit is about 1,010 statements (was 13,000); `tests/test_bulk_link_cost.py` pins the extra. Title locks are taken in `tmdb_id` order before the (invisible, uncommitted) new items' locks.
 - **The disc shelf views** (`watch_disc_routes.py`, #1073, admin only, `install(app)` in `main.py`, no deps, no TMDB call, no migration): `GET /api/watching/discs?view=unwatched|upgrade|on_service` answers the view's `rows` plus `counts` for all three views, `disc_count`, `unlinked_count` and `unlinked` (discs with no TMDB id, which cannot join the pool), `pool_empty` and `pool_built_at` (the pool's newest `last_seen_at`). **A disc** is a movie `Item` with `owned_format` NULL or not `none` (the rule `continuing.py` and `shelf/lists.py` use). *unwatched*: one rule for every disc; watched means `times_completed > 0`, or a finished playthrough on the item (a dateless finished run has no `watches` row), or a linked title with a `watches` row with `minutes_in IS NULL` or `seen_before`. *upgrade*: `disc_format = 'dvd'` (format only, no price claim). *on_service*: the disc's TMDB id (its linked title's, else the item's own `tmdb` external id) has a movie `streaming_pool` row with non-empty `services`; only this view's rows carry `services`. Sorted by title, `ROW_CAP` 500 with `truncated`. Page: `/admin/watching/discs` (`pages/WatchDiscs.jsx`).
+- **Rate a few** (`watch_rate_routes.py`, #1072, admin only, `/api/watching/rate`): `GET ?kind=all|movie|tv|disc&page=`
+  lists 24 unrated cards a page (owned TMDB film discs, `owned_format` NULL or not `none`, first, then `streaming_pool` rows by snapshot `popularity`;
+  `{cards[], has_more, pool_empty}`). A title with a rating, `seen_before` or any watch, or a rated disc, is left out; a pool film
+  that is also a disc shows once, as the disc, with its services. Stored rows only. `POST` `{media_type, tmdb_id, title, year,
+  poster_url, rating}` locks the disc item then the title (as the film log), links an unlinked disc (also for a known title with no disc), and calls
+  `mark_seen_before` (a show rates too), or `set_rating` only when the title has dated watches (a disc's finished runs); the answer is
+  `TitleOut` plus `undoable` (false then); `rating: null` clears it, refused (422) once the title has a watch.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
   admin item page (`components/PlayJournal.jsx`, `shelf/journal_routes.py`): one
   row per day played, optional minutes, a private note. The public diary,
@@ -1441,6 +1463,12 @@ only while its item is public. Admin routes stay keyed by id.
   `core.auth.JOB_ROUTES`, matched on the routed template, and
   `tests/test_job_token.py` is the point of it: it pins the whitelist
   exactly, so a new route cannot become reachable by the token unnoticed.
+- **Cutout job routes (#851):** `GET /api/closet/jobs/cutouts/pending?limit=` (1-100, oldest first, each with the
+  photo's md5), `GET .../{garment_id}/photo`, `POST .../{garment_id}?photo=<md5>&result=ready|rejected` (raw WebP body
+  for `ready`: WebP, alpha, the photo's size, at most 2 MB; 409 for a changed photo or a state not `none`, 422 for a bad
+  body) and `POST .../summary` (stored at `closet_settings["cutout.last_run"]`, one of `STATUS_KEYS`, so it shows in
+  `GET /api/closet/status`). All four are in `JOB_ROUTES`; the code is `closet/wardrobe/cutout_jobs.py` and the runner
+  script is `scripts/cutouts.py`. They never serve a cutout.
 - **Nightly order:** the forecast job first (`POST /api/weather/refresh`, no
   model call, so it costs nothing ahead of the rest), then the Closet's
   weekly baseline (`POST /api/closet/jobs/week`, #560, in `JOB_ROUTES`:

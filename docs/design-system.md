@@ -457,6 +457,11 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   views, the pool-empty state (service tab only, pointing to Jobs) and a failed read use `EmptyState` and `LoadState`. The
   service tab ends with a "N discs are skipped: no TMDB link" disclosure. The page ends with the TMDB credit, then "Streaming
   availability from JustWatch". Admin only: a service is never shown on a public page.
+- **Rate a few** (#1072, admin, `/admin/watching/rate`) is a Tool page in the 45rem column: `AdminPageHeader` (tally "N rated" for this
+  visit), labelled `FilterChips` (All, Films, Shows, My discs), an always-mounted `role="status"` line ("Rated Heat 7." with Undo), then
+  one `Card` list. Each row has a poster, title, year, type badge and where it is held, and the 1-10 scale: a labelled group of ten
+  buttons with roving focus (arrows move, Enter or Space rates, 1-9 and 0 for ten, S skips). An instant-save scale uses buttons, not
+  radios, because a pick saves at once. Classes are `components/watchRateClasses.js`, tokens only.
 
 ## Experience timeline
 
