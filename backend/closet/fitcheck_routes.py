@@ -191,7 +191,7 @@ def overlap_for(
     piece: closet.Piece,
     pieces: list[closet.Piece],
     rows: dict[str, Any],
-    photos: set[str],
+    photos: dict[str, str],
 ) -> dict[str, Any]:
     """The owned pieces alike to `piece` (same category, colour and
     formality, hamper ones included), most worn first. No colour, no guess."""
@@ -222,7 +222,9 @@ def overlap_for(
                 "primary_color": p.primary_color,
                 "color_name": p.color_name,
                 "primary_hex": p.primary_hex,
-                "image": _image_url(rows[p.id], p.id in photos),
+                "image": _image_url(
+                    rows[p.id], p.id in photos, photos.get(p.id, "none")
+                ),
             }
             for p in alike
         ],
@@ -345,7 +347,7 @@ def fit_for(
     read: closet.WeatherRead,
     never: set[str],
     rows: dict[str, Any],
-    photos: set[str],
+    photos: dict[str, str],
 ) -> dict[str, Any]:
     """One occasion: how many closet pieces pair per other core slot (the
     uncapped pool) and up to three outfits built around the piece."""

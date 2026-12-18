@@ -29,6 +29,9 @@ from models import (
 # --- garments and the profile (closet.wardrobe) -------------------------------
 
 
+CutoutState = Literal["none", "ready", "rejected", "off"]
+
+
 class GarmentOut(BaseModel):
     id: uuid.UUID
     name: str | None
@@ -59,6 +62,8 @@ class GarmentOut(BaseModel):
     # The photo's URL, versioned by updated_at so a changed garment is
     # fetched again; null for a garment without one.
     image: str | None
+    # The stored cutout's state (#850); `none` for a garment without a photo.
+    cutout_state: CutoutState = "none"
     wears_12mo: int
     last_worn: date | None
     # Laundry (#830): read-only here; only the hamper and laundry routes set them.

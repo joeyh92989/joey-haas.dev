@@ -113,6 +113,8 @@ class ClosetSnapshot:
     profile: dict[str, Any]
     garments: dict[uuid.UUID, Garment]
     photos: set[uuid.UUID]
+    # Each photo's cutout state (#852), so tiles can point at a ready cutout.
+    cutouts: dict[uuid.UUID, str] = field(default_factory=dict)
     # Per garment: the last wear on or before `first - WEARS_WINDOW_DAYS`, the
     # wears since the last wash, and the wear dates in `history_since..last`.
     wear_before: dict[uuid.UUID, date] = field(default_factory=dict)
@@ -366,12 +368,20 @@ async def load_snapshot(
 
     # 2: every garment, with whether it has a photo.
     has_photo = exists().where(GarmentImage.garment_id == Garment.id)
-    for garment, photo in (
-        await session.execute(select(Garment, has_photo).execution_options(**fresh))
+    cutout = (
+        select(GarmentImage.cutout_state)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
+    )
+    for garment, photo, state in (
+        await session.execute(
+            select(Garment, has_photo, cutout).execution_options(**fresh)
+        )
     ).all():
         snapshot.garments[garment.id] = garment
         if photo:
             snapshot.photos.add(garment.id)
+            snapshot.cutouts[garment.id] = state or "none"
 
     # 3: wears by garment: the last one before the range, the count since the
     # last wash, and the dates inside the history window.

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -17,14 +18,13 @@ from closet import snapshot as closet_snapshot
 from closet.today.base import queue_fields
 from closet.today.reading import effective, feedback_in_force, load_override, worn_today
 from closet.wardrobe.base import OCCASIONS
-from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.garment_out import _image_url, image_states
 from closet.wardrobe.profile_rules import load_profile, profile_out
 from closet.wardrobe.wash import derived_dirty
 from models import (
     Garment,
     GarmentFeedback,
     GarmentFeedbackKind,
-    GarmentImage,
     GarmentStatus,
     OutfitPlan,
     OutfitPlanState,
@@ -353,19 +353,13 @@ async def worn_tiles_for(
         wanted.append(ids)
     every = {i for ids in wanted if ids for i in ids}
     garments: dict[uuid.UUID, Garment] = {}
-    with_photo: set[uuid.UUID] = set()
+    with_photo: Mapping[uuid.UUID, str] = {}
     if every:
         garments = {
             g.id: g
             for g in await session.scalars(select(Garment).where(Garment.id.in_(every)))
         }
-        with_photo = set(
-            await session.scalars(
-                select(GarmentImage.garment_id).where(
-                    GarmentImage.garment_id.in_(every)
-                )
-            )
-        )
+        with_photo = await image_states(session, list(every))
 
     def tile(g: Garment) -> dict[str, Any]:
         slot = g.category.value if g.category is not None else None
@@ -377,7 +371,7 @@ async def worn_tiles_for(
             "color_name": g.color_name,
             "primary_hex": g.primary_hex,
             "secondary_hex": g.secondary_hex,
-            "image": _image_url(g, g.id in with_photo),
+            "image": _image_url(g, g.id in with_photo, with_photo.get(g.id, "none")),
             "qualifier": None,
             "transient": False,
         }
