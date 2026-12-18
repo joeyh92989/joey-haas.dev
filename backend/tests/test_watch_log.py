@@ -1,7 +1,7 @@
 """The watch log's one writer (#1061): its pure rules, and how it keeps a
 linked disc's playthroughs and rating in step."""
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -572,3 +572,67 @@ async def test_unlinking_a_private_item_makes_its_title_private(
         await wl.unlink_item(session, item)
         assert title.item_id is None
         assert title.is_public is expected
+
+
+# --- TV progress (#1064). ---------------------------------------------------
+
+COUNTS = {1: 3, 2: 2}
+
+
+def test_next_episode_follows_the_highest_logged_not_the_latest():
+    logged = [(1, 1), (1, 2), (2, 1), (1, 1)]  # a rewatch of 1x1 is last
+    assert wl.next_episode(logged) == (2, 2)
+
+
+def test_next_episode_starts_at_the_first_and_skips_specials():
+    assert wl.next_episode([]) == (1, 1)
+    assert wl.next_episode([(0, 5)]) == (1, 1)
+    assert wl.next_episode([(0, 5), (1, 1)]) == (1, 2)
+
+
+def test_next_episode_rolls_to_the_next_season_and_ends():
+    assert wl.next_episode([(1, 3)], COUNTS) == (2, 1)
+    assert wl.next_episode([(2, 2)], COUNTS) is None
+
+
+def test_progress_count_is_the_position_of_the_highest_episode():
+    assert wl.progress_count([], COUNTS) == 0
+    assert wl.progress_count([(0, 9), (1, 2)], COUNTS) == 2
+    assert wl.progress_count([(2, 1), (1, 1)], COUNTS) == 4
+
+
+NOW = datetime(2026, 12, 17, tzinfo=UTC)
+
+
+def test_snapshot_refreshes_at_the_cached_episode_count():
+    fresh = NOW - timedelta(days=1)
+    assert not wl.snapshot_refresh_due(4, 5, fresh, NOW)
+    assert wl.snapshot_refresh_due(5, 5, fresh, NOW)
+    assert wl.snapshot_refresh_due(6, 5, fresh, NOW)
+
+
+def test_snapshot_refreshes_after_thirty_days_or_when_never_fetched():
+    assert not wl.snapshot_refresh_due(0, 5, NOW - timedelta(days=30), NOW)
+    assert wl.snapshot_refresh_due(0, 5, NOW - timedelta(days=31), NOW)
+    assert wl.snapshot_refresh_due(0, 5, None, NOW)
+    assert wl.snapshot_refresh_due(0, None, NOW, NOW)
+
+
+def test_a_show_state_is_watching_finished_or_dropped():
+    for state in ("watching", "finished", "dropped", None):
+        wl.check_state("tv", state)
+    with pytest.raises(wl.WatchLogError):
+        wl.check_state("tv", "paused")
+    with pytest.raises(wl.WatchLogError):
+        wl.check_state("movie", "watching")
+
+
+@pytest.mark.asyncio
+async def test_set_state_writes_a_show_and_refuses_a_film(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        show = await wl.lock_title(session, "tv", 100088, title="The Last of Us")
+        await wl.set_state(session, show, "dropped")
+        assert show.state == "dropped"
+        film = await wl.lock_title(session, "movie", 603, title="The Matrix")
+        with pytest.raises(wl.WatchLogError):
+            await wl.set_state(session, film, "watching")

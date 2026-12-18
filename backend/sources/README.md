@@ -370,3 +370,14 @@ It reuses the IGDB adapter here to resolve what it finds.
 
 Nothing else changes. The picker, the importer, and bulk enrichment pick it up
 through the registry.
+
+#### TMDB TV (#1064)
+
+`sources/tmdb_tv.py` holds the pure TV parsers; `TmdbSource.search_tv` and
+`fetch_tv` call them (`/search/tv`, `/tv/{id}?append_to_response=keywords`).
+TV is not an `ItemType`; the snapshot feeds `watch_titles`. Keywords come from
+`results`. Season 0 is left out of `seasons`, `number_of_seasons` and
+`number_of_episodes`. Episode runtime falls back `episode_run_time` ->
+`last_episode_to_air.runtime` -> median of season 1's episode runtimes (fetched
+only when the first two are empty). Progress and snapshot-refresh rules live in
+`watch_log.py` (`next_episode`, `progress_count`, `snapshot_refresh_due`).
