@@ -155,6 +155,23 @@ parsing is tested against the live shape.
 never printed. One request. Re-record when `DETAIL_PARAMS` changes; never
 edit the fixture by hand.
 
+## record_watching_fixtures.py
+
+Records live TMDB answers for the Watching feature into
+`tests/fixtures/watching/`: US provider lists, a TV detail/keywords/season/
+search for The Last of Us, one `/discover/tv` page per base streaming service
+(provider ids resolved by name from the recorded list), `/watch/providers`
+for three hand-check titles, and movie and TV detail answers (including a
+show with an empty `episode_run_time`, if one is found).
+
+```bash
+./.venv/bin/python scripts/record_watching_fixtures.py
+```
+
+**Needs** `TMDB_API_TOKEN`, read from the main checkout's `backend/.env` and
+never printed. Several dozen requests, throttled by the adapter. Never edit a
+fixture by hand.
+
 ## record_intake_demo.py
 
 Records the public intake demo at `/shelf/intake`: one real shelf photo
