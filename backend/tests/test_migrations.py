@@ -115,6 +115,7 @@ def _diff_against_models(connection) -> list:
     before_trips = version is not None and version < "0046"
     before_snapshots = version is not None and version < "0047"
     before_cutouts = version is not None and version < "0048"
+    before_pool = version is not None and version < "0049"
     return [
         entry
         for entry in diff
@@ -142,6 +143,7 @@ def _diff_against_models(connection) -> list:
         and not (before_trips and _is_trips_addition(entry))
         and not (before_snapshots and _is_snapshots_addition(entry))
         and not (before_cutouts and _is_cutouts_addition(entry))
+        and not (before_pool and _is_pool_addition(entry))
     ]
 
 
@@ -149,6 +151,13 @@ LOOK_TABLES = frozenset({"looks", "look_garments"})
 
 
 WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_pool_addition(entry) -> bool:
+    """The autogenerate entries for 0049's streaming_pool table and its check."""
+    if entry[0] == "add_table":
+        return entry[1].name == "streaming_pool"
+    return entry[0] == "add_constraint" and entry[1].table.name == "streaming_pool"
 
 
 def _is_cutouts_addition(entry) -> bool:
@@ -3900,6 +3909,95 @@ async def test_0048_cycle_adds_cutout_columns(clean_database):
                 text("SELECT count(*) FROM information_schema.columns")
             )
             == columns_before
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0049: the streaming pool (#1068). -------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0049_cycle_adds_the_streaming_pool(clean_database):
+    assert _alembic("upgrade", "0048").returncode == 0
+    async with clean_database.connect() as connection:
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0049")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        columns = {
+            row.column_name: row.is_nullable
+            for row in await connection.execute(
+                text(
+                    "SELECT column_name, is_nullable "
+                    "FROM information_schema.columns "
+                    "WHERE table_name = 'streaming_pool'"
+                )
+            )
+        }
+        assert set(columns) == {
+            "media_type",
+            "tmdb_id",
+            "snapshot",
+            "services",
+            "last_seen_at",
+            "detail_fetched_at",
+        }
+        assert {n for n, nullable in columns.items() if nullable == "YES"} == {
+            "detail_fetched_at"
+        }
+        # Additive: only the new table's columns were added.
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before + 6
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO streaming_pool (media_type, tmdb_id) "
+                "VALUES ('movie', 603), ('tv', 603)"
+            )
+        )
+        row = (
+            await connection.execute(
+                text("SELECT snapshot, services FROM streaming_pool LIMIT 1")
+            )
+        ).one()
+        assert (row.snapshot, row.services) == ({}, [])
+        # The key is (media_type, tmdb_id): the same pair twice is refused,
+        # and so is a media type that is neither movie nor tv.
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text(
+                        "INSERT INTO streaming_pool (media_type, tmdb_id) "
+                        "VALUES ('movie', 603)"
+                    )
+                )
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text(
+                        "INSERT INTO streaming_pool (media_type, tmdb_id) "
+                        "VALUES ('game', 1)"
+                    )
+                )
+    down = _alembic("downgrade", "0048")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.tables "
+                    "WHERE table_name = 'streaming_pool'"
+                )
+            )
+            == 0
         )
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")

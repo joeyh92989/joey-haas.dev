@@ -385,3 +385,22 @@ TV is not an `ItemType`; the snapshot feeds `watch_titles`. Keywords come from
 `last_episode_to_air.runtime` -> median of season 1's episode runtimes (fetched
 only when the first two are empty). Progress and snapshot-refresh rules live in
 `watch_log.py` (`next_episode`, `progress_count`, `snapshot_refresh_due`).
+
+#### TMDB discover and the streaming pool (#1068)
+
+`sources/tmdb_discover.py` holds the pure `parse_discover(media_type, payload)`;
+`TmdbSource.discover(media_type, provider_ids, page)` calls
+`/discover/{movie|tv}` with `watch_region=US`, `with_watch_providers` (ids OR-joined with
+`|`) and `with_watch_monetization_types=flatrate`, most popular first, and returns the rows
+with `total_pages`. `TmdbSource.fetch_title(media_type, id)` is `fetch` for a film and
+`fetch_tv` for a show. `_get` now retries once, after `RETRY_DELAY` (or a numeric
+`Retry-After`, at most `MAX_RETRY_WAIT`), on a 429 or a 5xx; a second failure raises as before.
+
+**Movie discover is not recorded.** `tests/fixtures/watching/discover_tv_*.json` are real
+pages; there is no film discover fixture. The film mapping reads the field names TMDB's
+discover-movie reference gives (`title`, `original_title`, `release_date`; `id`,
+`poster_path`, `vote_*`, `popularity`, `original_language` and `genre_ids` are shared with
+TV), and its test runs on a TV page re-keyed to those names. It proves the mapping, not a
+real film response: record one (`record_watching_fixtures.py`) when a key is available and
+replace the synthetic page. The service-to-provider-id map is
+`watching_providers.POOL_SERVICES`; the build is documented in `docs/planning/2026-12-17-watching-pool-design.md`.

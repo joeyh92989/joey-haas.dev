@@ -7,8 +7,8 @@ name: Nightly
 # It writes: the followed comics' issue lists, every comic's issue pages,
 # the forecast, the Closet's week plan (the night before its plan day), its
 # garment tags, tomorrow's outfit plans and the weekly Review opinions, the
-# catalogue refreshes, Resolve, the Radar and Discover generates and the
-# page-view rollup, through the admin API with the JOB_TOKEN bearer token,
+# weekly Watching streaming pool, the catalogue refreshes, Resolve, the Radar
+# and Discover generates and the page-view rollup, through the admin API with the JOB_TOKEN bearer token,
 # which the backend accepts only on core.auth.JOB_ROUTES.
 # A failed write
 # step is a warning: the steps after it run on yesterday's data, the run
@@ -34,6 +34,10 @@ on:
         default: false
       closet_opinion:
         description: Ask for the Closet's Review opinions even if it is not Sunday night
+        type: boolean
+        default: false
+      watching_pool:
+        description: Rebuild the Watching streaming pool even if it is not Sunday night
         type: boolean
         default: false
 
@@ -101,6 +105,7 @@ jobs:
           # empty, which is not "true".
           FORCE_DISCOVER: ${{ inputs.discover }}
           FORCE_CLOSET_OPINION: ${{ inputs.closet_opinion }}
+          FORCE_WATCHING_POOL: ${{ inputs.watching_pool }}
         run: |
           if [ -z "$JOB_TOKEN" ]; then
             echo "::error::The JOB_TOKEN secret is not set; nothing was refreshed"
@@ -166,6 +171,15 @@ jobs:
           # spends gemini-3.6-flash first (the #559 reserve-by-order decision);
           # 420 s covers the 242 s model budget plus the rule week and photos.
           call closet-week 420 /api/closet/jobs/week
+          # Weekly: the Watching streaming pool (#1068), what is on Prime
+          # Video, HBO Max and Disney+: 30 TMDB discover pages and at most 200
+          # detail calls, no model call, well under a minute warm. Early, like
+          # the call above, so a slow catalogue night cannot crowd it out. With
+          # no TMDB_API_TOKEN on Render it answers 200 skipped, which is ok
+          # here; a failed build answers 502 and keeps last week's pool.
+          if [ "$weekly" = true ] || [ "$FORCE_WATCHING_POOL" = true ]; then
+            call watching-pool 600 /api/watching/jobs/pool
+          fi
           # No picks step: /api/public/next computes Tonight's picks live
           # (recommendation engine spec), so nothing is recorded here.
           # Followed comics: issue lists and store dates, so the snapshot

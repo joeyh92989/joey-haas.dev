@@ -24,3 +24,16 @@ BASE_PROVIDER_IDS: dict[str, int] = {
     "Hulu": 15,
     "Apple TV": 350,
 }
+
+# The services the weekly pool is built for (#1068): service key (the
+# `where_watched` values) -> the base provider ids one discover query ORs
+# together. Prime's ad tier is part of Prime's query; each service gets its own
+# discover so a title's `services` is known without a detail call.
+POOL_SERVICES: dict[str, tuple[int, ...]] = {
+    "prime": (
+        BASE_PROVIDER_IDS["Amazon Prime Video"],
+        BASE_PROVIDER_IDS["Amazon Prime Video with Ads"],
+    ),
+    "hbo_max": (BASE_PROVIDER_IDS["HBO Max"],),
+    "disney_plus": (BASE_PROVIDER_IDS["Disney Plus"],),
+}
