@@ -33,6 +33,7 @@ export default function ShelfStage({ body }) {
     fallback,
     lampOn,
     onLamp,
+    roomLight,
     railed,
     hoverLabels,
     pickTarget,
@@ -98,6 +99,7 @@ export default function ShelfStage({ body }) {
                   staged={zoomOff}
                   lampOn={lampOn}
                   onLamp={onLamp}
+                  light={quality.themeLight ? null : roomLight.preset}
                   lampInBar={railed && target != null}
                   onDaily={crtDaily}
                   quality={quality}

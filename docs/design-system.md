@@ -706,10 +706,22 @@ deletes them.
 
 - **Objects keep their real colours.** Cases, props and bricks have their own colours
   and materials, with real lighting and shadows. They do not read the site's tokens.
-- **The room follows the theme.** Dark is dusk: a cool window, a warm lamp, a lit
-  television. Light is a sunny afternoon: warm low sun, no lamp. A theme change
-  rebuilds the walls and lighting at once, with no reload. The two moods are `THEMES`
-  in `room/lighting.js`.
+- **The room follows the theme, and the light follows the clock.** The theme sets the
+  palette: dark is a cool window, a warm lamp, a lit television; light is a warm low
+  sun, no lamp. A theme change rebuilds the walls and lighting at once, with no
+  reload. The two moods are `THEMES` in `room/lighting.js`. The light (sun direction,
+  colour and intensity, the window sky, the ambient) follows the visitor's local hour
+  (Auto: morning 06:00-14:59, golden 15:00-17:59, dusk 18:00-20:59, night 21:00-05:59)
+  or the Light control's choice (#856), and each preset is pulled toward the theme's
+  own colours, so dark at midday is a bright lavender room, not daylight. The baked
+  posters keep each theme's old look (dusk, sunny afternoon).
+- **The Light control is a row under the live stage** (#856): a caption ("Light: Auto
+  (Golden)") and a radiogroup of Auto, Morning, Golden, Dusk and Night, options 44 px
+  high, checked drawn as the Tabs look (weight 500 and a 3 px accent bar, never colour
+  alone). It shows wherever the canvas shows and not beside the poster. It sits outside
+  the rail because the rail does not exist on a phone or under 1024 px (as the Lamp
+  switch, which keeps its own state: the lamp does not follow the light). Stored as
+  `shelf.public.room.light` (`auto` by default).
 - **UI chrome uses tokens.** Everything drawn in the page and not in the canvas (the
   rail, the record sheet, the want list, the stage buttons, the strip under the stage)
   uses the site's tokens and the shelf's components, like any other page. The status

@@ -1,5 +1,6 @@
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
 import { cn } from 'cn'
+import { TAB_ACTIVE, TAB_LOOK } from './tabsClasses.js'
 
 // Underline tabs (#528): a rule under the list, a 3px accent bar under the
 // active tab. Keyboard and aria-selected come from Base UI. Horizontal only.
@@ -30,10 +31,7 @@ function TabsTrigger({ className, ...props }) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
-      className={cn(
-        'relative inline-flex cursor-pointer items-center justify-center gap-2 border-0 bg-transparent px-3.5 py-3 font-sans text-sm whitespace-nowrap text-foreground outline-none after:absolute after:inset-x-0 after:bottom-0 after:hidden after:h-[3px] after:bg-primary hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-55 data-active:font-medium data-active:after:block',
-        className,
-      )}
+      className={cn(`${TAB_LOOK} ${TAB_ACTIVE}`, className)}
       {...props}
     />
   )

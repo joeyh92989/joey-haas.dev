@@ -49,12 +49,15 @@ describe('parseQuality', () => {
       pinned: null,
       hud: false,
       poster: false,
+      themeLight: false,
     })
     expect(parseQuality('?hud=1&poster=1')).toMatchObject({
       hud: true,
       poster: true,
     })
     expect(parseQuality('?hud=0').hud).toBe(false)
+    expect(parseQuality('?light=theme').themeLight).toBe(true)
+    expect(parseQuality('?light=dusk').themeLight).toBe(false)
   })
 })
 
