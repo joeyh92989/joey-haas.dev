@@ -142,6 +142,7 @@ export const ADMIN_CLASS_CHUNKS = [
   'intakeClasses',
   'intakeFormClasses',
   'playNextClasses',
+  'watchDiscClasses',
   'watchLogClasses',
 ]
 

@@ -176,3 +176,20 @@ async function saveError(response) {
     ? SAVE_FAILED
     : message
 }
+
+/**
+ * The movie discs for one shelf view (`unwatched`, `upgrade` or
+ * `on_service`), with the counts of all three views.
+ *
+ * @param {string} view
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<any>}
+ */
+export async function fetchDiscs(view, signal) {
+  const response = await apiFetch(
+    `/api/watching/discs?view=${encodeURIComponent(view)}`,
+    { signal },
+  )
+  if (!response.ok) throw new Error(await errorMessage(response))
+  return response.json()
+}
