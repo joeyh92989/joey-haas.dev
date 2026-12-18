@@ -16,14 +16,13 @@ from closet.schemas import (
 )
 from closet.wardrobe.base import LAUNDRY_STATUSES
 from closet.wardrobe.deps import get_session, new_router
-from closet.wardrobe.garment_out import garment_out
+from closet.wardrobe.garment_out import garment_out, image_states
 from closet.wardrobe.wash import dirty_from, product_prices, wash_state
 from core.clocks import owner_today
 from models import (
     Garment,
     GarmentFeedback,
     GarmentFeedbackKind,
-    GarmentImage,
     GarmentStatus,
     Wear,
 )
@@ -43,7 +42,7 @@ async def list_garments(
             select(Garment).order_by(Garment.created_at.desc(), Garment.id)
         )
     ).all()
-    with_image = set((await session.scalars(select(GarmentImage.garment_id))).all())
+    images = await image_states(session)
     prices = await product_prices(session, [row.id for row in rows])
     recent = dict(
         (
@@ -104,7 +103,8 @@ async def list_garments(
         "garments": [
             garment_out(
                 row,
-                has_image=row.id in with_image,
+                has_image=row.id in images,
+                cutout_state=images.get(row.id, "none"),
                 wears_12mo=recent.get(row.id, 0),
                 last_worn=last.get(row.id),
                 product_price=prices.get(row.id),

@@ -138,6 +138,7 @@
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
 | 2026-12-17 | [Closet cutouts: the nightly cutout job (#851)](2026-12-17-cutout-nightly-job-design.md) | plan | done | #851 | #816 |
 | 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | done | #850 | #816 |
+| 2026-12-17 | [Closet cutouts: show cutouts in tiles and boards (#852)](2026-12-17-cutout-tiles-design.md) | plan | done | #852 | #816 |
 
 ### Epic #820
 

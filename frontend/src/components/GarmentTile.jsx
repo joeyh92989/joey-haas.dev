@@ -14,6 +14,7 @@ import {
   GARMENT_SLOT,
   GARMENT_STAT,
   GARMENT_TILE,
+  cutoutImg,
 } from './closetClasses.js'
 
 /**
@@ -60,7 +61,15 @@ export default function GarmentTile({ garment }) {
             : undefined
         }
       >
-        {src && <img src={src} alt="" loading="lazy" decoding="async" />}
+        {src && (
+          <img
+            className={cutoutImg(garment)}
+            src={src}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        )}
         <span className={`garment-slot ${GARMENT_SLOT}`} aria-hidden="true">
           {slot ? slot.toLowerCase() : '?'}
         </span>

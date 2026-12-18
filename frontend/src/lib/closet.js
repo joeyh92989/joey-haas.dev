@@ -6,6 +6,7 @@
 import { adminCopy } from '../content/adminCopy.js'
 import { API_URL, apiFetch } from './api.js'
 import { DAY, DENVER_TIME, WEEKDAY_LONG_DAY, denverDay } from './formatDate.js'
+import { originalImage } from './closetCutoutImage.js'
 
 /** The grid/list choice, under the admin namespace like the shelf's own. */
 export const VIEW_PREF = 'shelf.admin.closet.view'
@@ -159,6 +160,19 @@ export function imageUrl(garment, { size } = {}) {
   const url = `${API_URL}${garment.image}`
   if (size !== 'thumb') return url
   return `${url}${url.includes('?') ? '&' : '?'}size=thumb`
+}
+
+export {
+  DARK_LUMA,
+  isCutout,
+  isDarkGarment,
+  originalImage,
+} from './closetCutoutImage.js'
+
+/** `imageUrl` for the original photo, never the cutout: the garment page
+ * shows the photo that the Cutout switch toggles for tiles and boards. */
+export function originalImageUrl(garment, options) {
+  return imageUrl({ ...garment, image: originalImage(garment?.image) }, options)
 }
 
 /**

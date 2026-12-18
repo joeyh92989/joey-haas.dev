@@ -151,9 +151,14 @@ async def read_looks(
     if not looks:
         return []
     has_photo = exists().where(GarmentImage.garment_id == Garment.id)
+    cutout = (
+        select(GarmentImage.cutout_state)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
+    )
     rows = (
         await session.execute(
-            select(LookGarment.look_id, LookGarment.slot, Garment, has_photo)
+            select(LookGarment.look_id, LookGarment.slot, Garment, has_photo, cutout)
             .join(Garment, Garment.id == LookGarment.garment_id)
             .where(LookGarment.look_id.in_([look.id for look in looks]))
         )
@@ -162,7 +167,7 @@ async def read_looks(
     by_look: dict[uuid.UUID, list[tuple[GarmentCategory, dict[str, Any]]]] = (
         defaultdict(list)
     )
-    for look_id, slot, garment, photo in rows:
+    for look_id, slot, garment, photo, cutout_state in rows:
         by_look[look_id].append(
             (
                 slot,
@@ -171,7 +176,7 @@ async def read_looks(
                     "id": garment.id,
                     "name": garment.name,
                     "status": garment.status,
-                    "image": _image_url(garment, bool(photo)),
+                    "image": _image_url(garment, bool(photo), cutout_state or "none"),
                     "primary_hex": garment.primary_hex,
                     "available": garment.status == GarmentStatus.ACTIVE
                     and garment.category == slot,

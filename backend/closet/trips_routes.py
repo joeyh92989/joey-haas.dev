@@ -245,19 +245,26 @@ def _uuid(value: str) -> uuid.UUID | None:
 
 async def _garments(
     session: AsyncSession, ids: set[str]
-) -> dict[str, tuple[Garment, bool]]:
-    """The garment rows (any status) for `ids`, each with its photo flag, in
-    one statement."""
+) -> dict[str, tuple[Garment, bool, str | None]]:
+    """The garment rows (any status) for `ids`, each with its photo flag and
+    cutout state, in one statement."""
     keys = [k for k in (_uuid(i) for i in ids) if k is not None]
     if not keys:
         return {}
     has_photo = exists().where(GarmentImage.garment_id == Garment.id)
-    rows = await session.execute(select(Garment, has_photo).where(Garment.id.in_(keys)))
-    return {str(g.id): (g, bool(photo)) for g, photo in rows}
+    state = (
+        select(GarmentImage.cutout_state)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
+    )
+    rows = await session.execute(
+        select(Garment, has_photo, state).where(Garment.id.in_(keys))
+    )
+    return {str(g.id): (g, bool(photo), cutout) for g, photo, cutout in rows}
 
 
 def _piece_fields(
-    gid: str, found: dict[str, tuple[Garment, bool]], slot: str
+    gid: str, found: dict[str, tuple[Garment, bool, str | None]], slot: str
 ) -> dict[str, Any]:
     """The shared piece fields; a garment gone from the closet shows by id."""
     if gid not in found:
@@ -269,11 +276,11 @@ def _piece_fields(
             "available": False,
             "status": None,
         }
-    garment, photo = found[gid]
+    garment, photo, cutout = found[gid]
     return {
         "id": gid,
         "name": garment.name,
-        "image": _image_url(garment, photo),
+        "image": _image_url(garment, photo, cutout or "none"),
         "primary_hex": garment.primary_hex,
         "available": garment.status == GarmentStatus.ACTIVE
         and garment.category is not None

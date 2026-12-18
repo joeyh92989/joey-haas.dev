@@ -11,6 +11,7 @@ import {
 } from '../lib/closet.js'
 import {
   btn,
+  cutoutImg,
   GARMENT_METER,
   GARMENT_ROW_NAME,
   GARMENT_STAT,
@@ -118,7 +119,14 @@ export default function GarmentTable({ garments }) {
                           : undefined
                       }
                     >
-                      {src && <img src={src} alt="" loading="lazy" />}
+                      {src && (
+                        <img
+                          className={cutoutImg(garment, 'small')}
+                          src={src}
+                          alt=""
+                          loading="lazy"
+                        />
+                      )}
                     </span>
                     {untagged && !garment.name
                       ? 'Untagged photo'

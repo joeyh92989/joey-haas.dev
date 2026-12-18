@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-17
+
+- Closet: garment photos can show with the background removed. Tiles, lists and outfit boards use the cutout, and a dark piece sits on a light patch in the dark theme so it still shows. Each garment page has a Cutout switch to turn it off or back on. The nightly job makes the cutouts, so nothing changes until it has run.
+
 ## 2026-12-15
 
 - Closet: Save this look on Today and on a Week day keeps an outfit I liked. A Looks page, under More, lists them. I can rename or delete a look and apply it to today or a day I choose. A look with a piece I have packed, listed or let go shows that piece greyed out, and it can’t be applied.

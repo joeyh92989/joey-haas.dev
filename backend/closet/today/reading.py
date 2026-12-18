@@ -27,7 +27,7 @@ from closet.today.base import (
 )
 from closet.today.deps import TodayDeps
 from closet.wardrobe.base import DEFAULT_WEEK, OCCASIONS
-from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.garment_out import _image_url, image_states
 from closet.wardrobe.wash import derived_dirty
 from llm import Image
 from models import (
@@ -117,9 +117,10 @@ def _transient(attributes: dict[str, Any]) -> closet.Piece:
 
 async def load_pieces(
     session: AsyncSession, day: date
-) -> tuple[list[closet.Piece], dict[str, Garment], set[str]]:
+) -> tuple[list[closet.Piece], dict[str, Garment], dict[str, str]]:
     """The active garments as pieces, the rows by id, and the ids with a
-    photo. Last worn and the month's wears count up to `day`."""
+    photo, each mapped to its cutout state. Last worn and the month's wears
+    count up to `day`."""
     rows = (
         await session.scalars(
             select(Garment).where(
@@ -130,7 +131,7 @@ async def load_pieces(
     ).all()
     ids = [row.id for row in rows]
     if not ids:
-        return [], {}, set()
+        return [], {}, {}
     since = day - timedelta(days=WEARS_WINDOW_DAYS)
     worn = (
         await session.execute(
@@ -144,26 +145,26 @@ async def load_pieces(
         )
     ).all()
     by_id = {garment_id: (last, count) for garment_id, last, count in worn}
-    photos = set(
-        await session.scalars(
-            select(GarmentImage.garment_id).where(GarmentImage.garment_id.in_(ids))
-        )
-    )
+    photos = await image_states(session, list(ids))
     dirty = await derived_dirty(session, rows)
     pieces = [
         _piece(row, *by_id.get(row.id, (None, 0)), dirty=row.id in dirty)
         for row in rows
     ]
-    return pieces, {str(row.id): row for row in rows}, {str(i) for i in photos}
+    return (
+        pieces,
+        {str(row.id): row for row in rows},
+        {str(i): state for i, state in photos.items()},
+    )
 
 
 def pieces_from(
     snapshot: closet_snapshot.ClosetSnapshot, day: date
-) -> tuple[list[closet.Piece], dict[str, Garment], set[str]]:
+) -> tuple[list[closet.Piece], dict[str, Garment], dict[str, str]]:
     """`load_pieces` answered from a snapshot, without a query."""
     rows = snapshot.rows()
     if not rows:
-        return [], {}, set()
+        return [], {}, {}
     stats = snapshot.wear_stats(day)
     dirty = snapshot.dirty_ids()
     pieces = [
@@ -173,7 +174,7 @@ def pieces_from(
     return (
         pieces,
         {str(gid): row for gid, row in rows.items()},
-        {str(i) for i in snapshot.photos & set(rows)},
+        {str(i): snapshot.cutouts.get(i, "none") for i in snapshot.photos & set(rows)},
     )
 
 
@@ -373,10 +374,14 @@ async def load_override(session: AsyncSession, day: date) -> ClosetDayOverride |
 
 
 def _tile(
-    slot: str, piece: closet.Piece, day: date, bike: bool, photos: set[str], rows
+    slot: str, piece: closet.Piece, day: date, bike: bool, photos: dict[str, str], rows
 ) -> dict[str, Any]:
     row = rows.get(piece.id)
-    image = _image_url(row, piece.id in photos) if row is not None else None
+    image = (
+        _image_url(row, piece.id in photos, photos.get(piece.id, "none"))
+        if row is not None
+        else None
+    )
     return {
         "slot": slot,
         "id": piece.id,

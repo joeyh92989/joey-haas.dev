@@ -14,6 +14,8 @@
     --bg: #f1ede6;
     --surface: #fcfbf9;
     --sunken: #e8e3da;
+    /* The chip is the tile ground here, so it does not show. */
+    --cutout-chip: var(--sunken);
     --line: #8c8579;
     /* Rules and outlines inside cards. Not used by the legacy sheet: it is
      wired by the card components (#528). */

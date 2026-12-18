@@ -337,7 +337,7 @@ async def test_pieces_and_the_hamper_match_load_pieces(sessionmaker_for_test):
             stats = snap.wear_stats(day)
             mine = snap.rows()
             assert {str(i) for i in mine} == set(rows)
-            assert {str(i) for i in snap.photos & set(mine)} == photos
+            assert {str(i) for i in snap.photos & set(mine)} == set(photos)
             built = [
                 today_reading._piece(
                     row, *stats.get(gid, (None, 0)), dirty=gid in snap.dirty_ids()
@@ -545,7 +545,7 @@ async def test_pieces_from_equals_load_pieces(sessionmaker_for_test):
 
 async def test_pieces_from_an_empty_closet(sessionmaker_for_test):
     snap = await loaded(sessionmaker_for_test)
-    assert today_reading.pieces_from(snap, FIRST) == ([], {}, set())
+    assert today_reading.pieces_from(snap, FIRST) == ([], {}, {})
 
 
 async def test_make_plan_with_a_snapshot_equals_make_plan_without(

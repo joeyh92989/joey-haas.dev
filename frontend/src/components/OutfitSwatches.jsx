@@ -1,5 +1,5 @@
 import { imageUrl } from '../lib/closet.js'
-import { OUTFIT_SWATCH, OUTFIT_SWATCHES } from './closetClasses.js'
+import { OUTFIT_SWATCH, OUTFIT_SWATCHES, cutoutImg } from './closetClasses.js'
 
 /**
  * An outfit as small squares, one per garment: its photo, else its main
@@ -28,7 +28,12 @@ export function Swatch({
   if (src) {
     return (
       <span className={className}>
-        <img src={src} alt="" loading="lazy" />
+        <img
+          className={cutoutImg(garment, 'small')}
+          src={src}
+          alt=""
+          loading="lazy"
+        />
       </span>
     )
   }
