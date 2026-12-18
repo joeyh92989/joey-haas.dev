@@ -79,3 +79,18 @@ Deploy: migration 0049 to 0050 applies; `smoke.sh` unchanged (no public route). 
 ## Second opinion
 
 Gemini plan gate owed (quota), logged in `~/.claude/docs/planning/gemini-owed.md`.
+
+## As built (deviations and calls)
+
+- Taste is the watch log's only (`load_log_items`); disc items Play Next also reads are not, so the queue's
+  profile can be empty while Play Next's is not. Widening it is a small follow-up if wanted.
+- Carry-over `score` is a fixed 100 (they always lead); only new picks carry a real score.
+- A title with no fetched detail uses 120 minutes (film) or 45 (episode). A new show's episodes are filled from
+  S1E1 by runtime like a carry-over's, so `episodes` can exceed 1 while it still takes one slot.
+- A carry-over that does not fit the remaining slots is skipped for this week and a smaller later one may take
+  them; it stays in the log, so it carries again next week.
+- Excluded from new picks: any logged title that is finished, seen before, dropped, disc-linked or a
+  carry-over. A logged show with no state is not excluded only when it has no watches.
+- Route: any exception in the build or the swap is a 502 (session rolled back, old queue kept). Response body
+  is `{ok, entries, slots_used, carried, new}`.
+- `status` check values are `open, watched, stopped, swapped, skipped`.

@@ -1046,6 +1046,21 @@ only while its item is public. Admin routes stay keyed by id.
   A second call while one runs is a 409. No model call. `TmdbSource._get` retries once on a 429 or 5xx.
   No movie discover page is recorded, so the film mapping follows TMDB's reference and is tested on the
   TV page re-keyed (`sources/README.md`).
+- **The weekly queue** (migration `0050`, #1069, epic #933; `watching_queue.py`,
+  `watching_queue_routes.py`): `watch_queue_slots` holds one row per queue entry (`position`, `kind`
+  `carry` or `new`, `slots_used` 1-3 of three 60-minute slots, a show's next `season`/`episode`/`episodes`,
+  `score`, `reason`, `services`, `snapshot`, `status` default `open` whose moves belong to story 11).
+  `POST /api/watching/jobs/queue` (in `JOB_ROUTES`; nightly.yml, Mondays or the `watching_queue` input,
+  right after `watching-pool`) reads Postgres only and swaps the table in one transaction
+  (`replace_queue`); an empty pool is 200 `{ok: true, skipped: "pool empty"}` and leaves the queue, a
+  build that raises is a 502 with the old queue kept, a held lock a 409. Carry-overs first (stopped
+  film: `ceil(left / 60)` slots; `watching` show: next episodes by runtime within one slot, from
+  `watch_log.next_episode`), then pool titles the log has not finished, dropped, seen before or linked to
+  a disc, greedy by score. Scoring reuses `picker.score_pool` (terms `affinity` and `quality`, only
+  `quality` while the profile is empty) on the log's taste (`load_log_items`; Play Next's disc items are
+  not read) with a `TV` strategy defined in the module, outside `STRATEGIES`; a workout-fit factor marks
+  down, never excludes. `services` are admin only: story 12 must never expose them. nightly.yml's
+  `call()` lists a 200 body with a top-level `skipped` as skipped, not ok.
 - **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
   registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
   failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);
