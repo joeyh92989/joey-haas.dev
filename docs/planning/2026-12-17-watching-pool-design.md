@@ -1,7 +1,8 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1068
+pr: 1245
 epic: 933
 kind: feature (backend, additive migration, job route)
 mode: auto
@@ -40,19 +41,22 @@ Out of scope: the queue (story 10), anything that reads the pool, the key itself
    language, genre ids). A detail fetch adds the film or TV detail's metadata and stamps
    `detail_fetched_at`. Rebuilds keep stored detail and refresh the discover fields.
 4. **Detail budget:** at most 200 per run. Order: titles with no detail, most popular first; then details
-   older than 30 days, oldest first. One failed detail is skipped; a 429 that survived the retry ends the
-   detail phase (the rest wait a week).
+   older than 30 days, oldest first. One failed detail is skipped; a 429 that survived the retry, five
+   failures in a row, or 240 s of the detail phase end it (the rest wait a week), so a run stays well
+   inside the 600 s curl timeout.
 5. **Failed run keeps last week's pool.** Nothing is written until discover is complete. A discover
    failure, or a build with no titles at all, is a 502 (an empty answer never wipes the pool). The write
    is delete-all and insert in one transaction, rolled back on error. A title on no service any more
-   leaves the pool.
+   leaves the pool. A (service, type) whose first discover page is empty is also a failure (502,
+   old pool kept) rather than carrying that service's old rows forward: simpler to test, and it
+   cannot silently drop a service.
 6. **Route:** admin router (`require_admin`; the job token passes on `JOB_ROUTES` only). Unconfigured TMDB
    is 200 `{ok: true, skipped: "tmdb not configured"}` before the lock and any write. A held lock is a 409.
    `db.release_transaction` runs after the read of the stored pool and before the first TMDB call (#645;
    the transaction guard in the tests would fail otherwise). No model call. No secret or `render.yaml`
    change.
 7. **Retry:** one more attempt on a 429 or 5xx after `RETRY_DELAY` (1 s, or a numeric `Retry-After`
-   capped at 5 s). A 4xx other than 429 is not retried.
+   capped at 5 s; negative, non-finite or non-numeric values use the 1 s default). A 4xx other than 429 is not retried.
 8. **nightly.yml:** `call watching-pool 600 /api/watching/jobs/pool` inside `if [ "$weekly" = true ] ||
    [ "$FORCE_WATCHING_POOL" = true ]`, right after `closet-week`. A skipped answer has `ok: true`, so the
    step counts as ok.

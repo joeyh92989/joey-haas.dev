@@ -140,7 +140,11 @@ class FakeSource:
 
     async def discover(self, media_type, provider_ids, page):
         self.discover_calls.append((media_type, provider_ids, page))
-        rows = self.pages.get((media_type, provider_ids, page), [])
+        rows = self.pages.get((media_type, provider_ids, page))
+        if rows is None:
+            # A filler title (popularity 0, so it sorts after any test row) on
+            # page 1, so every service and type answers something.
+            rows = [_row(1000 + len(self.discover_calls), 0.0)] if page == 1 else []
         return rows, 5
 
     async def fetch_title(self, media_type, tmdb_id):
@@ -171,8 +175,8 @@ async def test_discover_runs_per_service_and_type_five_pages():
     ids = {c[1] for c in source.discover_calls}
     assert ids == set(POOL_SERVICES.values())
     assert {c[2] for c in source.discover_calls} == {1, 2, 3, 4, 5}
-    assert [(r.media_type, r.tmdb_id, r.services) for r in result.rows] == [
-        ("tv", 1, ("hbo_max",))
+    assert ("tv", 1, ("hbo_max",)) in [
+        (r.media_type, r.tmdb_id, r.services) for r in result.rows
     ]
 
 
@@ -181,11 +185,10 @@ async def test_discover_stops_at_the_last_page():
     class Short(FakeSource):
         async def discover(self, media_type, provider_ids, page):
             self.discover_calls.append((media_type, provider_ids, page))
-            return [], 2
+            return ([_row(page)] if page == 1 else []), 2
 
     source = Short()
-    with pytest.raises(watching_pool.PoolError):
-        await watching_pool.build(source, {}, NOW)
+    await watching_pool.build(source, {}, NOW, detail_cap=0)
     # Two pages per (service, type), then stop: 6 x 2.
     assert len(source.discover_calls) == 12
 
@@ -202,8 +205,58 @@ async def test_a_discover_failure_fails_the_build():
 
 @pytest.mark.asyncio
 async def test_an_empty_discover_is_a_failure_not_an_empty_pool():
+    class Empty(FakeSource):
+        async def discover(self, media_type, provider_ids, page):
+            return [], 5
+
     with pytest.raises(watching_pool.PoolError):
-        await watching_pool.build(FakeSource(), {}, NOW)
+        await watching_pool.build(Empty(), {}, NOW)
+
+
+@pytest.mark.asyncio
+async def test_one_service_with_no_titles_fails_the_build():
+    # Otherwise the swap would silently drop that service from the pool.
+    class NoDisney(FakeSource):
+        async def discover(self, media_type, provider_ids, page):
+            if provider_ids == POOL_SERVICES["disney_plus"]:
+                return [], 5
+            return await super().discover(media_type, provider_ids, page)
+
+    with pytest.raises(watching_pool.PoolError, match="no titles"):
+        await watching_pool.build(NoDisney(), {}, NOW)
+
+
+@pytest.mark.asyncio
+async def test_five_failed_details_in_a_row_end_the_detail_phase():
+    source = FakeSource(fail_detail={("tv", i) for i in range(1, 9)})
+    source.pages[("tv", (1899,), 1)] = [
+        _row(i, popularity=100 - i) for i in range(1, 9)
+    ]
+    result = await watching_pool.build(source, {}, NOW, detail_cap=8)
+    assert len(source.detail_calls) == watching_pool.DETAIL_FAILURE_LIMIT
+    assert result.details_fetched == 0
+    # A success resets the count.
+    source = FakeSource(fail_detail={("tv", i) for i in (1, 2, 3, 4, 6, 7, 8, 9)})
+    source.pages[("tv", (1899,), 1)] = [
+        _row(i, popularity=100 - i) for i in range(1, 11)
+    ]
+    result = await watching_pool.build(source, {}, NOW, detail_cap=10)
+    assert len(source.detail_calls) == 10 and result.details_fetched == 2
+
+
+@pytest.mark.asyncio
+async def test_the_detail_phase_stops_at_its_deadline():
+    ticks = iter(range(0, 10_000, 100))
+    source = FakeSource()
+    source.pages[("tv", (1899,), 1)] = [
+        _row(i, popularity=100 - i) for i in range(1, 9)
+    ]
+    result = await watching_pool.build(
+        source, {}, NOW, detail_cap=8, clock=lambda: float(next(ticks))
+    )
+    # Clock reads: start 0, then 100, 200 ok, 300 > 240 stops after two details.
+    assert len(source.detail_calls) == 2
+    assert result.details_fetched == 2
 
 
 @pytest.mark.asyncio

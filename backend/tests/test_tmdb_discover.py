@@ -167,3 +167,22 @@ async def test_fetch_title_dispatches_on_media_type(monkeypatch):
     show = await source.fetch_title("tv", 83867)
     assert movie.title and show.title
     assert paths[0].startswith("/3/movie/") and paths[1].startswith("/3/tv/")
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("2", 2.0),
+        ("0", 0.0),
+        ("120", tmdb.MAX_RETRY_WAIT),
+        ("-3", tmdb.RETRY_DELAY),
+        ("nan", tmdb.RETRY_DELAY),
+        ("inf", tmdb.RETRY_DELAY),
+        ("Wed, 21 Oct 2026 07:28:00 GMT", tmdb.RETRY_DELAY),
+        (None, tmdb.RETRY_DELAY),
+    ],
+)
+def test_retry_wait_reads_a_sane_retry_after(header, expected):
+    headers = {} if header is None else {"retry-after": header}
+    response = httpx2.Response(429, headers=headers)
+    assert TmdbSource._retry_wait(response) == expected

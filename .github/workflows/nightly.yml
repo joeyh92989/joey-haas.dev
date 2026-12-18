@@ -7,8 +7,8 @@ name: Nightly
 # It writes: the followed comics' issue lists, every comic's issue pages,
 # the forecast, the Closet's week plan (the night before its plan day), its
 # garment tags, tomorrow's outfit plans and the weekly Review opinions, the
-# weekly Watching streaming pool, the catalogue refreshes, Resolve, the Radar and Discover generates and the
-# page-view rollup, through the admin API with the JOB_TOKEN bearer token,
+# weekly Watching streaming pool, the catalogue refreshes, Resolve, the Radar
+# and Discover generates and the page-view rollup, through the admin API with the JOB_TOKEN bearer token,
 # which the backend accepts only on core.auth.JOB_ROUTES.
 # A failed write
 # step is a warning: the steps after it run on yesterday's data, the run

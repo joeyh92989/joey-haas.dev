@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 
 import httpx2
 
@@ -113,12 +114,15 @@ class TmdbSource:
 
     @staticmethod
     def _retry_wait(response: httpx2.Response) -> float:
-        """Seconds to wait before the retry: a numeric Retry-After, capped, else
-        RETRY_DELAY."""
+        """Seconds to wait before the retry: a finite, non-negative Retry-After, capped
+        at MAX_RETRY_WAIT, else RETRY_DELAY."""
         try:
-            return min(float(response.headers["retry-after"]), MAX_RETRY_WAIT)
+            wait = float(response.headers["retry-after"])
         except (KeyError, ValueError):
             return RETRY_DELAY
+        if not math.isfinite(wait) or wait < 0:
+            return RETRY_DELAY
+        return min(wait, MAX_RETRY_WAIT)
 
     def _image_url(self, poster_path: str | None, size: str) -> str | None:
         return f"{IMAGE_ROOT}/{size}{poster_path}" if poster_path else None

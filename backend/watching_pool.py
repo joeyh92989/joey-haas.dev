@@ -16,7 +16,8 @@ docs/planning/2026-12-17-watching-pool-design.md.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol, runtime_checkable
@@ -34,6 +35,11 @@ logger = logging.getLogger(__name__)
 PAGES = 5
 DETAIL_CAP = 200
 DETAIL_MAX_AGE = timedelta(days=30)
+# The detail phase ends after this many failures in a row (TMDB is down or the
+# token is bad) or after this many seconds, so a run stays well inside the
+# nightly step's 600 s curl timeout.
+DETAIL_FAILURE_LIMIT = 5
+DETAIL_DEADLINE = 240.0
 MEDIA_TYPES = ("movie", "tv")
 
 Key = tuple[str, int]
@@ -196,6 +202,10 @@ async def _discover_all(
                     raise PoolError(
                         f"discover {service}/{media_type} page {page}: {error}"
                     ) from error
+                if page == 1 and not found:
+                    raise PoolError(
+                        f"discover {service}/{media_type} returned no titles"
+                    )
                 rows.extend(found)
                 if page >= total_pages:
                     break
@@ -208,18 +218,26 @@ async def build(
     existing: Mapping[Key, Existing],
     now: datetime,
     detail_cap: int | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> BuildResult:
     """The new pool's rows. Raises `PoolError` when discover fails or finds
-    nothing at all (an empty answer is treated as a failure, so it never
-    replaces a pool with nothing). One detail that fails is skipped; a rate
-    limit that survived the retry ends the detail phase, and the rest wait for
-    the next run."""
+    nothing at all, or when any one (service, type) returns no titles on
+    its first page (an empty answer is a failure, so it never replaces a pool
+    with nothing or silently drops a service). One detail that fails is skipped;
+    a rate limit that survived the retry, `DETAIL_FAILURE_LIMIT` failures in a
+    row, or `DETAIL_DEADLINE` seconds end the detail phase, and the rest wait
+    for the next run."""
     candidates = merge_discover(await _discover_all(source))
     if not candidates:
         raise PoolError("discover returned no titles")
     cap = DETAIL_CAP if detail_cap is None else detail_cap
     details: dict[Key, dict] = {}
+    started = clock()
+    failures = 0
     for key in plan_details(candidates, existing, now, cap):
+        if clock() - started > DETAIL_DEADLINE:
+            logger.warning("watching pool: detail deadline reached")
+            break
         try:
             detail = await source.fetch_title(*key)
         except SourceRateLimited:
@@ -227,7 +245,12 @@ async def build(
             break
         except SourceError as error:
             logger.warning("watching pool: no detail for %s %s: %s", *key, error)
+            failures += 1
+            if failures >= DETAIL_FAILURE_LIMIT:
+                logger.warning("watching pool: detail phase stopped after failures")
+                break
             continue
+        failures = 0
         details[key] = _detail_snapshot(detail)
     return BuildResult(
         rows=build_rows(candidates, existing, details, now),
