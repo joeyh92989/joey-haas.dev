@@ -1,10 +1,11 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1248
 epic: 708
 kind: fix
 mode: auto
+pr: 1265
 ---
 
 # 3D shelf: thin cases barely pop out on hover (#1248)
