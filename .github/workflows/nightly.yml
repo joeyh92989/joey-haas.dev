@@ -40,6 +40,10 @@ on:
         description: Rebuild the Watching streaming pool even if it is not Sunday night
         type: boolean
         default: false
+      watching_queue:
+        description: Rebuild the Watching weekly queue even if it is not Sunday night
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -106,6 +110,7 @@ jobs:
           FORCE_DISCOVER: ${{ inputs.discover }}
           FORCE_CLOSET_OPINION: ${{ inputs.closet_opinion }}
           FORCE_WATCHING_POOL: ${{ inputs.watching_pool }}
+          FORCE_WATCHING_QUEUE: ${{ inputs.watching_queue }}
         run: |
           if [ -z "$JOB_TOKEN" ]; then
             echo "::error::The JOB_TOKEN secret is not set; nothing was refreshed"
@@ -115,10 +120,13 @@ jobs:
           echo "token=present" >> "$GITHUB_OUTPUT"
           ok=""
           failed=""
+          skipped=""
           unauthorized=""
           # call NAME TIMEOUT PATH [BODY]: POSTs BODY (default {}) and keeps
           # the response in NAME.json. A 200 or 201 adds NAME to ok, unless
-          # its body reports a failed run: refresh-registry, refresh and
+          # its body reports a failed run, or a top-level `skipped` (the Watching
+          # jobs answer 200 skipped when they have nothing to do), which lists
+          # NAME in skipped instead: refresh-registry, refresh and
           # refresh-switch1 answer 200 with ok: false when a source fails
           # (resolve's errors are not failures). Anything else adds NAME to
           # failed as a warning, and a 401 also sets unauthorized, which
@@ -133,7 +141,10 @@ jobs:
               "$API_URL$path") || status=000
             case "$status" in
               200 | 201)
-                if jq -e '[.runs[]?.ok, .ok?] | any(. == false)' "$name.json" > /dev/null 2>&1; then
+                if jq -e 'has("skipped")' "$name.json" > /dev/null 2>&1; then
+                  echo "$name: skipped ($(jq -r '.skipped' "$name.json"))"
+                  skipped="$skipped $name"
+                elif jq -e '[.runs[]?.ok, .ok?] | any(. == false)' "$name.json" > /dev/null 2>&1; then
                   echo "::warning::$name: a source reported a failed run"
                   failed="$failed $name"
                 else
@@ -179,6 +190,14 @@ jobs:
           # here; a failed build answers 502 and keeps last week's pool.
           if [ "$weekly" = true ] || [ "$FORCE_WATCHING_POOL" = true ]; then
             call watching-pool 600 /api/watching/jobs/pool
+          fi
+          # Weekly: the Watching queue (#1069), right after the pool it reads:
+          # three 60-minute slots from the watch log and the stored pool. It
+          # reads Postgres only (no TMDB call, no model call), a few seconds.
+          # An empty pool answers 200 skipped and keeps the queue; a failed
+          # build answers 502 and keeps last week's queue.
+          if [ "$weekly" = true ] || [ "$FORCE_WATCHING_QUEUE" = true ]; then
+            call watching-queue 120 /api/watching/jobs/queue
           fi
           # No picks step: /api/public/next computes Tonight's picks live
           # (recommendation engine spec), so nothing is recorded here.
@@ -272,6 +291,7 @@ jobs:
           {
             echo "ok=${ok# }"
             echo "failed=${failed# }"
+            echo "skipped=${skipped# }"
             echo "unauthorized=$unauthorized"
           } >> "$GITHUB_OUTPUT"
 
@@ -377,6 +397,7 @@ jobs:
           TOKEN: ${{ steps.refresh.outputs.token }}
           OK: ${{ steps.refresh.outputs.ok }}
           FAILED: ${{ steps.refresh.outputs.failed }}
+          SKIPPED: ${{ steps.refresh.outputs.skipped }}
           UNAUTHORIZED: ${{ steps.refresh.outputs.unauthorized }}
           OUTCOME: ${{ steps.refresh.outcome }}
         run: |
@@ -397,6 +418,7 @@ jobs:
             echo
             echo "- succeeded: ${OK:-none}"
             echo "- failed: ${FAILED:-none}"
+            echo "- skipped: ${SKIPPED:-none}"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$UNAUTHORIZED" = true ]; then
