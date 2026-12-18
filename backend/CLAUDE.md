@@ -1046,6 +1046,21 @@ only while its item is public. Admin routes stay keyed by id.
   A second call while one runs is a 409. No model call. `TmdbSource._get` retries once on a 429 or 5xx.
   No movie discover page is recorded, so the film mapping follows TMDB's reference and is tested on the
   TV page re-keyed (`sources/README.md`).
+- **The weekly queue** (migration `0050`, #1069, epic #933; `watching_queue.py`,
+  `watching_queue_routes.py`): `watch_queue_slots` holds one row per queue entry (`position`, `kind`
+  `carry` or `new`, `slots_used` 1-3 of three 60-minute slots, a show's next `season`/`episode`/`episodes`,
+  `score`, `reason`, `services`, `snapshot`, `status` default `open` whose moves belong to story 11).
+  `POST /api/watching/jobs/queue` (in `JOB_ROUTES`; nightly.yml, Mondays or the `watching_queue` input,
+  right after `watching-pool`) reads Postgres only and swaps the table in one transaction
+  (`replace_queue`); an empty pool is 200 `{ok: true, skipped: "pool empty"}` and leaves the queue, a
+  build that raises is a 502 with the old queue kept, a held lock a 409. Carry-overs first (stopped
+  film: `ceil(left / 60)` slots; `watching` show: next episodes by runtime within one slot, from
+  `watch_log.next_episode`), then pool titles the log has not finished, dropped, seen before or linked to
+  a disc, greedy by score. Scoring reuses `picker.score_pool` (terms `affinity` and `quality`, only
+  `quality` while the profile is empty) on the log's taste (`load_log_items`; Play Next's disc items are
+  not read) with a `TV` strategy defined in the module, outside `STRATEGIES`; a workout-fit factor marks
+  down, never excludes. `services` are admin only: story 12 must never expose them. nightly.yml's
+  `call()` lists a 200 body with a top-level `skipped` as skipped, not ok.
 - **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
   registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
   failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);
@@ -1447,6 +1462,12 @@ only while its item is public. Admin routes stay keyed by id.
   `core.auth.JOB_ROUTES`, matched on the routed template, and
   `tests/test_job_token.py` is the point of it: it pins the whitelist
   exactly, so a new route cannot become reachable by the token unnoticed.
+- **Cutout job routes (#851):** `GET /api/closet/jobs/cutouts/pending?limit=` (1-100, oldest first, each with the
+  photo's md5), `GET .../{garment_id}/photo`, `POST .../{garment_id}?photo=<md5>&result=ready|rejected` (raw WebP body
+  for `ready`: WebP, alpha, the photo's size, at most 2 MB; 409 for a changed photo or a state not `none`, 422 for a bad
+  body) and `POST .../summary` (stored at `closet_settings["cutout.last_run"]`, one of `STATUS_KEYS`, so it shows in
+  `GET /api/closet/status`). All four are in `JOB_ROUTES`; the code is `closet/wardrobe/cutout_jobs.py` and the runner
+  script is `scripts/cutouts.py`. They never serve a cutout.
 - **Nightly order:** the forecast job first (`POST /api/weather/refresh`, no
   model call, so it costs nothing ahead of the rest), then the Closet's
   weekly baseline (`POST /api/closet/jobs/week`, #560, in `JOB_ROUTES`:
