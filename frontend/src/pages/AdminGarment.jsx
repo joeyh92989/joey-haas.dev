@@ -270,7 +270,12 @@ export default function AdminGarment() {
             type="button"
             className={chipBtn}
             aria-pressed={cutoutState(garment) === 'ready'}
-            disabled={busy || !canSwitchCutout(garment)}
+            disabled={
+              busy ||
+              !canSwitchCutout(garment) ||
+              (cutoutState(garment) === 'rejected' &&
+                previewResult === 'failed')
+            }
             aria-describedby="cutout-line"
             onClick={toggleCutout}
           >
@@ -290,7 +295,10 @@ export default function AdminGarment() {
             />
           )}
           <span id="cutout-line" className="muted" role="status">
-            {cutoutLine(garment, { previewShown: previewResult === 'loaded' })}
+            {cutoutLine(garment, {
+              previewShown: previewResult === 'loaded',
+              previewFailed: previewResult === 'failed',
+            })}
           </span>
         </p>
       )}

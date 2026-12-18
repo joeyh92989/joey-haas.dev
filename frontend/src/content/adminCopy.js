@@ -929,6 +929,8 @@ export const adminCopy = {
       'The cutout did not pass the quality check. Turn it on to use it anyway.',
     rejectedPreview:
       'The cutout did not pass the quality check. The preview shows it; turn it on to use it anyway.',
+    rejectedNoPreview:
+      'The cutout did not pass the quality check. No preview was kept.',
     previewAlt: 'Preview of the cutout',
     failed: 'The change did not reach the server. Check your connection.',
     rereadFailed:

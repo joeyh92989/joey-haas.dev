@@ -587,9 +587,10 @@ describe('AdminGarment', () => {
         await waitFor(() => expect(previewImg()).not.toBeInTheDocument())
         expect(
           screen.getByText(
-            'The cutout did not pass the quality check. Turn it on to use it anyway.',
+            'The cutout did not pass the quality check. No preview was kept.',
           ),
         ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Cutout' })).toBeDisabled()
       })
 
       it.each(['none', 'ready'])('%s: no preview', async (state) => {

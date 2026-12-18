@@ -9,8 +9,8 @@ import OutfitRows from './OutfitRows.jsx'
 import { Swatch } from './OutfitSwatches.jsx'
 import { cutoutImg } from './closetClasses.js'
 
-// A cutout is a piece whose image URL says so (#852); `primary_hex` decides
-// the chip. The chip is the `--cutout-chip` token, so the theme is CSS's.
+// A cutout is a piece whose image URL says so (#852); `cutout_luma` decides
+// the chip when present, else `primary_hex`. The chip is the `--cutout-chip` token, so the theme is CSS's.
 const PHOTO = '/api/closet/garments/g1/image?v=1'
 const CUT = '/api/closet/garments/g1/image?variant=cutout&v=1'
 
@@ -44,6 +44,14 @@ describe('cutoutImg', () => {
     expect(cls).toContain('object-contain!')
     expect(cls).toContain('p-[6%]')
     expect(cls).not.toContain(CHIP)
+  })
+  it('lets cutout_luma override primary_hex', () => {
+    expect(
+      cutoutImg(piece({ primary_hex: '#f0f0f0', cutout_luma: 0.1 })),
+    ).toContain(CHIP)
+    expect(
+      cutoutImg(piece({ primary_hex: '#101820', cutout_luma: 0.6 })),
+    ).not.toContain(CHIP)
   })
   it('adds the chip only for a dark garment', () => {
     expect(cutoutImg(piece())).toContain(CHIP)
