@@ -130,10 +130,12 @@ describe('blockers', () => {
 
 describe('words', () => {
   it('says episodes for a show and nothing for a film', () => {
-    const show = { kind: 'show', season: 1, episode: 1, episodes: 1 }
+    const show = { media_type: 'tv', season: 1, episode: 1, episodes: 1 }
     expect(episodeWords(show)).toBe('S1E1')
     expect(episodeWords({ ...show, episodes: 2 })).toBe('S1E1, 2 episodes')
-    expect(episodeWords({ kind: 'film', season: null, episode: null })).toBe('')
+    expect(
+      episodeWords({ media_type: 'movie', season: null, episode: null }),
+    ).toBe('')
   })
 
   it('counts slots', () => {

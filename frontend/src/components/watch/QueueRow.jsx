@@ -241,7 +241,7 @@ export default function QueueRow({
               ) : (
                 <>
                   {watched}
-                  {entry.kind === 'film' && (
+                  {entry.media_type === 'movie' && (
                     <Button
                       variant="outline"
                       className="tap-tablet"

@@ -9,7 +9,7 @@ const ROWS = () => [
   {
     id: 1,
     position: 1,
-    kind: 'film',
+    kind: 'carry',
     media_type: 'movie',
     tmdb_id: 1001,
     title: 'Michael Clayton',
@@ -27,7 +27,7 @@ const ROWS = () => [
   {
     id: 2,
     position: 2,
-    kind: 'show',
+    kind: 'new',
     media_type: 'tv',
     tmdb_id: 1002,
     title: 'Andor',
@@ -47,7 +47,7 @@ const ROWS = () => [
 const SWAPPED = {
   id: 9,
   position: 1,
-  kind: 'film',
+  kind: 'new',
   media_type: 'movie',
   tmdb_id: 1009,
   title: UNBROKEN,

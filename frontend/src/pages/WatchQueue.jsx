@@ -84,6 +84,11 @@ export default function WatchQueue() {
   const [actionError, setActionError] = useState(null)
   const savedRef = useRef(null)
 
+  // Focus lands on the status line when a new one is set.
+  useEffect(() => {
+    if (saved) savedRef.current?.focus()
+  }, [saved])
+
   // The queue, then one re-check that covers every open entry. The re-check
   // is silent: skipped (TMDB unset) or failed, the list stays as it was.
   useEffect(() => {
@@ -120,7 +125,6 @@ export default function WatchQueue() {
     setActionError(null)
     try {
       await work()
-      savedRef.current?.focus()
     } catch (error) {
       setActionError(error.message || ACTION_ERROR)
     } finally {
@@ -137,16 +141,14 @@ export default function WatchQueue() {
           form.rating ? `, ${form.rating}/10` : ''
         }.`,
       )
-      await reload().catch(() => {})
-      savedRef.current?.focus()
+      await reload()
     })
   }
 
   async function stopped(entry, minutes) {
     await markStopped(entry.id, minutes)
     setSaved(`Saved. ${named(entry)}, stopped ${minutes} min in.`)
-    await reload().catch(() => {})
-    savedRef.current?.focus()
+    await reload()
   }
 
   function swap(entry) {
@@ -154,11 +156,13 @@ export default function WatchQueue() {
       try {
         await swapEntry(entry.id)
       } catch (error) {
-        // Nothing fits: the button says why and stays off.
-        if (error.status === 409) {
+        if (error.status === 409 && /fits/i.test(error.message)) {
+          // Nothing fits: the button says why and stays off.
           setSwapOff((old) => ({ ...old, [entry.id]: error.message }))
           return
         }
+        // No longer open: show the words and read the queue again.
+        if (error.status === 409) await reload().catch(() => {})
         throw error
       }
       const fresh = await reload()

@@ -23,8 +23,8 @@ const CONFLICT = 'That entry has changed. Reload the queue and try again.'
  * @typedef {object} QueueEntry
  * @property {string | number} id
  * @property {number} position
- * @property {'film' | 'show'} kind
- * @property {string} media_type
+ * @property {'carry' | 'new'} kind
+ * @property {'movie' | 'tv'} media_type
  * @property {number} tmdb_id
  * @property {string} title
  * @property {number | null} year
@@ -197,7 +197,7 @@ export function minutesBlocker(value, runtime = null) {
  * @param {QueueEntry} entry
  */
 export function episodeWords(entry) {
-  if (entry.kind !== 'show' || !entry.season || !entry.episode) return ''
+  if (entry.media_type !== 'tv' || !entry.season || !entry.episode) return ''
   const start = `S${entry.season}E${entry.episode}`
   return entry.episodes && entry.episodes > 1
     ? `${start}, ${entry.episodes} episodes`

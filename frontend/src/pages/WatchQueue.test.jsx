@@ -10,7 +10,7 @@ function entry(id, over = {}) {
   return {
     id,
     position: id,
-    kind: 'film',
+    kind: 'carry',
     media_type: 'movie',
     tmdb_id: 1000 + id,
     title: `Film ${id}`,
@@ -94,7 +94,8 @@ describe('WatchQueue', () => {
       [`GET ${Q}`]: queue([
         entry(1, { title: 'Michael Clayton' }),
         entry(2, {
-          kind: 'show',
+          kind: 'new',
+          media_type: 'tv',
           title: 'Andor',
           slots_used: 1,
           season: 1,
@@ -447,6 +448,31 @@ describe('WatchQueue', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
+    it('after a no-longer-open 409 reloads the queue and keeps Swap on', async () => {
+      const user = userEvent.setup()
+      let reads = 0
+      api({
+        [`GET ${Q}`]: () => {
+          reads += 1
+          return json(queue([entry(1, { title: 'Michael Clayton' })]))
+        },
+        [`POST ${RECHECK}`]: SKIPPED,
+        [`POST ${Q}/1/swap`]: () =>
+          json({ detail: 'This entry is no longer open.' }, 409),
+      })
+      renderPage()
+      await user.click(
+        await screen.findByRole('button', { name: 'Swap Michael Clayton' }),
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This entry is no longer open.',
+      )
+      expect(reads).toBe(2)
+      expect(
+        screen.getByRole('button', { name: 'Swap Michael Clayton' }),
+      ).toBeEnabled()
+    })
+
     it('drops an entry for the week and counts the open slots', async () => {
       const user = userEvent.setup()
       let skipped = false
@@ -509,7 +535,12 @@ describe('WatchQueue', () => {
     api({
       [`GET ${Q}`]: queue([
         entry(1, { title: 'Michael Clayton', available: false }),
-        entry(2, { title: 'Andor', kind: 'show', slots_used: 1 }),
+        entry(2, {
+          title: 'Andor',
+          kind: 'new',
+          media_type: 'tv',
+          slots_used: 1,
+        }),
       ]),
       [`POST ${RECHECK}`]: SKIPPED,
     })
