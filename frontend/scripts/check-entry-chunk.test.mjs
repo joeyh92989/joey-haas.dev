@@ -167,7 +167,8 @@ describe('check-entry-chunk', () => {
         !name.startsWith('Admin') &&
         name !== 'PlayNext' &&
         name !== 'WatchLog' &&
-        name !== 'WatchQueue',
+        name !== 'WatchQueue' &&
+        name !== 'WatchRate',
     )
     expect(publicPages.length).toBeGreaterThan(10)
     expect(PUBLIC_CHUNKS).toEqual(expect.arrayContaining(publicPages))

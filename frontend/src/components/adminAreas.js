@@ -85,6 +85,7 @@ export const ADMIN_AREAS = [
     pages: [
       { to: '/admin/watching/queue', label: 'Queue' },
       { to: '/admin/watching/log', label: 'Film log' },
+      { to: '/admin/watching/rate', label: 'Rate a few' },
     ],
   },
   {

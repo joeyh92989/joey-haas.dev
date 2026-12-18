@@ -167,6 +167,7 @@
 | 2026-12-17 | [Watching: the streaming pool job (#1068)](2026-12-17-watching-pool-design.md) | design | done | #1068 | #933 |
 | 2026-12-17 | [Watching: the weekly queue build (#1069)](2026-12-17-watching-queue-build-design.md) | design | done | #1069 | #933 |
 | 2026-12-17 | [Watching: the admin queue page (#1070)](2026-12-17-watching-queue-page-design.md) | design | done | #1070 | #933 |
+| 2026-12-17 | [Watching: rate a few to start the profile (#1072, epic #933)](2026-12-17-watching-rate-a-few-design.md) | plan | done | #1072 | #933 |
 | 2026-12-17 | [Watching: films and TV in the admin taste profile](2026-12-17-watching-taste-profile-design.md) | design | done | #1067 | #933 |
 | 2026-12-17 | [Watching: TV titles and progress (#1064, epic #933, story 5)](2026-12-17-watching-tv-titles-design.md) | design | done | #1064 | #933 |
 | 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |
