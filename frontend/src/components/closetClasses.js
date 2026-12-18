@@ -1,4 +1,4 @@
-import { isCutout, isDarkGarment } from '../lib/closet.js'
+import { isCutout, isDarkGarment } from '../lib/closetCutoutImage.js'
 import { btn, chipBtn } from './ui/button-looks.js'
 import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
