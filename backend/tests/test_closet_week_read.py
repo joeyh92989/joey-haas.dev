@@ -252,7 +252,7 @@ async def test_the_seeded_week_reads_as_stored(sessionmaker_for_test):
     ]
     assert set(mon["worn"][0]) == {
         "slot", "id", "name", "primary_color", "color_name", "primary_hex",
-        "secondary_hex", "image", "qualifier", "transient",
+        "secondary_hex", "image", "cutout_luma", "qualifier", "transient",
     }  # fmt: skip
     assert all(d["worn"] is None for d in (sun, tue, wed, thu, fri, sat))
     assert (tue["state"], tue["queue_state"], tue["stale"]) == (

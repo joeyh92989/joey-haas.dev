@@ -144,7 +144,8 @@ async def test_create_returns_201_and_the_look_in_slot_order(sessionmaker_for_te
     assert look["available"] is True
     assert [g["slot"] for g in look["garments"]] == ["outer", "top", "bottom", "shoes"]
     assert set(look["garments"][0]) == {
-        "slot", "id", "name", "status", "image", "primary_hex", "available", "in_wash",
+        "slot", "id", "name", "status", "image", "cutout_luma", "primary_hex",
+            "available", "in_wash",
     }  # fmt: skip
     assert look["garments"][0]["id"] == ids["outer"]
     assert look["garments"][0]["status"] == "active"

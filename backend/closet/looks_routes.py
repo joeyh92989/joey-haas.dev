@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from closet import rank as closet_rank
 from closet.domain import CORE_SLOTS, OCCASIONS, SLOT_ORDER
 from closet.looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
-from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.garment_out import _image_url, cutout_luma_of, photo_state
 from closet.wardrobe.wash import derived_dirty
 from core.auth import require_admin
 from core.deps import get_session
@@ -156,9 +156,21 @@ async def read_looks(
         .where(GarmentImage.garment_id == Garment.id)
         .scalar_subquery()
     )
+    luma = (
+        select(GarmentImage.cutout_luma)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
+    )
     rows = (
         await session.execute(
-            select(LookGarment.look_id, LookGarment.slot, Garment, has_photo, cutout)
+            select(
+                LookGarment.look_id,
+                LookGarment.slot,
+                Garment,
+                has_photo,
+                cutout,
+                luma,
+            )
             .join(Garment, Garment.id == LookGarment.garment_id)
             .where(LookGarment.look_id.in_([look.id for look in looks]))
         )
@@ -167,7 +179,7 @@ async def read_looks(
     by_look: dict[uuid.UUID, list[tuple[GarmentCategory, dict[str, Any]]]] = (
         defaultdict(list)
     )
-    for look_id, slot, garment, photo, cutout_state in rows:
+    for look_id, slot, garment, photo, cutout_state, measured in rows:
         by_look[look_id].append(
             (
                 slot,
@@ -177,6 +189,9 @@ async def read_looks(
                     "name": garment.name,
                     "status": garment.status,
                     "image": _image_url(garment, bool(photo), cutout_state or "none"),
+                    "cutout_luma": cutout_luma_of(photo_state(cutout_state, measured))
+                    if photo
+                    else None,
                     "primary_hex": garment.primary_hex,
                     "available": garment.status == GarmentStatus.ACTIVE
                     and garment.category == slot,

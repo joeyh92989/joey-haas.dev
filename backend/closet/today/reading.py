@@ -27,7 +27,7 @@ from closet.today.base import (
 )
 from closet.today.deps import TodayDeps
 from closet.wardrobe.base import DEFAULT_WEEK, OCCASIONS
-from closet.wardrobe.garment_out import _image_url, image_states
+from closet.wardrobe.garment_out import _image_url, cutout_luma_of, image_states
 from closet.wardrobe.wash import derived_dirty
 from llm import Image
 from models import (
@@ -391,6 +391,7 @@ def _tile(
         "primary_hex": piece.primary_hex,
         "secondary_hex": piece.secondary_hex,
         "image": image,
+        "cutout_luma": cutout_luma_of(photos.get(piece.id)) if image else None,
         "qualifier": closet.qualifier(piece, slot, day, bike),
         "transient": piece.transient,
     }

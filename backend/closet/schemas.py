@@ -66,6 +66,9 @@ class GarmentOut(BaseModel):
     # Review, intake and match payloads build the body without reading it, so
     # they stay `none` (and a plain image URL) whatever is stored.
     cutout_state: CutoutState = "none"
+    # Mean luma (0..1) of the ready cutout's opaque pixels (#1253); null for a
+    # non-ready cutout or one not measured yet.
+    cutout_luma: float | None = None
     wears_12mo: int
     last_worn: date | None
     # Laundry (#830): read-only here; only the hamper and laundry routes set them.
@@ -325,6 +328,7 @@ class TileOut(BaseModel):
     primary_hex: str | None
     secondary_hex: str | None
     image: str | None
+    cutout_luma: float | None = None
     qualifier: str
     transient: bool
 

@@ -89,6 +89,7 @@ async def store_photo(session: AsyncSession, row: Garment, thumbnail: Any) -> No
         stored.height = thumbnail.height
         # A cutout belongs to the photo it was cut from (#850).
         stored.cutout = None
+        stored.cutout_luma = None
         stored.cutout_state = "none"
     touch(row)
     await session.flush()

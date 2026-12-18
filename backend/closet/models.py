@@ -8,6 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    REAL,
     Boolean,
     CheckConstraint,
     Date,
@@ -247,6 +248,9 @@ class GarmentImage(Base):
     cutout_state: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="none"
     )
+    # Migration 0051 (#1253): mean luma (0..1) of the cutout's opaque pixels,
+    # computed by the API; NULL until stored or backfilled.
+    cutout_luma: Mapped[float | None] = mapped_column(REAL, nullable=True)
     created_at: Mapped[datetime] = _now_column()
 
 

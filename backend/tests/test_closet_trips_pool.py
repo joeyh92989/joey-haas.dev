@@ -13,7 +13,7 @@ from tests.test_closet_trips_swaps import DAY, planned, swaps_url
 
 pytestmark = pytest.mark.asyncio
 
-PIECE_KEYS = {"id", "name", "image", "primary_hex", "available"}
+PIECE_KEYS = {"id", "name", "image", "cutout_luma", "primary_hex", "available"}
 
 
 def pool_url(trip: dict) -> str:

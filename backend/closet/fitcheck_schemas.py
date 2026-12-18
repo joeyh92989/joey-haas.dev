@@ -96,6 +96,7 @@ class FitOwnedOut(BaseModel):
     color_name: str | None
     primary_hex: str | None
     image: str | None
+    cutout_luma: float | None = None
 
 
 class FitOverlapOut(BaseModel):
