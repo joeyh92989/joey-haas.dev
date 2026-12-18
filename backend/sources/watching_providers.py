@@ -6,8 +6,8 @@ provider_list_movie_us.json), which backend/scripts/record_watching_fixtures.py
 captures from the live API. tests/test_watching_providers.py checks every entry
 against those fixtures, so a wrong id or name fails there.
 
-Disney Plus is 337. The spike read 2706 from a rendered page; it is not a provider id in the
-recorded TMDB US lists.
+Disney Plus is 337. The spike read 2706 from a rendered page; it is not a
+provider id in the recorded TMDB US lists.
 """
 
 # Left out on purpose: add-on channels sold through another service (for example
