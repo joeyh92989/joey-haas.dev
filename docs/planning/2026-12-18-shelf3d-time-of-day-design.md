@@ -1,6 +1,6 @@
 ---
 type: design
-status: approved
+status: active
 issue: 856
 epic: 820
 kind: ui
