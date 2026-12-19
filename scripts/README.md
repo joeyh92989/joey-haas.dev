@@ -8,6 +8,8 @@ header.
 | `smoke.sh` | post-deploy smoke test of the site and API |
 | `smoke.test.sh` | tests for `smoke.sh`'s status privacy check against a local stub server (`SMOKE_SH` overrides the script under test) |
 | `render-logs.sh` | recent error logs of the API service (needs `RENDER_API_KEY`) |
+| `render-routes-diff.sh` | compare the static site's live Render routes with `render.yaml`'s `routes:`; read-only (needs `RENDER_API_KEY`) |
+| `render-routes-diff.test.sh` | tests for `render-routes-diff.sh` against a fake `curl` |
 | `merge-train.sh` | merge a list of ready PRs into `main` one after another, no idle gap |
 | `merge-train.test.sh` | tests for `merge-train.sh` against a fake `gh` |
 | `wait-for-ci.sh` | wait until `backend` and `frontend` pass on a commit (used by `deploy.yml`) |
@@ -17,6 +19,38 @@ header.
 | `install-chromium.sh` | `playwright install --with-deps chromium` with a time cap and retries (used by the browser shards in `ci.yml`) |
 | `install-chromium.test.sh` | tests for `install-chromium.sh` against a fake `npx` |
 | `docs-index.py` | check planning-doc frontmatter and ADR numbering, or (re)write `docs/planning/INDEX.md` (`check` / `write`; used by `ci.yml`'s `docs` job). Vendored from `~/.claude/skills/sdlc/scripts/`, whose README holds the schema; change it there and copy it back |
+
+## render-routes-diff.sh
+
+### Why
+
+Render's blueprint sync never deletes a static-site route, so a rewrite removed
+from `render.yaml` keeps serving (learning 2026-12-11; #1268 shipped with a
+stale `/kitchen` rewrite and the post-deploy smoke went red). This lists the
+difference so a stale route is found right after the deploy.
+
+### Usage
+
+```sh
+./scripts/render-routes-diff.sh
+```
+
+It reads the live routes of the static service (`GET /v1/services/srv-da3u2m8ae00c73983rt0/routes`,
+following the cursor of the last entry while a page is full) and the static
+service's `routes:` block in `render.yaml` (python3 standard library only). A
+route is the triple (type, source, destination); priority and id are ignored.
+It prints `live but not in render.yaml` (with each Render route id, which is
+what a deletion needs) and `in render.yaml but not live`, and a count summary on
+stderr. Order is not compared.
+
+Needs `RENDER_API_KEY` in the environment (never printed). Exit 0 = same,
+1 = differ, 2 = could not read.
+
+### Read-only
+
+The script only issues GET requests and never deletes a route; the test greps
+it for any other method. Deleting a live route is a production change that
+needs Joey's OK first. `ROUTES_LIMIT` and `RENDER_YAML` exist for the tests.
 
 ## merge-train.sh
 

@@ -128,6 +128,7 @@ before pushing.
 - Smoke: run by the Deploy API workflow (retried once for the static site's
   clock); by hand: `./scripts/smoke.sh https://joey-haas.dev https://api.joey-haas.dev`
 - Logs: `./scripts/render-logs.sh 30 error` (errors in the last 30 minutes; exit 0 = none, 1 = entries, 2 = unreadable). Needs `RENDER_API_KEY` in the environment; run it after smoke and treat any entry newer than the deploy as new errors. Dashboard fallback: the API service's Logs
+- Routes: a PR that removes or changes a `render.yaml` route runs `./scripts/render-routes-diff.sh` after the deploy (exit 0 same, 1 differ, 2 unreadable; read-only, needs `RENDER_API_KEY`). Blueprint sync never deletes a static-site route, so a removed rewrite stays live. Deleting a live route is a production change that needs Joey's OK first; auto mode stops there
 - Rollback: **code, fast:** Actions → Deploy API → Run workflow with `commit`
   set to an earlier commit of main (317b574 or later): no migrations run, the
   hook deploys that commit, the run waits for it. Then revert the bad change
@@ -146,6 +147,9 @@ before pushing.
   - Errors since a deploy: `./scripts/render-logs.sh 30 error` (exit 0 none,
     1 entries, 2 unreadable). Other levels: `./scripts/render-logs.sh 60 warning`.
     Read it soon after the deploy; retention was not checked.
+  - Stale static-site routes: `./scripts/render-routes-diff.sh` lists live
+    routes missing from `render.yaml` (with their Render ids) and the reverse.
+    Read-only; deleting a live route needs Joey's OK first (auto mode stops).
   - Is a deploy live: `GET https://api.render.com/v1/services/<id>/deploys?limit=3`
     (`status` is `live`, `build_in_progress`, `deactivated`…). Better than
     GitHub's deploy status, which can lie (see the Blueprint note in memory).

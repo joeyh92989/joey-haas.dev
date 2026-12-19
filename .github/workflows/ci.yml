@@ -325,6 +325,9 @@ jobs:
       - name: smoke tests
         run: ./scripts/smoke.test.sh
 
+      - name: render-routes-diff tests
+        run: ./scripts/render-routes-diff.test.sh
+
   # Split (#598): a matrix of `e2e-shard` jobs behind one aggregate job named
   # `e2e`. Each is its own runner, so it builds the site itself. The split is
   # by FILE, not Playwright's blind --shard over the whole suite, because that
