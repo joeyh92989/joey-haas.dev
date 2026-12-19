@@ -50,7 +50,15 @@ a temp dir: identical, live-only, file-only, both, pagination over two pages, HT
 
 ## Production run
 
-Run once against production after the script lands; record the output below (report, do not fix, any difference).
+Run once against production after the script landed (PR #1274, merge 6abc8399, 2026-12-19, GET only):
+
+```
+$ ./scripts/render-routes-diff.sh
+27 live, 27 in render.yaml, 0 live-only, 0 file-only
+(exit 0)
+```
+
+No difference: the stale `/kitchen` rewrite from #1268 was already removed from the live site.
 
 ## Reviews
 
