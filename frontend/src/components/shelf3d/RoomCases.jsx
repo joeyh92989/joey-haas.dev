@@ -518,7 +518,10 @@ export function MovingCase({
 }) {
   const invalidate = useThree((s) => s.invalidate)
   const [group] = useState(() => new THREE.Group())
+  // Holds the hover proxy (#1264); it takes the pointer handlers and names the game.
+  const [pick] = useState(() => new THREE.Group())
   const moving = useRef(null)
+  const proxy = useRef(null)
   const motion = useRef({ pop: 0, vpop: 0, fly: 0, vfly: 0 })
   const clipOn = useRef(null)
   const settled = useRef(false)
@@ -535,18 +538,31 @@ export function MovingCase({
   // Built in the layout effect and disposed by its own cleanup.
   useLayoutEffect(() => {
     const own = rig.createMovingCase(entry, group)
+    const hover = rig.createHoverProxy(entry, pick)
+    // The next ray can come before the next render, which is what refreshes
+    // world matrices: place the proxy now, or it is hit where it is not (#1264).
+    pick.updateWorldMatrix(true, true)
     const shown = show.current
     moving.current = own
+    proxy.current = hover
     rig.setHidden(entry.id, true)
     invalidate()
     return () => {
       rig.setHidden(entry.id, false)
       shown.delete(entry.id)
       own.dispose()
+      hover.dispose()
       moving.current = null
+      proxy.current = null
       invalidate()
     }
-  }, [rig, entry, group, show, invalidate])
+  }, [rig, entry, group, pick, show, invalidate])
+  // Hover is hit-tested at the case's home slot, not on the meshes that have
+  // slid over its neighbours (#1264); a selected case's own meshes answer.
+  useLayoutEffect(() => {
+    moving.current?.setPickable(selected)
+    proxy.current?.setPickable(!selected)
+  }, [rig, entry, group, pick, selected])
   useEffect(() => {
     if (cover && moving.current) {
       moving.current.setCover(cover)
@@ -644,7 +660,12 @@ export function MovingCase({
     }
   })
 
-  return <primitive object={group} {...handlers} />
+  return (
+    <>
+      <primitive object={group} {...handlers} />
+      <primitive object={pick} {...handlers} />
+    </>
+  )
 }
 
 /**

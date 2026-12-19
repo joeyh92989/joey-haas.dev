@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { RECESS_Z } from '../../../lib/shelf3dMatch.js'
 import { planBookcase } from './buildBookcase.js'
 import {
@@ -466,5 +466,92 @@ describe('clipWanted', () => {
 
   it('is off for a case on show flight', () => {
     expect(clipWanted({ ...sw, mode: 'easel' }, { fly: 0.5 })).toBe(false)
+  })
+})
+
+describe('hover hit-testing (#1264)', () => {
+  const rig = buildCaseRig({ plan: planBookcase(items), numbers })
+  // Two neighbours on one shelf: the hovered one slides and turns toward the
+  // viewer, so its moving meshes sit over the other's slot.
+  const thin = (e) => e?.kind === 'switch' || e?.kind === 'switch2'
+  const left = rig.entries.find(
+    (e, i) => thin(e) && thin(rig.entries[i + 1]) && e.mode === 'stand',
+  )
+  const right = rig.entries[rig.entries.indexOf(left) + 1]
+
+  /** A shelf with the left case popped (moving meshes at the hover pose) and a proxy for each. */
+  function scene({ selected = false } = {}) {
+    const shelf = new THREE.Group()
+    const moving = rig.createMovingCase(left)
+    restPose(
+      left,
+      { pop: 1, matched: left.matched },
+      moving.group.position,
+      moving.group.quaternion,
+    )
+    moving.setPickable(selected)
+    const proxies = [left, right].map((entry) => {
+      const proxy = rig.createHoverProxy(entry)
+      proxy.setPickable(!selected || entry !== left)
+      return proxy
+    })
+    shelf.add(moving.group, ...proxies.map((p) => p.mesh))
+    shelf.updateMatrixWorld(true)
+    return { shelf, moving, proxies }
+  }
+  // A ray straight at a case's home centre, from in front of the shelf.
+  const hitAt = (shelf, entry) => {
+    const [x, y, z] = entry.home
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(x, y, z + 20),
+      new THREE.Vector3(0, 0, -1),
+    )
+    return ray.intersectObject(shelf, true)[0]?.object
+  }
+  const idOf = (object) =>
+    object?.userData.caseId ?? object?.parent?.userData.caseId
+
+  it('names the neighbour where the popped case slides over its slot', () => {
+    const { shelf } = scene()
+    expect(idOf(hitAt(shelf, right))).toBe(right.id)
+  })
+
+  it('keeps the popped case on its own home footprint', () => {
+    const { shelf } = scene()
+    expect(idOf(hitAt(shelf, left))).toBe(left.id)
+  })
+
+  it('answers with the moving meshes once the case is selected', () => {
+    const { shelf, moving } = scene({ selected: true })
+    moving.group.position.set(0, 0, 40)
+    shelf.updateMatrixWorld(true)
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(0, 0, 60),
+      new THREE.Vector3(0, 0, -1),
+    )
+    const hit = ray.intersectObject(shelf, true)[0]
+    expect(hit?.object.parent).toBe(moving.group)
+  })
+
+  it('sits an unmatched case back in its recess', () => {
+    const was = left.matched
+    left.matched = false
+    const proxy = rig.createHoverProxy(left)
+    left.matched = was
+    const home = new THREE.Vector3()
+    restPose(left, { pop: 0, matched: false }, home, new THREE.Quaternion())
+    expect(proxy.mesh.position.distanceTo(home)).toBeLessThan(1e-9)
+    proxy.dispose()
+  })
+
+  it('frees the proxy geometry and material', () => {
+    const proxy = rig.createHoverProxy(left)
+    const geo = vi.fn()
+    const mat = vi.fn()
+    proxy.mesh.geometry.addEventListener('dispose', geo)
+    proxy.mesh.material.addEventListener('dispose', mat)
+    proxy.dispose()
+    expect(geo).toHaveBeenCalled()
+    expect(mat).toHaveBeenCalled()
   })
 })

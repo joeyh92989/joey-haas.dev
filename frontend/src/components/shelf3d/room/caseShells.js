@@ -222,6 +222,13 @@ export function restPose(
   }
 }
 
+/** Makes a ray pass through `object` (`on` false) or restores its own hit test. */
+function setRaycast(object, on) {
+  if (on) delete object.raycast
+  else object.raycast = NO_RAYCAST
+}
+const NO_RAYCAST = () => {}
+
 /**
  * Adds a per-instance dim and, optionally, a per-instance atlas rectangle, to
  * a standard material's program. `aDim` (0 lit, 1 dimmed) darkens and
@@ -598,6 +605,44 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     sync(entry)
   }
 
+  /* ---- the hover proxy: an unseen box at a case's home slot ---- */
+  /**
+   * What answers the pointer for a case that has slid out (#1264). The moving
+   * meshes sit where the case has slid and turned to, over its neighbours, so
+   * hit-testing them makes the hover flicker between the two. This invisible
+   * box stays in the case's slot (the pose it has at rest, recessed if it is
+   * unmatched), names the game in `userData.caseId`, and takes the same
+   * pointer handlers. `setPickable(false)` makes it a no-op for a ray.
+   */
+  function createHoverProxy(entry, holder = new THREE.Group()) {
+    const own = createTracker()
+    const mesh = new THREE.Mesh(
+      own.geometry(new THREE.BoxGeometry(...entry.size)),
+      own.material(new THREE.MeshBasicMaterial()),
+    )
+    mesh.name = `hover-${entry.id}`
+    mesh.visible = false
+    mesh.userData.caseId = entry.id
+    // The holder takes the pointer handlers, like a moving case's group.
+    holder.userData.caseId = entry.id
+    holder.add(mesh)
+    restPose(
+      entry,
+      { pop: 0, matched: entry.matched },
+      mesh.position,
+      mesh.quaternion,
+    )
+    return {
+      mesh,
+      holder,
+      setPickable: (on) => setRaycast(mesh, on),
+      dispose() {
+        holder.remove(mesh)
+        own.dispose()
+      },
+    }
+  }
+
   /* ---- the moving case: its own meshes, with a cover face ---- */
   function createMovingCase(entry, group = new THREE.Group()) {
     const own = createTracker()
@@ -687,6 +732,12 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
           paint(image)
           frontTex.needsUpdate = true
         }
+      },
+      /** Whether a ray can hit the moving meshes (a selected case only, #1264). */
+      setPickable(on) {
+        group.traverse((o) => {
+          if (o !== group) setRaycast(o, on)
+        })
       },
       /** `on` false switches the clip off (the case has left the shelf). */
       updateClip(on) {
@@ -834,6 +885,7 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
       return true
     },
     createMovingCase,
+    createHoverProxy,
     dispose: track.dispose,
   }
 }
