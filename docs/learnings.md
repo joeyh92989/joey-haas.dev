@@ -64,7 +64,7 @@ Taste Match's `pick()` cleared the search after each Add, but the fifth pick hid
 PR #888 · PR #802 · docs/planning/2026-12-11-taste-match-page-plan.md · docs/planning/2026-12-10-bug-sweep-design.md
 
 ### 2026-12-11 · lesson · Removing a route means deleting its live Render row, after checking render.yaml
-Blueprint sync never deletes a static-site route. After #770, stale `/blog/…` and `/til/…` rewrites sat ahead of the new 301s and served empty 200s, and Deploy API's smoke went red (the CDN can hold the empty 200 about 5 minutes more). List the rules (`GET /v1/services/<id>/routes`; #770 found 8, not the 9 guessed) and delete the stale ones (`DELETE …/routes/<routeId>`) around the merge. First confirm `render.yaml` no longer declares them: the `/spine` rules look stale but are deliberate.
+Blueprint sync never deletes a static-site route. After #770, stale `/blog/…` and `/til/…` rewrites sat ahead of the new 301s and served empty 200s, and Deploy API's smoke went red (the CDN can hold the empty 200 about 5 minutes more). List the rules (`GET /v1/services/<id>/routes`; #770 found 8, not the 9 guessed) and delete the stale ones (`DELETE …/routes/<routeId>`) around the merge. First confirm `render.yaml` no longer declares them: the `/spine` rules look stale but are deliberate. `./scripts/render-routes-diff.sh` lists the difference (read-only).
 PR #770 · PR #828 · docs/planning/2026-12-06-remove-blog-til-design.md
 
 ### 2026-12-10 · lesson · Model calls: retry only fast overloads, and ask for the bare value
