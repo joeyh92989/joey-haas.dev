@@ -46,6 +46,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
 | 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | done | #1200, #1201 | #366 |
 | 2026-12-16 | [CI: Install Chromium survives a 403 from the Microsoft apt source](2026-12-16-ci-apt-403-design.md) | design | done | #1172 | #366 |
 | 2026-12-15 | [3D shelf phone e2e: "no case answered a tap" (#1149)](2026-12-15-3d-tap-flake-design.md) | design | done | #1149 | #366 |
