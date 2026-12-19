@@ -109,6 +109,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-19 | [3D shelf: hover label alternates between adjacent popped cases (#1264)](2026-12-19-shelf3d-hover-overlap-design.md) | plan | done | #1264 | #708 |
 | 2026-12-18 | [3D shelf: thin cases barely pop out on hover (#1248)](2026-12-18-shelf3d-hover-popout-design.md) | plan | done | #1248 | #708 |
 
 ### Epic #808

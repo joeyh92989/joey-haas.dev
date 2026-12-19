@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-19
+
+- In the [3D shelf](/shelf/3d), sweeping the pointer along a row of cases no longer flickers between two neighbours: the name above the pointer follows the slot you are over, even while the case you pointed at is swung out across its neighbour.
+
 ## 2026-12-18
 
 - In the [3D shelf](/shelf/3d), the lamp now follows the light: on at golden hour, dusk and night, off in the morning, until you switch it yourself. The Light row also goes away if the 3D room stops working, and screen readers hear a change of light once.

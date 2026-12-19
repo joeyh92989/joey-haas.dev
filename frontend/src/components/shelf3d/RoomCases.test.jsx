@@ -401,6 +401,75 @@ describe('MovingCase', () => {
     expect(show.current.get('g7').fly).toBe(1)
   })
 
+  it('hit-tests hover at the home slot until selected (#1264)', () => {
+    frames.invalidate = vi.fn()
+    const proxy = vi.spyOn(rig, 'createHoverProxy')
+    const moving = vi.spyOn(rig, 'createMovingCase')
+    const show = { current: new Map() }
+    const view = mount({ selected: false, show })
+    const { group } = moving.mock.results[0].value
+    const hover = proxy.mock.results[0].value
+    // A no-op raycast is the mark of "not hit-tested".
+    const meshHit = () =>
+      group.children[0].raycast === THREE.Mesh.prototype.raycast
+    expect(meshHit()).toBe(false)
+    expect(hover.mesh.raycast).toBe(THREE.Mesh.prototype.raycast)
+    view.rerender(
+      <MovingCase
+        rig={rig}
+        entry={rig.byId.get('g7')}
+        item={items[7]}
+        active
+        selected
+        reduced={false}
+        covers={null}
+        show={show}
+        onRest={vi.fn()}
+        handlers={null}
+      />,
+    )
+    expect(meshHit()).toBe(true)
+    expect(hover.mesh.raycast).not.toBe(THREE.Mesh.prototype.raycast)
+    proxy.mockRestore()
+    moving.mockRestore()
+  })
+
+  it('places the proxy in the world at once, before any render (#1264)', () => {
+    frames.invalidate = vi.fn()
+    const proxy = vi.spyOn(rig, 'createHoverProxy')
+    mount()
+    const { mesh } = proxy.mock.results[0].value
+    const at = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld)
+    expect(at.x).toBeCloseTo(rig.byId.get('g7').home[0])
+    proxy.mockRestore()
+  })
+
+  it('moves the proxy to the recess when a search dims the case (#1264)', () => {
+    frames.invalidate = vi.fn()
+    const proxy = vi.spyOn(rig, 'createHoverProxy')
+    mount()
+    const { mesh } = proxy.mock.results[0].value
+    const z0 = mesh.position.z
+    const entry = rig.byId.get('g7')
+    entry.matched = false
+    frame(1 / 60)
+    entry.matched = true
+    expect(mesh.position.z).toBeLessThan(z0)
+    proxy.mockRestore()
+  })
+
+  it('frees the hover proxy on unmount (#1264)', () => {
+    frames.invalidate = vi.fn()
+    const proxy = vi.spyOn(rig, 'createHoverProxy')
+    const { unmount } = mount()
+    const { mesh } = proxy.mock.results[0].value
+    const freed = vi.fn()
+    mesh.geometry.addEventListener('dispose', freed)
+    unmount()
+    expect(freed).toHaveBeenCalled()
+    proxy.mockRestore()
+  })
+
   it('hides the instance while mounted, and restores and frees it on unmount', () => {
     frames.invalidate = vi.fn()
     const { unmount } = mount()

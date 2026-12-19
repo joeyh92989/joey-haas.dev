@@ -74,6 +74,43 @@ describe('pickAtPoint: snapping', () => {
   })
 })
 
+describe('pickAtPoint: the pulled case (#1264)', () => {
+  // A pulled case's moving meshes are no-op for a ray (hover is answered at
+  // the home slot), and have slid over the neighbour on the right.
+  function pulled() {
+    const s = scene()
+    const moving = new THREE.Group()
+    moving.userData.caseId = 'g0'
+    moving.userData.moving = true
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1))
+    mesh.raycast = () => {}
+    moving.add(mesh)
+    moving.position.set(1, 0, 1)
+    s.shelf.add(moving)
+    // The neighbour's home slot, which the slid case covers on screen.
+    const home = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1))
+    home.position.set(1, 0, 0)
+    home.userData.caseId = 'g2'
+    s.shelf.add(home)
+    return s
+  }
+
+  it('a tap on the visible pulled case is that case, not the neighbour behind', () => {
+    const s = pulled()
+    expect(pickAtPoint({ ...s, x: 68, y: 50, pulledId: 'g0' }).id).toBe('g0')
+  })
+
+  it('without a pulled case the neighbour answers', () => {
+    const s = pulled()
+    expect(pickAtPoint({ ...s, x: 68, y: 50 }).id).toBe('g2')
+  })
+
+  it('a tap away from the slid case still snaps to the nearest case', () => {
+    const s = pulled()
+    expect(pickAtPoint({ ...s, x: 34, y: 50, pulledId: 'g0' }).id).toBe('g0')
+  })
+})
+
 describe('runAction', () => {
   const make = () => ({
     stage: { browse: vi.fn(), follow: vi.fn() },
