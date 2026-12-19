@@ -50,7 +50,7 @@ export default function About() {
         <img
           className={`about-photo u-photo ${ABOUT_PHOTO}`}
           src={joeyPhoto}
-          alt=""
+          alt="Joey Haas, smiling, in glasses and a dark shirt, outdoors"
           width="96"
           height="96"
           decoding="async"

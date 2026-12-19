@@ -242,4 +242,13 @@ describe('About', () => {
     // No Tailwind `h-full` and the like: mf2 would read them as a second root.
     expect(strayMf2Roots(card)).toEqual([])
   })
+
+  it('shows the photo with a description and a fixed 96 px box', () => {
+    render(<About />)
+    const photo = document.querySelector('img.u-photo')
+    expect(photo).not.toBeNull()
+    expect(photo.getAttribute('alt')).toMatch(/Joey Haas/)
+    expect(photo.getAttribute('width')).toBe('96')
+    expect(photo.getAttribute('height')).toBe('96')
+  })
 })
