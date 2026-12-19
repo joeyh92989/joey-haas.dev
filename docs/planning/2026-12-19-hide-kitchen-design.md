@@ -43,7 +43,11 @@ One flag: `kitchen.enabled` in `frontend/src/content/kitchen.js` (`false` now). 
 
 Stays: all Kitchen components, pages, recipe schema, scaler, Cook Mode, recipes and their unit tests (they
 import the pages directly, not through the router). `backend/analytics/domain.py` keeps its `/kitchen`
-entries: it is a whitelist of paths worth counting and a hidden page gets no views; no backend change.
+entries: it is a whitelist of paths worth counting; old links still get counted, and the `/stats` Pages row shows plain text
+"Kitchen" (cosmetic, no link). No backend change.
+
+While hidden, `scripts/prerender.mjs` passes `recipes: []`, so it also skips recipe validation; the unit tests
+(`recipeSchema`, `content/recipes`) still validate the recipe files.
 
 ### Re-enable (documented in `kitchen.js`)
 

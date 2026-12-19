@@ -160,14 +160,16 @@ if [ "$kitchen_flag" = "true" ]; then
     report_fail "sitemap lists a recipe page" "no /kitchen/<slug>/ in $SITE_URL/sitemap.xml"
   fi
 else
-  kitchen_sitemap="$(curl -s -m 90 "$SITE_URL/sitemap.xml" | grep -c '/kitchen')"
-  check_equals "sitemap has no /kitchen (hidden)" "$kitchen_sitemap" "0"
-  kitchen_title="$(curl -s -m 90 "$SITE_URL/kitchen" | grep -o '<title>[^<]*</title>')"
-  if [ "$kitchen_title" != "<title>Kitchen · Joey Haas</title>" ]; then
-    report_pass "GET /kitchen is not the Kitchen page (hidden)" "$kitchen_title"
+  kitchen_sitemap_xml="$(curl -s -m 90 "$SITE_URL/sitemap.xml")"
+  if [ -z "$kitchen_sitemap_xml" ]; then
+    report_fail "sitemap has no /kitchen (hidden)" "empty response from $SITE_URL/sitemap.xml"
   else
-    report_fail "GET /kitchen is not the Kitchen page (hidden)" "still serves '$kitchen_title'"
+    check_equals "sitemap has no /kitchen (hidden)" "$(printf '%s' "$kitchen_sitemap_xml" | grep -c '/kitchen')" "0"
   fi
+  # The static host answers an unknown path with the shell (the prerendered
+  # home head), so a hidden /kitchen serves the home title.
+  kitchen_title="$(curl -s -m 90 "$SITE_URL/kitchen" | grep -o '<title>[^<]*</title>')"
+  check_equals "GET /kitchen serves the shell title (hidden)" "$kitchen_title" "<title>Joey Haas · Senior software engineer, Denver</title>"
 fi
 # The pre-rename URL keeps its preview, with the canonical on /shelf.
 check_equals "GET /spine/next (legacy) has a /shelf canonical" \
