@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-18
 
+- In the [3D shelf](/shelf/3d), the lamp now follows the light: on at golden hour, dusk and night, off in the morning, until you switch it yourself. The Light row also goes away if the 3D room stops working, and screen readers hear a change of light once.
 - In the [3D shelf](/shelf/3d), Switch and Switch 2 cases now swing out and turn to show their cover when you point at them, so they are as easy to spot as the N64 boxes.
 - Watching: a queue row whose film or show is in the Film log now has a Make public or Make private button, with its state beside it. Nothing goes public unless I press it. If the title is public but its disc is private, the row says it is still hidden.
 - In the [3D shelf](/shelf/3d), the room's light now follows the time of day on your device: morning, golden hour, dusk or night, easing from one to the next. A Light row under the room can pin any of them or go back to Auto, and the choice is remembered on this device. The theme still sets the colours, and the still picture shown when 3D is off is unchanged.

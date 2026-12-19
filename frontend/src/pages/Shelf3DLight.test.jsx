@@ -151,6 +151,15 @@ describe('the Light control on the room page (#856)', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Light' })).toBeNull()
   })
 
+  it('goes away with the canvas once the WebGL context is lost', () => {
+    const { container } = mount()
+    expect(container.querySelector('[data-light-row]')).toBeInTheDocument()
+    expect(typeof scene.props.onLost).toBe('function')
+    act(() => scene.props.onLost())
+    expect(container.querySelector('[data-light-row]')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Light' })).toBeNull()
+  })
+
   it('is not shown with the poster', () => {
     const { container } = mount({ search: '?poster=1' })
     expect(container.querySelector('[data-light-row]')).toBeNull()

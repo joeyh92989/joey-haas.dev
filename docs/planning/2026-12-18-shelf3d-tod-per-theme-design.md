@@ -132,3 +132,9 @@ and the exposure lower). Every dark preset is darker than light's by `exp` and `
 (tested); dark morning 138 against light morning 147 in the screenshots. The 400 px canvas is a short
 strip (about 96 px high) in this layout, so the 400 px numbers are a thin crop and carry less weight
 than the 1280 px ones.
+
+## Task 2 done
+
+- `lampDefault(preset)` in `lightPresets.js` (off for morning, on otherwise) replaces `theme === 'dark'` in `pages/Shelf3D.jsx`; with `?light=theme` (no preset) the lamp still follows the theme. A stored on/off wins; the toggle flips the effective value. `RoomScene`'s own `tokens.theme` fallback only applies when `lampOn` is absent, which the page never does.
+- Context loss: `RoomScene` gets an `onLost` prop (called from its `webglcontextlost` listener, through `ShelfStage`); the page keeps `lost` and drops the Light row, as the lamp toggle already vanished with the scene's reload line.
+- Live region: the defect was two sources of the same text. The visible caption was read in browse mode and the sr-only live region carried the same line from the first render. Now the caption is `aria-hidden`, the live region starts empty and is set only when the line changes after mount (ref-compared, StrictMode-safe).

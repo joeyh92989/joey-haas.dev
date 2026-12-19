@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { LIGHT_CHOICES, PRESET_NAMES, presetAt } from './lightPresets.js'
+import {
+  LIGHT_CHOICES,
+  PRESET_NAMES,
+  lampDefault,
+  presetAt,
+} from './lightPresets.js'
 
 describe('presetAt (#856)', () => {
   it.each([
@@ -20,5 +25,16 @@ describe('presetAt (#856)', () => {
   it('names Auto then the four presets', () => {
     expect(PRESET_NAMES).toEqual(['morning', 'golden', 'dusk', 'night'])
     expect(LIGHT_CHOICES).toEqual(['auto', ...PRESET_NAMES])
+  })
+})
+
+describe('lampDefault (#1257)', () => {
+  it.each([
+    ['morning', false],
+    ['golden', true],
+    ['dusk', true],
+    ['night', true],
+  ])('the lamp is %s -> %s until switched', (preset, on) => {
+    expect(lampDefault(preset)).toBe(on)
   })
 })

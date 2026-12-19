@@ -43,6 +43,8 @@ import { useRoomCovers } from './useRoomCovers.js'
  * the shadow map, and steps down when frames run slow. `quality` is
  * `parseQuality`'s result for the page's query (`?q=`, `?hud=1`); past the
  * lowest tier `onPoster` is called and the page shows the poster instead.
+ * `onLost()` is called when the WebGL context is lost (#1257), so the page can
+ * drop the controls that only steer the canvas (the Light row).
  *
  * Desktop zoom (#757): `target` is the camera's target id (null: the whole
  * room; ignored on a phone), `onTarget(id)` is called by a click on a place in
@@ -89,6 +91,7 @@ export default function RoomScene({
   matched,
   quality = NO_QUERY,
   onPoster,
+  onLost = undefined,
   target = null,
   onTarget,
   sections = NO_SECTIONS,
@@ -190,6 +193,7 @@ export default function RoomScene({
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault()
               setLost(true)
+              onLost?.()
             })
           }
         >
