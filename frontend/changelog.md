@@ -31,7 +31,6 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 - Closet: a History page lists past wears. I can add a day I missed within 14 days, and fix or undo a day. Profile and History now sit behind a More button on the phone strip.
 - In the [3D shelf](/shelf/3d), the TV shows today’s [Daily game](/daily) when nothing is being played, and a click on it opens the puzzle. Zoomed on the N64, Show N64 games filters the shelf to its games.
 - The bedroom lamp in the [3D shelf](/shelf/3d) now switches on and off, from the lamp itself or a Lamp button over the room. It remembers your choice.
-- [Kitchen](/kitchen): a small recipe box. Each recipe scales to half or double, switches between imperial and metric, and has a cook mode that keeps the screen awake and lets you tick off the steps as you go. It prints cleanly too. Find it under More and in the footer.
 - Closet: "Match this…" can now check a product link before I buy. It offers the colors, shows what the piece goes with in the closet, counts how many like it I own, and says whether it fills a slot the planner keeps running short on.
 
 ## 2026-12-11

@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
+import { kitchen } from './content/kitchen.js'
 import RootLayout from './layouts/RootLayout.jsx'
 import About from './pages/About.jsx'
 import Colophon from './pages/Colophon.jsx'
@@ -213,8 +214,10 @@ export default function App() {
         <Route path="colophon" element={<Colophon />} />
         <Route path="stats" element={<Stats />} />
         <Route path="daily" element={<Daily />} />
-        <Route path="kitchen" element={<Kitchen />} />
-        <Route path="kitchen/:slug" element={<KitchenRecipe />} />
+        {kitchen.enabled && <Route path="kitchen" element={<Kitchen />} />}
+        {kitchen.enabled && (
+          <Route path="kitchen/:slug" element={<KitchenRecipe />} />
+        )}
         <Route path="shelf" element={<ShelfRedirect />} />
         <Route path="shelf/daily" element={<Navigate to="/daily" replace />} />
         <Route path="shelf/games" element={<Games />} />

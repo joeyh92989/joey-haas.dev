@@ -1,3 +1,4 @@
+import { kitchen } from '../content/kitchen.js'
 import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -41,7 +42,13 @@ describe('MobileNavSheet More group', () => {
       within(group)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon'])
+    ).toEqual([
+      'Now',
+      'Stats',
+      'Daily game',
+      ...(kitchen.enabled ? ['Kitchen'] : []),
+      'Colophon',
+    ])
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     const resume = screen.getByRole('link', { name: 'Resume (PDF)' })
     expect(

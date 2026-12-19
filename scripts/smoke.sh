@@ -135,25 +135,39 @@ stats_title="$(curl -s -m 90 "$SITE_URL/stats" | grep -o '<title>[^<]*</title>')
 check_equals "GET /stats has its own prerendered title" "$stats_title" "<title>Stats · Joey Haas</title>"
 daily_title="$(curl -s -m 90 "$SITE_URL/daily" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /daily has its own prerendered title" "$daily_title" "<title>Daily game · My Shelf</title>"
-kitchen_title="$(curl -s -m 90 "$SITE_URL/kitchen" | grep -o '<title>[^<]*</title>')"
-check_equals "GET /kitchen has its own prerendered title" "$kitchen_title" "<title>Kitchen · Joey Haas</title>"
-# A recipe page (#1057) is prerendered at its slash form only, on the
-# catch-all like an item page. The sitemap names the recipes this build wrote;
-# take the first one's path, so a renamed recipe needs no change here.
-recipe_path="$(curl -s -m 90 "$SITE_URL/sitemap.xml" | grep -o '<loc>[^<]*/kitchen/[^</]\{1,\}/</loc>' | head -n 1 | sed -E 's#^<loc>https?://[^/]+##; s#</loc>$##')"
-if [ -n "$recipe_path" ]; then
-  recipe_page="$(curl -s -m 90 "$SITE_URL$recipe_path")"
-  recipe_title="$(printf '%s' "$recipe_page" | grep -o '<title>[^<]*</title>')"
-  case "$recipe_title" in
-    "<title>"?*" · Kitchen · Joey Haas</title>")
-      report_pass "GET /kitchen/<slug>/ has its own prerendered title" "$recipe_title" ;;
-    *) report_fail "GET /kitchen/<slug>/ has its own prerendered title" "expected '<title>… · Kitchen · Joey Haas</title>' at $recipe_path, got '$recipe_title'" ;;
-  esac
-  check_equals "GET /kitchen/<slug>/ has a slash canonical" \
-    "$(printf '%s' "$recipe_page" | grep -o '<link rel="canonical"[^>]*>')" \
-    "<link rel=\"canonical\" href=\"$SITE_URL$recipe_path\" />"
+# Kitchen is hidden behind `enabled` in kitchen.js (#1262); read the flag from
+# the source so this check follows it.
+kitchen_flag="$(grep -E '^[[:space:]]*enabled:' "$(dirname "$0")/../frontend/src/content/kitchen.js" | head -n 1 | grep -o 'true\|false')"
+if [ "$kitchen_flag" = "true" ]; then
+  kitchen_title="$(curl -s -m 90 "$SITE_URL/kitchen" | grep -o '<title>[^<]*</title>')"
+  check_equals "GET /kitchen has its own prerendered title" "$kitchen_title" "<title>Kitchen · Joey Haas</title>"
+  # A recipe page (#1057) is prerendered at its slash form only, on the
+  # catch-all like an item page. The sitemap names the recipes this build wrote;
+  # take the first one's path, so a renamed recipe needs no change here.
+  recipe_path="$(curl -s -m 90 "$SITE_URL/sitemap.xml" | grep -o '<loc>[^<]*/kitchen/[^</]\{1,\}/</loc>' | head -n 1 | sed -E 's#^<loc>https?://[^/]+##; s#</loc>$##')"
+  if [ -n "$recipe_path" ]; then
+    recipe_page="$(curl -s -m 90 "$SITE_URL$recipe_path")"
+    recipe_title="$(printf '%s' "$recipe_page" | grep -o '<title>[^<]*</title>')"
+    case "$recipe_title" in
+      "<title>"?*" · Kitchen · Joey Haas</title>")
+        report_pass "GET /kitchen/<slug>/ has its own prerendered title" "$recipe_title" ;;
+      *) report_fail "GET /kitchen/<slug>/ has its own prerendered title" "expected '<title>… · Kitchen · Joey Haas</title>' at $recipe_path, got '$recipe_title'" ;;
+    esac
+    check_equals "GET /kitchen/<slug>/ has a slash canonical" \
+      "$(printf '%s' "$recipe_page" | grep -o '<link rel="canonical"[^>]*>')" \
+      "<link rel=\"canonical\" href=\"$SITE_URL$recipe_path\" />"
+  else
+    report_fail "sitemap lists a recipe page" "no /kitchen/<slug>/ in $SITE_URL/sitemap.xml"
+  fi
 else
-  report_fail "sitemap lists a recipe page" "no /kitchen/<slug>/ in $SITE_URL/sitemap.xml"
+  kitchen_sitemap="$(curl -s -m 90 "$SITE_URL/sitemap.xml" | grep -c '/kitchen')"
+  check_equals "sitemap has no /kitchen (hidden)" "$kitchen_sitemap" "0"
+  kitchen_title="$(curl -s -m 90 "$SITE_URL/kitchen" | grep -o '<title>[^<]*</title>')"
+  if [ "$kitchen_title" != "<title>Kitchen · Joey Haas</title>" ]; then
+    report_pass "GET /kitchen is not the Kitchen page (hidden)" "$kitchen_title"
+  else
+    report_fail "GET /kitchen is not the Kitchen page (hidden)" "still serves '$kitchen_title'"
+  fi
 fi
 # The pre-rename URL keeps its preview, with the canonical on /shelf.
 check_equals "GET /spine/next (legacy) has a /shelf canonical" \

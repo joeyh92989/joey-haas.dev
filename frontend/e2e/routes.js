@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { kitchen } from '../src/content/kitchen.js'
 import { STATIC_PAGES } from '../src/content/pages.js'
 
 /** A path that matches no route, so the NotFound page renders. */
@@ -36,10 +37,10 @@ export function sampleRecipe() {
 
 /**
  * Detail pages the browser runs cover beside the static pages: one recipe,
- * at the slash form every link uses.
+ * at the slash form every link uses (none while Kitchen is hidden, #1262).
  *
  * @returns {string[]}
  */
 export function detailPaths() {
-  return [sampleRecipe().path]
+  return kitchen.enabled ? [sampleRecipe().path] : []
 }

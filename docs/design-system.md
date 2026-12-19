@@ -516,6 +516,8 @@ page writes the sentence itself; a test pins it.
 
 ## Kitchen
 
+> Hidden since #1262: the flag `kitchen.enabled` in `frontend/src/content/kitchen.js` is `false`, so `/kitchen*` renders Not found. The re-enable steps are in that file.
+
 (#1056, 14 Dec 2026.) The recipe box at `/kitchen` (public since #1057, reached from More and the footer). Both pages sit in the 45rem
 reading column: a recipe is read and cooked from, not browsed in a grid.
 
@@ -808,8 +810,8 @@ it up).
 | `/about`, `/projects`, `/now`, `/colophon` | About, Projects, Now, Colophon | prose | live |
 | `/stats` | Stats | list | live |
 | `/daily` | Daily game | tool | live |
-| `/kitchen` | Kitchen (recipe index, `?tag=`) | list | live |
-| `/kitchen/:slug` | Recipe (scale, units, Cook mode) | detail | live |
+| `/kitchen` | Kitchen (recipe index, `?tag=`) | list | hidden since #1262, flag in `kitchen.js` |
+| `/kitchen/:slug` | Recipe (scale, units, Cook mode) | detail | hidden since #1262, flag in `kitchen.js` |
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |
 | `/shelf/comics` | Comics | list | live |

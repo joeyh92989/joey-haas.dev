@@ -74,9 +74,6 @@ services:
         source: /daily
         destination: /daily/index.html
       - type: rewrite
-        source: /kitchen
-        destination: /kitchen/index.html
-      - type: rewrite
         source: /spine
         destination: /spine/index.html
       - type: rewrite

@@ -134,10 +134,17 @@ export const STATIC_PAGES = [
     'puzzle',
     'guess',
   ]),
-  row(kitchen.path, kitchen.title, kitchen.headTitle, kitchen.description, [
-    'recipes',
-    'cooking',
-  ]),
+  ...(kitchen.enabled
+    ? [
+        row(
+          kitchen.path,
+          kitchen.title,
+          kitchen.headTitle,
+          kitchen.description,
+          ['recipes', 'cooking'],
+        ),
+      ]
+    : []),
 ]
 
 /**
