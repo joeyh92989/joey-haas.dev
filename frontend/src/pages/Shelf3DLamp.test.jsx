@@ -107,15 +107,18 @@ describe('the lamp switch on the room page (#854, #1257)', () => {
     [16, true],
     [19, true],
     [23, true],
-  ])('at hour %i the unswitched lamp is %s, whatever the theme', async (hour, on) => {
-    at(hour)
-    mount()
-    expect(scene.props.lampOn).toBe(on)
-    await act(async () => {
-      document.documentElement.dataset.theme = 'light'
-    })
-    expect(scene.props.lampOn).toBe(on)
-  })
+  ])(
+    'at hour %i the unswitched lamp is %s, whatever the theme',
+    async (hour, on) => {
+      at(hour)
+      mount()
+      expect(scene.props.lampOn).toBe(on)
+      await act(async () => {
+        document.documentElement.dataset.theme = 'light'
+      })
+      expect(scene.props.lampOn).toBe(on)
+    },
+  )
 
   it('follows a chosen light preset until switched, and a switch then wins', async () => {
     at(9)
