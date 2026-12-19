@@ -626,15 +626,22 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     // The holder takes the pointer handlers, like a moving case's group.
     holder.userData.caseId = entry.id
     holder.add(mesh)
-    restPose(
-      entry,
-      { pop: 0, matched: entry.matched },
-      mesh.position,
-      mesh.quaternion,
-    )
+    // Home pose, recessed while the case is dimmed; `place` runs again when a
+    // search changes that.
+    const place = () => {
+      restPose(
+        entry,
+        { pop: 0, matched: entry.matched },
+        mesh.position,
+        mesh.quaternion,
+      )
+      holder.updateWorldMatrix(true, true)
+    }
+    place()
     return {
       mesh,
       holder,
+      place,
       setPickable: (on) => setRaycast(mesh, on),
       dispose() {
         holder.remove(mesh)
@@ -649,6 +656,8 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     group.name = `case-${entry.id}`
     // Pointer events on the moving meshes name their game here.
     group.userData.caseId = entry.id
+    // Marks the moving group (not the hover proxy's holder) for the touch pick.
+    group.userData.moving = true
     const shellMat = own.material(shellMaterial(entry.kind))
     if (entry.kind === 'n64') shellMat.color.copy(cardColour(entry))
     const clips = [withClip(shellMat)]

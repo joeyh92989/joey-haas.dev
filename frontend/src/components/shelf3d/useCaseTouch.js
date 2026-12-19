@@ -26,17 +26,46 @@ function idOfHit(rig, hit) {
 }
 
 /**
+ * Whether the ray meets the moving meshes of the pulled case. Those meshes
+ * are no-op for `raycast` (hover is answered at the home slot, #1264), so each
+ * is tested with the mesh's own method, on the case a finger has pulled out.
+ */
+function hitsMoving(shelf, pulledId) {
+  let moving = null
+  shelf.traverse((o) => {
+    if (o.userData?.moving && o.userData.caseId === pulledId) moving = o
+  })
+  if (!moving) return false
+  const hits = []
+  moving.traverse((o) => {
+    if (o.isMesh && o.visible) THREE.Mesh.prototype.raycast.call(o, _ray, hits)
+  })
+  return hits.length > 0
+}
+
+/**
  * What is under a finger: `{ id, shelf }`. `id` is the matched case the ray
  * hits, or, when it misses every case but is on the bookcase, the nearest
  * matched case in screen space within `SNAP_RADIUS` of the stage's width
  * (a spine is a few px wide on a phone). `shelf` is whether the ray meets the
- * bookcase at all. Exported for tests.
+ * bookcase at all. The pulled case (`pulledId`) is tested first on its moving
+ * meshes, where it has slid and turned to over its neighbours, since a mouse
+ * hit-tests it at its home slot and the shelf tree no longer answers for it.
+ * Exported for tests.
  *
  * @param {{ rig: object, shelf: THREE.Object3D, camera: THREE.Camera,
  *   rect: { left: number, top: number, width: number, height: number },
- *   x: number, y: number }} input
+ *   x: number, y: number, pulledId?: * }} input
  */
-export function pickAtPoint({ rig, shelf, camera, rect, x, y }) {
+export function pickAtPoint({
+  rig,
+  shelf,
+  camera,
+  rect,
+  x,
+  y,
+  pulledId = null,
+}) {
   _ndc.set(
     ((x - rect.left) / rect.width) * 2 - 1,
     -((y - rect.top) / rect.height) * 2 + 1,
@@ -45,6 +74,8 @@ export function pickAtPoint({ rig, shelf, camera, rect, x, y }) {
   _ray.setFromCamera(_ndc, camera)
   const hits = _ray.intersectObject(shelf, true)
   const onShelf = hits.length > 0
+  if (pulledId != null && hitsMoving(shelf, pulledId))
+    return { id: pulledId, shelf: true }
   let id = hits.length ? idOfHit(rig, hits[0]) : null
   if (id != null && !rig.byId.get(id)?.matched) id = null
   if (id == null && onShelf) {
@@ -172,6 +203,7 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
         rect: el.getBoundingClientRect(),
         x: e.clientX,
         y: e.clientY,
+        pulledId: hoveredId,
       })
       const action = tapAction({
         staged: stage.stagedRef.current,

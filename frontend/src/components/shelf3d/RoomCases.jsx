@@ -105,8 +105,9 @@ export function sectionForClick({ entry, sections, target, staged, zoom }) {
 /**
  * The pointer handlers for the cases: over and out hover, a click picks. They
  * serve the instanced shells (the game is found by `instanceId`) and a moving
- * case's group (`userData.caseId`), so a case that has slid out keeps its
- * hover and a click on a selected case keeps it selected. A dimmed case is
+ * case's two holders (`userData.caseId`): the hover proxy at its home slot
+ * (#1264) while it is out, and its moving group once selected, so a case that
+ * has slid out keeps its hover and a click on a selected case keeps it selected. A dimmed case is
  * deaf to hover, and a click on one is a click on empty space (deselects).
  *
  * @param {object} options
@@ -166,7 +167,7 @@ export function createCaseHandlers({
       const id = idOf(e)
       if (id == null) return
       // The instance of a case that has slid out is hidden: its "out" is not
-      // the pointer leaving the case, which its moving meshes now answer for.
+      // the pointer leaving the case, which its hover proxy answers for.
       if (movingId(e) == null && rig.byId.get(id).hidden) return
       unhover(id)
       document.body.style.cursor = ''
@@ -522,6 +523,7 @@ export function MovingCase({
   const [pick] = useState(() => new THREE.Group())
   const moving = useRef(null)
   const proxy = useRef(null)
+  const proxyMatched = useRef(entry.matched)
   const motion = useRef({ pop: 0, vpop: 0, fly: 0, vfly: 0 })
   const clipOn = useRef(null)
   const settled = useRef(false)
@@ -559,6 +561,8 @@ export function MovingCase({
   }, [rig, entry, group, pick, show, invalidate])
   // Hover is hit-tested at the case's home slot, not on the meshes that have
   // slid over its neighbours (#1264); a selected case's own meshes answer.
+  // The deps must stay: a rig, entry or holder change rebuilds both meshes
+  // (the layout effect above), which come back pickable by default.
   useLayoutEffect(() => {
     moving.current?.setPickable(selected)
     proxy.current?.setPickable(!selected)
@@ -579,6 +583,11 @@ export function MovingCase({
   useFrame((state, dt) => {
     const own = moving.current
     if (!own) return
+    // A search dims or lights the case: its slot recesses or comes back.
+    if (proxyMatched.current !== entry.matched) {
+      proxyMatched.current = entry.matched
+      proxy.current?.place()
+    }
     const m = motion.current
     // The camera is still on its way to this case's section: stay put until it
     // arrives, then wake the spring.

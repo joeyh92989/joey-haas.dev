@@ -444,6 +444,20 @@ describe('MovingCase', () => {
     proxy.mockRestore()
   })
 
+  it('moves the proxy to the recess when a search dims the case (#1264)', () => {
+    frames.invalidate = vi.fn()
+    const proxy = vi.spyOn(rig, 'createHoverProxy')
+    mount()
+    const { mesh } = proxy.mock.results[0].value
+    const z0 = mesh.position.z
+    const entry = rig.byId.get('g7')
+    entry.matched = false
+    frame(1 / 60)
+    entry.matched = true
+    expect(mesh.position.z).toBeLessThan(z0)
+    proxy.mockRestore()
+  })
+
   it('frees the hover proxy on unmount (#1264)', () => {
     frames.invalidate = vi.fn()
     const proxy = vi.spyOn(rig, 'createHoverProxy')

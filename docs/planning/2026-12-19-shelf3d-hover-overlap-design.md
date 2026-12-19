@@ -1,6 +1,6 @@
 ---
 type: plan
-status: planned
+status: active
 issue: 1264
 epic: 708
 kind: fix
@@ -34,7 +34,13 @@ case cannot be hit at all and flickers.
 
 ## Scope
 
-In: hover and click hit-testing of a popped case. Out: the pop pose (#1265 stays), select flight, touch.
+In: hover and click hit-testing of a popped case, and the touch tap's hit test. Out: the pop pose (#1265 stays), select flight.
+
+Touch is touched, on purpose: on a phone tap 1 pulls a case (a Switch slides and yaws, its cover over the right-hand
+slots) and tap 2 on that visible cover must show it. The pulled case's moving meshes are now no-op for a ray, so
+`pickAtPoint` (`useCaseTouch.js`) takes `pulledId` and tests that case's moving group (`userData.moving`) first with
+the mesh's own `raycast`; a hit is that case. Otherwise it falls through to the shelf tree as before. Mouse
+behaviour is unchanged. A search that dims a popped case re-poses its proxy (`place()`, run from the frame loop).
 
 ## Solution
 
