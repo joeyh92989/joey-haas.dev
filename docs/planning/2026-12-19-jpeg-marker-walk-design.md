@@ -18,7 +18,7 @@ these only by luck. The committed file is clean today; the test must not depend 
 ## Design
 
 - `inspect(buf)` keeps walking markers after SOF and stops at SOS (`0xDA`, entropy-coded data follows, no more
-  headers). It returns `{ width, height, markers }`, where `markers` is every marker id seen before SOS.
+  headers). It returns `{ width, height, markers }`, where `markers` is every marker id seen up to and including SOS.
 - Standalone markers without a length (SOI, EOI, RSTn `0xD0-0xD7`, TEM `0x01`) are skipped; `0xFF` fill bytes are
   skipped. Anything else reads a length.
 - The metadata test asserts the segments are exactly APP0 (JFIF) plus the structural ones: no APP1, APP2, APP13,

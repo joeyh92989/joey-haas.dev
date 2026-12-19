@@ -44,10 +44,12 @@ function buildJpeg(after = []) {
     ...sof,
     ...after.flatMap((m) => segment(m)),
     ...sos,
-    // Entropy data with a stuffed FF00 and an FFE1-looking pair that is not a marker.
+    // Scan data: a stuffed FF00 and an FFE1 pair, which the walker must not read (it stops at SOS).
     0x12,
     0xff,
     0x00,
+    0xff,
+    0xe1,
     0xff,
     0xd0,
     0xff,
@@ -70,9 +72,17 @@ describe('JPEG marker walk', () => {
     ['APP13', 0xed],
   ]
 
-  it('the old walker misses a COM after SOF (documents the gap)', () => {
-    const { apps } = oldInspect(buildJpeg([0xfe]))
-    expect(apps).toEqual([0xe0])
+  it('the old walker misses an APP1 after SOF (documents the gap)', () => {
+    const buf = buildJpeg([0xe1])
+    // It returns at SOF, so the APP1 behind it is never seen.
+    expect(oldInspect(buf).apps).toEqual([0xe0])
+    expect(inspect(buf).markers).toContain(0xe1)
+  })
+
+  it('does not read marker-like bytes in the scan data', () => {
+    const { markers } = inspect(buildJpeg())
+    expect(markers).toEqual([0xe0, 0xc0, 0xda])
+    expect(markers).not.toContain(0xe1)
   })
 
   it('reads the size of a synthetic JPEG', () => {
