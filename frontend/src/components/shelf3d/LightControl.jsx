@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { shelf3dLight } from '../../content/shelf3d.js'
 import { cn } from '../../lib/utils.js'
 import { TAB_CHECKED, TAB_LOOK } from '../ui/tabsClasses.js'
@@ -9,9 +9,10 @@ import { LIGHT_CHOICES } from './lightPresets.js'
  * ("Light: Auto (Golden)") and a radiogroup of Auto, Morning, Golden, Dusk and
  * Night. Checked is the Tabs look (weight 500 and a 3px accent bar), so it is
  * never colour alone. One tab stop, on the checked radio; the arrows move and
- * choose (wrapping), Home and End jump, Space or Enter chooses. A polite live
- * region repeats the caption when it changes, Auto moving to another preset
- * included. Options are at least 44px high.
+ * choose (wrapping), Home and End jump, Space or Enter chooses. The visible
+ * caption is `aria-hidden`: a screen-reader-only polite region is the one
+ * announcer, empty on mount and set to the caption once per change after it,
+ * Auto moving to another preset included. Options are at least 44px high.
  *
  * @param {object} props
  * @param {string} props.choice `auto` or a preset name.
@@ -44,12 +45,22 @@ export default function LightControl({ choice, preset, onChange }) {
   }
 
   const line = shelf3dLight.line(choice, preset)
+  // Empty on mount; set only when the line changes after it (a ref, so a
+  // StrictMode re-run of the effect does not announce the first render).
+  const [spoken, setSpoken] = useState('')
+  const lastLine = useRef(line)
+  useEffect(() => {
+    if (lastLine.current !== line) {
+      lastLine.current = line
+      setSpoken(line)
+    }
+  }, [line])
   return (
     <div
       data-light-row
       className="mt-2 flex flex-wrap items-center gap-x-4 border-b border-border"
     >
-      <p className="m-0 min-w-[13.5em] py-2.5 text-sm">
+      <p aria-hidden="true" className="m-0 min-w-[13.5em] py-2.5 text-sm">
         <span className="font-semibold">{shelf3dLight.lead}</span>{' '}
         {shelf3dLight.current(choice, preset)}
       </p>
@@ -89,7 +100,7 @@ export default function LightControl({ choice, preset, onChange }) {
         })}
       </div>
       <p className="sr-only" aria-live="polite">
-        {line}
+        {spoken}
       </p>
     </div>
   )

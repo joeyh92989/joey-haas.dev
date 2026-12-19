@@ -712,8 +712,10 @@ deletes them.
   reload. The two moods are `THEMES` in `room/lighting.js`. The light (sun direction,
   colour and intensity, the window sky, the ambient) follows the visitor's local hour
   (Auto: morning 06:00-14:59, golden 15:00-17:59, dusk 18:00-20:59, night 21:00-05:59)
-  or the Light control's choice (#856), and each preset is pulled toward the theme's
-  own colours, so dark at midday is a bright lavender room, not daylight. The baked
+  or the Light control's choice (#856), and each preset has its own values per theme (#1257):
+  light keeps the original afternoon look, dark is tuned on its own (a higher mix and
+  lifted intensities, the window fill and TV glow eased), so dark morning is a
+  warm-white daylit room and not a lavender one, and still darker than light's. The baked
   posters keep each theme's old look (dusk, sunny afternoon).
 - **The Light control is a row under the live stage** (#856): a caption ("Light: Auto
   (Golden)") and a radiogroup of Auto, Morning, Golden, Dusk and Night, options 44 px

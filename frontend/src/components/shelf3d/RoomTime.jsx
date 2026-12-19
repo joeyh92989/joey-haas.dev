@@ -55,8 +55,8 @@ function paintSky(sky, top, bottom, intensity) {
  * The time of day (#856), inside the Canvas, after `RoomMotion`. Each frame it
  * writes the current look (`room/timeOfDay.js`) onto the live scene objects
  * found by name: the sun's direction, colour and intensity (with the window's
- * breath), the hemisphere light, the environment's intensity, the background,
- * the exposure, the sky's gradient and the blinds' glow. Writing every frame
+ * breath), the hemisphere light, the window's fill and the TV's lights, the
+ * environment's intensity, the background, the exposure, the sky's gradient and the blinds' glow. Writing every frame
  * means a theme flip's rebuilt rig and shell are covered on their first frame.
  * It only sets values: no light is added, removed or toggled and no material
  * is replaced, so nothing recompiles.
@@ -78,7 +78,9 @@ export default function RoomTime({ theme, light, still }) {
   const [find] = useState(createFinder)
   const goal = useMemo(
     () =>
-      light && PRESETS[light] ? lookFor(themeFor(theme), PRESETS[light]) : null,
+      light && PRESETS[light]
+        ? lookFor(themeFor(theme), PRESETS[light], theme)
+        : null,
     [theme, light],
   )
   // The fade from `from` to `goal` over `progress` 0..1; `now` is the look on screen.
@@ -92,6 +94,8 @@ export default function RoomTime({ theme, light, still }) {
   const lastSky = useRef(null)
   // True once a preset's look is on screen, so going back to null clears it.
   const applied = useRef(false)
+  // The last TV intensity written here and the motion value it came from.
+  const tvWrite = useRef(null)
 
   /** Writes `look` onto the live scene objects; `repaint` forces the sky canvas. */
   const write = (state, look, repaint) => {
@@ -116,6 +120,23 @@ export default function RoomTime({ theme, light, still }) {
       hemi.color.copy(look.hemiSky)
       hemi.groundColor.copy(look.hemiGround)
       hemi.intensity = look.hemiI
+    }
+    const fill = find(scene, 'fill', (o) => o.isLight && o.name === 'fill')
+    if (fill) {
+      fill.color.copy(look.fill)
+      fill.intensity = look.fillI
+    }
+    const tv = find(scene, 'tv', (o) => o.isLight && o.name === 'tv')
+    if (tv) {
+      // Motion has already written the flicker and the show-view dim this
+      // frame: scale that by the look's TV factor instead of replacing it.
+      // If nothing rewrote it since our last write, scale the same base again.
+      const mine = tvWrite.current
+      const base = mine && tv.intensity === mine.out ? mine.base : tv.intensity
+      const own = themeFor(theme).tvI
+      const out = own > 0 ? (base * look.tvI) / own : base
+      tv.intensity = out
+      tvWrite.current = { base, out }
     }
     scene.environmentIntensity = look.env
     if (scene.background?.isColor) scene.background.copy(look.bg)

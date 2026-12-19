@@ -24,3 +24,14 @@ export function presetAt(hour) {
   if (hour >= 18 && hour < 21) return 'dusk'
   return 'night'
 }
+
+/**
+ * Whether the bedroom lamp is on until the visitor switches it (#1257): on for
+ * golden, dusk and night, off for morning. A stored on or off still wins.
+ *
+ * @param {string} preset One of `PRESET_NAMES`.
+ * @returns {boolean}
+ */
+export function lampOnFor(preset) {
+  return preset !== 'morning'
+}

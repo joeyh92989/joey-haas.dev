@@ -42,23 +42,36 @@ describe('LightControl (#856)', () => {
     expect(screen.getByRole('radio', { name: 'Dusk' })).toBeChecked()
   })
 
-  it('the caption and the live region read the choice', () => {
-    const { container, rerender } = render(
+  it('the caption reads the choice and is not itself a live source', () => {
+    const { container } = render(
       <LightControl choice="auto" preset="golden" onChange={() => {}} />,
     )
-    const caption = () => container.querySelector('p').textContent
-    const live = () => container.querySelector('[aria-live="polite"]')
-    expect(caption()).toBe('Light: Auto (Golden)')
-    expect(live()).toHaveTextContent('Light: Auto (Golden)')
+    const caption = container.querySelector('p')
+    expect(caption.textContent).toBe('Light: Auto (Golden)')
+    // Only the sr-only region announces; the visible line is not read twice.
+    expect(caption).toHaveAttribute('aria-hidden', 'true')
+    expect(caption.closest('[aria-live]')).toBeNull()
+    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1)
     expect(
       screen.getByRole('radio', { name: 'Auto, Golden now' }),
     ).toBeChecked()
-    // Auto moving to another preset updates the line.
+  })
+
+  it('announces once per change, not on mount, and Auto moving to another preset announces', () => {
+    const { container, rerender } = render(
+      <LightControl choice="auto" preset="golden" onChange={() => {}} />,
+    )
+    const live = () => container.querySelector('[aria-live="polite"]')
+    expect(live()).toBeEmptyDOMElement()
+    // A re-render with nothing changed says nothing.
+    rerender(<LightControl choice="auto" preset="golden" onChange={() => {}} />)
+    expect(live()).toBeEmptyDOMElement()
+    // Auto moving to another preset announces.
     rerender(<LightControl choice="auto" preset="dusk" onChange={() => {}} />)
-    expect(live()).toHaveTextContent('Light: Auto (Dusk)')
+    expect(live().textContent).toBe('Light: Auto (Dusk)')
     rerender(<LightControl choice="dusk" preset="dusk" onChange={() => {}} />)
-    expect(caption()).toBe('Light: Dusk')
-    expect(live()).toHaveTextContent('Light: Dusk')
+    expect(live().textContent).toBe('Light: Dusk')
+    expect(container.querySelector('p').textContent).toBe('Light: Dusk')
   })
 
   it('a click chooses', async () => {

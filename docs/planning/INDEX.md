@@ -152,6 +152,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-18 | [3D bedroom: per-theme time-of-day presets (#1257)](2026-12-18-shelf3d-tod-per-theme-design.md) | plan | done | #1257 | #820 |
 | 2026-12-17 | [Spike findings: time-of-day light for the 3D bedroom (#853)](2026-12-17-shelf3d-time-of-day-spike-findings.md) | spike-findings | done | #853 | #820 |
 | 2026-12-14 | [3D bedroom: CRT Daily fallback and N64 filter](2026-12-14-crt-daily-n64-plan.md) | plan | done | #855 | #820 |
 | 2026-12-14 | [3D bedroom: lamp switch](2026-12-14-lamp-switch-design.md) | design | done | #854 | #820 |

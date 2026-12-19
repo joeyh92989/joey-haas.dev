@@ -30,6 +30,7 @@ export default function ShelfStage({ body }) {
     poster,
     quality,
     onPoster,
+    onLost,
     fallback,
     lampOn,
     onLamp,
@@ -104,6 +105,7 @@ export default function ShelfStage({ body }) {
                   onDaily={crtDaily}
                   quality={quality}
                   onPoster={onPoster}
+                  onLost={onLost}
                 />
               </div>
             </>

@@ -11,6 +11,7 @@ import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import ShelfStage from '../components/shelf3d/ShelfStage.jsx'
 import ShelfStageActions from '../components/shelf3d/ShelfStageActions.jsx'
 import ShelfTop from '../components/shelf3d/ShelfTop.jsx'
+import { lampOnFor } from '../components/shelf3d/lightPresets.js'
 import { useRoomLight } from '../components/shelf3d/useRoomLight.js'
 import { STAGE_ID, useShelfBody } from '../components/shelf3d/useShelfBody.js'
 import { cn } from '../lib/utils.js'
@@ -63,6 +64,10 @@ export default function Shelf3D() {
   const quality = useMemo(() => parseQuality(params), [params])
   const [tooSlow, setTooSlow] = useState(false)
   const onPoster = useCallback(() => setTooSlow(true), [])
+  // The canvas lost its WebGL context: the scene shows a reload line, so the
+  // Light row (which only steers the canvas) goes too.
+  const [lost, setLost] = useState(false)
+  const onLost = useCallback(() => setLost(true), [])
   // Where the room cannot run, the still image replaces the canvas and the
   // list stays beside it.
   // A CPU rasteriser draws the room at 0.65 to 1 core-second a frame: it gets the
@@ -71,19 +76,22 @@ export default function Shelf3D() {
   const poster =
     !webgl || quality.poster || tooSlow || (software && quality.pinned === null)
   const [stage] = useElementAspect()
-  // The bedroom lamp (#854): until it is switched it follows the theme (on in
-  // dark, off in light, flipping with it); a switch is kept in storage, and
-  // when storage throws it still holds for the visit.
+  // The room's light (#856): Auto follows the visitor's clock, or a stored
+  // preset; the scene gets the resolved preset, the row under the stage the choice.
+  const roomLight = useRoomLight()
+  // The bedroom lamp (#854, #1257): until it is switched it follows the light
+  // (on for golden, dusk and night, off for morning); with `?light=theme`
+  // there is no preset, so it follows the theme. A switch is kept in storage,
+  // and when storage throws it still holds for the visit.
   const { theme } = useThemeTokens()
   const [lampOverride, setLampOverride] = useState(readLampOverride)
-  const lampOn = lampOverride ?? theme === 'dark'
+  const lampOn =
+    lampOverride ??
+    (quality.themeLight ? theme === 'dark' : lampOnFor(roomLight.preset))
   const onLamp = useCallback(() => {
     setLampOverride(!lampOn)
     writeShelfPref(LAMP_KEY, lampOn ? 'off' : 'on')
   }, [lampOn])
-  // The room's light (#856): Auto follows the visitor's clock, or a stored
-  // preset; the scene gets the resolved preset, the row under the stage the choice.
-  const roomLight = useRoomLight()
   // The lit cases. A new Set only when the matching ids change, so the memoised
   // scene does not re-render on a hover.
   const visibleKey = visible.map((i) => i.id).join('|')
@@ -183,6 +191,8 @@ export default function Shelf3D() {
                 poster={poster}
                 quality={quality}
                 onPoster={onPoster}
+                lost={lost}
+                onLost={onLost}
                 fallback={fallback}
                 wantOpen={wantOpen}
                 setWantOpen={setWantOpen}
@@ -213,6 +223,7 @@ function ShelfBody(props) {
     visible,
     numbers,
     poster,
+    lost,
     quality,
     roomLight,
     touchy,
@@ -325,7 +336,7 @@ function ShelfBody(props) {
               {drawer}
               {wantPanel}
             </div>
-            {!poster && !quality.themeLight && (
+            {!poster && !lost && !quality.themeLight && (
               <LightControl
                 choice={roomLight.choice}
                 preset={roomLight.preset}
