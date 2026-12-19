@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|
 | 2026-12-18 | [Closet cutouts: follow-ups from #851/#852 (#1253)](2026-12-18-cutout-followups-design.md) | plan | active | #1253 | #816 |
 | 2026-12-18 | [3D bedroom: time-of-day lighting (#856)](2026-12-18-shelf3d-time-of-day-design.md) | design | active | #856 | #820 |
+| 2026-12-18 | [3D bedroom: per-theme time-of-day presets (#1257)](2026-12-18-shelf3d-tod-per-theme-design.md) | plan | active | #1257 | #820 |
 | 2026-12-17 | [Spike card: time-of-day light for the 3D bedroom, measured on a phone (#853)](2026-12-17-shelf3d-time-of-day-spike-card.md) | spike-card | planned | #853 | #820 |
 | 2026-12-17 | [Watching: record the TMDB fixtures and pin the provider ids (#1060, epic #933)](2026-12-17-watching-fixtures-design.md) | plan | active | #1060 | #933 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
