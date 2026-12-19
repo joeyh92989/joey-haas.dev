@@ -61,3 +61,10 @@ cleaner), README rows, `frontend/changelog.md` entry (2026-12-19). Acceptance: t
 ## Ship notes
 
 No migration. Smoke: `/shelf/3d` 200. Gemini plan gate: OWED (quota until 2026-12-21).
+
+## Result (after the fix)
+
+Same sweeps, 60 ms per step, headless Chromium: Switch 43 label changes / 27 A,B,A before, 14 / 0 after;
+N64 17 / 11 before, 5 / 0 after. Sequences are monotone. A hovered case still pops, shows no ghost in its
+slot, and a click still selects it. One catch found on the way: the proxy's world matrix must be refreshed
+at creation (the canvas renders on demand), pinned by a test.
