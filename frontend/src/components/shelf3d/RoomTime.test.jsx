@@ -55,7 +55,7 @@ describe('RoomTime', () => {
   it('writes the preset look onto the scene objects', () => {
     render(<RoomTime theme="dark" light="golden" still />)
     tick(0.016, 3)
-    const want = lookFor(THEMES.dark, PRESETS.golden)
+    const want = lookFor(THEMES.dark, PRESETS.golden, 'dark')
     const sun = state.scene.getObjectByName('sun')
     const hemi = state.scene.getObjectByName('hemi')
     expect(sun.intensity).toBeCloseTo(want.sunI)
@@ -72,6 +72,34 @@ describe('RoomTime', () => {
     expect(sky.material.color.r).toBeCloseTo(want.skyI)
   })
 
+  it('writes the fill light, and a theme flip rewrites the look', () => {
+    const { rerender } = render(<RoomTime theme="dark" light="morning" still />)
+    tick(0.016, 3)
+    const darkWant = lookFor(THEMES.dark, PRESETS.morning, 'dark')
+    const fill = state.scene.getObjectByName('fill')
+    expect(fill.intensity).toBeCloseTo(darkWant.fillI)
+    expect(fill.color.equals(darkWant.fill)).toBe(true)
+    expect(state.scene.getObjectByName('tv').intensity).toBeCloseTo(
+      darkWant.tvI,
+    )
+    // the flip: a rebuilt rig and shell for the light theme, then the same preset
+    state.scene.remove(rig.group)
+    state.scene.add(buildLighting(THEMES.light).group)
+    rerender(<RoomTime theme="light" light="morning" still />)
+    tick(0.016, 3)
+    const lightWant = lookFor(THEMES.light, PRESETS.morning, 'light')
+    expect(state.scene.getObjectByName('hemi').intensity).toBeCloseTo(
+      lightWant.hemiI,
+    )
+    expect(state.scene.getObjectByName('hemi').intensity).not.toBeCloseTo(
+      darkWant.hemiI,
+    )
+    expect(state.scene.background.equals(lightWant.bg)).toBe(true)
+    expect(state.scene.getObjectByName('fill').intensity).toBeCloseTo(
+      lightWant.fillI,
+    )
+  })
+
   it('moves the sun to the preset direction', () => {
     const before = state.scene.getObjectByName('sun').position.clone()
     render(<RoomTime theme="dark" light="dusk" still />)
@@ -82,7 +110,7 @@ describe('RoomTime', () => {
   })
 
   it('keeps the window breath on the sun, and none when still', () => {
-    const want = lookFor(THEMES.dark, PRESETS.morning)
+    const want = lookFor(THEMES.dark, PRESETS.morning, 'dark')
     const { rerender } = render(
       <RoomTime theme="dark" light="morning" still={false} />,
     )
@@ -146,7 +174,9 @@ describe('RoomTime', () => {
     // And a preset after it snaps, with no stale fade.
     rerender(<RoomTime theme="dark" light="night" still />)
     tick()
-    expect(hemi.intensity).toBeCloseTo(lookFor(dark, PRESETS.night).hemiI)
+    expect(hemi.intensity).toBeCloseTo(
+      lookFor(dark, PRESETS.night, 'dark').hemiI,
+    )
   })
 
   it('snaps on the first paint, then eases a change and asks for frames while it moves', () => {
@@ -155,8 +185,8 @@ describe('RoomTime', () => {
     )
     expect(tick().invalidate).not.toHaveBeenCalled()
     rerender(<RoomTime theme="dark" light="night" still={false} />)
-    const morning = lookFor(THEMES.dark, PRESETS.morning)
-    const night = lookFor(THEMES.dark, PRESETS.night)
+    const morning = lookFor(THEMES.dark, PRESETS.morning, 'dark')
+    const night = lookFor(THEMES.dark, PRESETS.night, 'dark')
     const hemi = state.scene.getObjectByName('hemi')
     const first = tick(0.05)
     expect(first.invalidate).toHaveBeenCalled()
@@ -178,7 +208,7 @@ describe('RoomTime', () => {
     const s = tick()
     expect(s.invalidate).not.toHaveBeenCalled()
     expect(state.scene.getObjectByName('hemi').intensity).toBeCloseTo(
-      lookFor(THEMES.dark, PRESETS.night).hemiI,
+      lookFor(THEMES.dark, PRESETS.night, 'dark').hemiI,
     )
   })
 
@@ -229,7 +259,7 @@ describe('RoomTime', () => {
     rerender(<RoomTime theme="light" light="dusk" still />)
     tick()
     expect(state.scene.getObjectByName('sun').intensity).toBeCloseTo(
-      lookFor(THEMES.light, PRESETS.dusk).sunI,
+      lookFor(THEMES.light, PRESETS.dusk, 'light').sunI,
     )
   })
 })

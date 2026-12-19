@@ -79,4 +79,56 @@ Gemini plan gate: OWED (quota until 2026-12-21).
 
 ## Screenshots and numbers
 
-(filled in by Task 1)
+Variant: per-theme sets, `PRESETS[name] = { light, dark }`, `lookFor(themeDef, entry, theme)`. Light
+is today's values (pinned by a snapshot test of all four presets). `RoomScene` needed no change:
+`RoomTime` already receives `theme`. Screenshots stay out of git (session scratchpad,
+`.../scratchpad/tod/{before,after}_<theme>_<preset>_<width>.png`).
+
+One finding that changes the plan's premise: the lavender is not only the dim intensities. The dark
+theme's `fill` point light (blue, 9) and the TV glow (blue, 34) are not written by any preset, so
+they tinted every wall blue under any preset. Dark presets therefore also set the window `fill`
+light (colour `fill`, scale `fillM`) and scale the TV (`tvM`). These are existing lights, so no light
+is added and nothing recompiles; light sets omit the fields and get the theme's own values (an exact
+no-op). `RoomTime` writes the two lights each frame like the others, and `ownLook` and `lerpLook`
+carry them.
+
+Final dark values (all colours pulled `mix` of the way; intensities multiply the dark theme's):
+
+| | mix | sun / sunM | hemiSky / hemiM | env | exp | skyI | blindI | fill / fillM | tvM |
+|---|---|---|---|---|---|---|---|---|---|
+| morning | 1 | 0xffe8c0 / 1.1 | 0xffe9cc / 1.7 | 1.5 | 1.0 | 0.85 | 0.55 | 0xffe6c4 / 0.8 | 0.45 |
+| golden | 1 | 0xff8a24 / 1.5 | 0xffa860 / 1.6 | 0.5 | 1.05 | 1.3 | 1 | 0xff8a40 / 0.8 | 0.5 |
+| dusk | 1 | 0xff4f78 / 1.1 | 0xa064c8 / 0.9 | 0.8 | 1 | 1 | 0.9 | 0xff5a8a / 0.8 | 0.7 |
+| night | 1 | 0x6f8cff / 0.5 | 0x1f40f0 / 0.45 | 0.35 | 0.8 | 0.6 | 0.45 | 0x2040ff / 0.7 | 0.6 |
+
+(Sun angle, yaw, ground, bg, sky gradient and blind colour are as in the light set, except the
+morning sky and bg, golden ground and bg tuned in the file.) Source of truth: `PRESETS` in
+`room/timeOfDay.js`.
+
+Mean colour of the canvas (headless Chromium, SwiftShader, `?quality=high`, snapshot items; `lum` is
+Rec. 709 on 0-255 sRGB, `hue` in degrees; the mean includes the lit lamp and TV, so it understates
+the wall colour):
+
+| shot | before lum / hue | after lum / hue |
+|---|---|---|
+| dark morning 1280 | 112.9 / 261 (lavender) | 138.5 / 281 (low sat 0.15, was 0.26) |
+| dark golden 1280 | 118.1 / 306 | 120.1 / 358 (orange-rose, was pink-violet) |
+| dark dusk 1280 | 73.8 / 271 | 88.6 / 288 |
+| dark night 1280 | 59.1 / 262 | 55.4 / 262 |
+| dark morning 400 | 110.2 / 238 | 128.8 / 243 |
+| dark golden 400 | 116.3 / 275 | 118.1 / 349 |
+| dark dusk 400 | 77.0 / 252 | 91.7 / 266 |
+| dark night 400 | 61.3 / 236 | 59.9 / 235 |
+| light morning 1280 | 146.6 / 302 | 146.5 / 302 (unchanged, within noise) |
+| light golden 1280 (after only) | n/a | 150.0 / 6 |
+
+Judgement (looked at the PNGs): dark morning now reads as a daylit, warm-white room (window bright,
+the TV and shelf lit neutral, no violet wash); the side wall stays blue-violet because the wall
+material is, in both themes (light morning shows the same wall), so the mean hue stays bluish while
+saturation halves. Golden is clearly orange (stripes, window, shelf); the shaded wall is still
+purple. Dusk reads rose and violet. Night reads deep blue with the lamp and TV as the warm and cool
+accents (its mean is nearly the old one: the lamp and TV dominate it, the room around them is bluer
+and the exposure lower). Every dark preset is darker than light's by `exp` and `hemiI * exp`
+(tested); dark morning 138 against light morning 147 in the screenshots. The 400 px canvas is a short
+strip (about 96 px high) in this layout, so the 400 px numbers are a thin crop and carry less weight
+than the 1280 px ones.
