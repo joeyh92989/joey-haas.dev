@@ -5,7 +5,7 @@ issue: 1257
 epic: 820
 kind: ui
 mode: auto
-pr: 1267 --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
+pr: 1267
 ---
 
 # 3D bedroom: per-theme time-of-day presets (#1257)
