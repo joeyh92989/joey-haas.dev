@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js'
+import { kitchen } from '../src/content/kitchen.js'
 import { NOT_FOUND_PATH, routePaths, sampleRecipe } from './routes.js'
 
 const THEMES = ['light', 'dark']
@@ -33,6 +34,7 @@ for (const theme of THEMES) {
     page,
     openRoute,
   }, testInfo) => {
+    test.skip(!kitchen.enabled, 'Kitchen is hidden (#1262)')
     const recipe = sampleRecipe()
     const { response, errors } = await openRoute(recipe.path, theme)
     expect(response.status()).toBeLessThan(400)
@@ -126,4 +128,18 @@ test('/stats chart does not scroll sideways on a phone', async ({
     clientWidth: node.clientWidth,
   }))
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
+})
+
+// Kitchen is hidden behind `kitchen.enabled` (#1262): its URL is the Not found
+// page, which says so in the heading and stays out of search.
+test('a hidden Kitchen answers with the Not found page', async ({
+  page,
+  openRoute,
+}) => {
+  test.skip(kitchen.enabled, 'Kitchen is live')
+  await openRoute('/kitchen', 'dark')
+  await expect(
+    page.getByRole('heading', { level: 1, name: /not found/i }),
+  ).toBeVisible()
+  await expect(page).toHaveTitle('Not found · Joey Haas')
 })

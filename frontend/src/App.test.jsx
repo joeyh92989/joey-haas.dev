@@ -6,6 +6,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
+import { kitchen } from './content/kitchen.js'
 import { countTitledRoutes } from './testing/countTitledRoutes.js'
 
 vi.mock('./lib/snapshot.js', () => ({ readSnapshot: vi.fn(async () => null) }))
@@ -146,12 +147,19 @@ const TITLES = [
   ['/colophon', 'Colophon · Joey Haas'],
   ['/stats', 'Stats · Joey Haas'],
   ['/daily', 'Daily game · My Shelf'],
-  ['/kitchen', 'Kitchen · Joey Haas'],
-  // A recipe at the slash form every link uses.
-  [
-    '/kitchen/cast-iron-skillet-cornbread/',
-    'Cast-Iron Skillet Cornbread · Kitchen · Joey Haas',
-  ],
+  // Kitchen is hidden behind `kitchen.enabled` (#1262): NotFound while off.
+  ...(kitchen.enabled
+    ? [
+        ['/kitchen', 'Kitchen · Joey Haas'],
+        [
+          '/kitchen/cast-iron-skillet-cornbread/',
+          'Cast-Iron Skillet Cornbread · Kitchen · Joey Haas',
+        ],
+      ]
+    : [
+        ['/kitchen', 'Not found · Joey Haas'],
+        ['/kitchen/cast-iron-skillet-cornbread/', 'Not found · Joey Haas'],
+      ]),
   ['/shelf/games', 'Games · My Shelf'],
   ['/shelf/3d', '3D shelf · My Shelf'],
   ['/nonsense-path', 'Not found · Joey Haas'],

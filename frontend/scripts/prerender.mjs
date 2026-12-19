@@ -36,6 +36,7 @@ import {
   spineFeed,
   withHCard,
 } from './prerender-lib.mjs'
+import { kitchen } from '../src/content/kitchen.js'
 import { spine } from '../src/content/spine.js'
 import { parseChangelog } from '../src/lib/changelog.js'
 import { validateRecipe } from '../src/lib/recipeSchema.js'
@@ -115,7 +116,8 @@ const routes = publicRoutes({
   items,
   comicIssues,
   lists,
-  recipes: await readRecipes(),
+  // Hidden Kitchen (#1262): no recipe heads or sitemap rows.
+  recipes: kitchen.enabled ? await readRecipes() : [],
   // An empty page stays routable but is noindex and out of the sitemap.
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })

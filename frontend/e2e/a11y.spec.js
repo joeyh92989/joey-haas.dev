@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from './fixtures.js'
+import { kitchen } from '../src/content/kitchen.js'
 import { KNOWN_A11Y } from './known-a11y.js'
 import {
   NOT_FOUND_PATH,
@@ -61,6 +62,7 @@ for (const theme of THEMES) {
     openRoute,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'desktop project only')
+    test.skip(!kitchen.enabled, 'Kitchen is hidden (#1262)')
     // The Cook mode chip's fill change is a colour transition: with reduced
     // motion it is instant, so axe never measures a half-way colour.
     await page.emulateMedia({ reducedMotion: 'reduce' })

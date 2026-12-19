@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { kitchen } from '../src/content/kitchen.js'
 import {
   ADMIN_ROUTES,
   LEGACY_PREFIX,
@@ -199,7 +200,7 @@ describe('publicRoutes', () => {
       '/colophon',
       '/stats',
       '/daily',
-      '/kitchen',
+      ...(kitchen.enabled ? ['/kitchen'] : []),
       `/shelf/${ITEM.id}`,
     ])
   })
@@ -259,7 +260,8 @@ describe('publicRoutes', () => {
 
   it('leaves out items without an id', () => {
     const bare = publicRoutes({ items: [{ title: 'No id' }] })
-    expect(bare).toHaveLength(19)
+    // One fewer while Kitchen is hidden (#1262).
+    expect(bare).toHaveLength(kitchen.enabled ? 19 : 18)
   })
 })
 
@@ -681,7 +683,8 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route', () => {
     const xml = sitemap(publicRoutes({ items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(19)
+    expect(xml.match(/<url>/g)).toHaveLength(kitchen.enabled ? 19 : 18)
+    expect(xml.includes('/kitchen')).toBe(kitchen.enabled)
     expect(xml).toContain('<loc>https://joey-haas.dev/about</loc>')
   })
 })

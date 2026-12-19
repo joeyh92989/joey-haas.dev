@@ -33,11 +33,15 @@ export function moreItems() {
       desc: 'One small game a day',
       underlinesMore: false,
     },
-    {
-      to: kitchen.path,
-      label: kitchen.title,
-      desc: 'Recipes I cook at home',
-    },
+    ...(kitchen.enabled
+      ? [
+          {
+            to: kitchen.path,
+            label: kitchen.title,
+            desc: 'Recipes I cook at home',
+          },
+        ]
+      : []),
     {
       to: '/colophon',
       label: 'Colophon',

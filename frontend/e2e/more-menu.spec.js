@@ -1,7 +1,8 @@
+import { kitchen } from '../src/content/kitchen.js'
 import { test, expect } from './fixtures.js'
 
 // The masthead's More (desktop) and the phone sheet's More group (#471):
-// Now, Stats, Daily game, Kitchen and Colophon are reachable from the menu.
+// Now, Stats, Daily game, Kitchen (while `kitchen.enabled`) and Colophon are reachable from the menu.
 
 test('More opens from the masthead and reaches Stats', async ({
   page,
@@ -29,8 +30,15 @@ test('Menu on a phone lists the More group', async ({
   await page.getByRole('button', { name: 'Menu' }).click()
   const group = page.getByRole('group', { name: 'More' })
   await expect(group).toBeVisible()
-  for (const name of ['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon']) {
-    await expect(group.getByRole('link', { name })).toBeVisible()
+  const names = ['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon']
+  for (const name of names) {
+    const link = group.getByRole('link', { name })
+    if (name === 'Kitchen' && !kitchen.enabled) {
+      // Hidden since #1262.
+      await expect(link).toHaveCount(0)
+    } else {
+      await expect(link).toBeVisible()
+    }
   }
   await group.getByRole('link', { name: 'Stats' }).click()
   await expect(page).toHaveURL(/\/stats\/?$/)

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { kitchen } from '../content/kitchen.js'
 import SiteFooter from './SiteFooter.jsx'
 
 function renderFooter(signedIn, extra = {}) {
@@ -23,10 +24,15 @@ describe('SiteFooter', () => {
       'href',
       '/now',
     )
-    expect(footer.getByRole('link', { name: 'Kitchen' })).toHaveAttribute(
-      'href',
-      '/kitchen',
-    )
+    if (kitchen.enabled) {
+      expect(footer.getByRole('link', { name: 'Kitchen' })).toHaveAttribute(
+        'href',
+        '/kitchen',
+      )
+    } else {
+      // Hidden since #1262.
+      expect(footer.queryByRole('link', { name: 'Kitchen' })).toBeNull()
+    }
     expect(footer.getByRole('link', { name: 'Colophon' })).toHaveAttribute(
       'href',
       '/colophon',
@@ -68,7 +74,9 @@ describe('SiteFooter', () => {
       .querySelector('.footer-credit')
     expect(within(credit).queryByRole('link', { name: 'Denver' })).toBeNull()
     expect(credit.textContent).toMatch(
-      /Daily game · Kitchen · Colophon · Stats$/,
+      kitchen.enabled
+        ? /Daily game · Kitchen · Colophon · Stats$/
+        : /Daily game · Colophon · Stats$/,
     )
   })
 })

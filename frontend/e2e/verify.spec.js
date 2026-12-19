@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test, expect } from './fixtures.js'
+import { kitchen } from '../src/content/kitchen.js'
 import { sampleRecipe } from './routes.js'
 
 const PHONE = { width: 400, height: 800 }
@@ -39,8 +40,7 @@ test.describe('tap targets at 400px (#276)', () => {
     '/shelf/comics',
     '/shelf/how',
     '/projects',
-    '/kitchen',
-    sampleRecipe().path,
+    ...(kitchen.enabled ? ['/kitchen', sampleRecipe().path] : []),
   ]
 
   for (const path of pages) {
@@ -86,6 +86,7 @@ test('Cook mode rows and Start over are at least 44px high at 400px (#1057)', as
   page,
   openRoute,
 }) => {
+  test.skip(!kitchen.enabled, 'Kitchen is hidden (#1262)')
   await page.setViewportSize(PHONE)
   await openRoute(sampleRecipe().path, 'dark')
   await page.getByRole('button', { name: 'Cook mode' }).click()

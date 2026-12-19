@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { kitchen } from '../content/kitchen.js'
 import { moreItems } from '../lib/navMore.js'
 import MoreMenu from './MoreMenu.jsx'
 
@@ -31,7 +32,13 @@ describe('MoreMenu', () => {
       within(panel())
         .getAllByRole('link')
         .map((link) => link.querySelector('.t').textContent),
-    ).toEqual(['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon'])
+    ).toEqual([
+      'Now',
+      'Stats',
+      'Daily game',
+      ...(kitchen.enabled ? ['Kitchen'] : []),
+      'Colophon',
+    ])
     fireEvent.click(button())
     expect(panel()).toHaveAttribute('hidden')
   })
@@ -78,14 +85,24 @@ describe('MoreMenu', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
-  it('underlines More and marks Kitchen on a recipe page under it', () => {
-    renderAt('/kitchen/cast-iron-skillet-cornbread/')
+  it('has no Kitchen row while Kitchen is hidden (#1262)', () => {
+    renderAt('/about')
     open()
-    expect(button()).toHaveClass('active')
-    expect(
-      within(panel()).getByRole('link', { name: /Kitchen/ }),
-    ).toHaveAttribute('aria-current', 'page')
+    const link = within(panel()).queryByRole('link', { name: /Kitchen/ })
+    expect(link !== null).toBe(kitchen.enabled)
   })
+
+  it.runIf(kitchen.enabled)(
+    'underlines More and marks Kitchen on a recipe page under it',
+    () => {
+      renderAt('/kitchen/cast-iron-skillet-cornbread/')
+      open()
+      expect(button()).toHaveClass('active')
+      expect(
+        within(panel()).getByRole('link', { name: /Kitchen/ }),
+      ).toHaveAttribute('aria-current', 'page')
+    },
+  )
 
   it('leaves More plain elsewhere', () => {
     renderAt('/about')
