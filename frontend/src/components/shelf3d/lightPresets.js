@@ -32,6 +32,6 @@ export function presetAt(hour) {
  * @param {string} preset One of `PRESET_NAMES`.
  * @returns {boolean}
  */
-export function lampDefault(preset) {
+export function lampOnFor(preset) {
   return preset !== 'morning'
 }

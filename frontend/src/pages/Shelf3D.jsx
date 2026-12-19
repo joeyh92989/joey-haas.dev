@@ -11,7 +11,7 @@ import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import ShelfStage from '../components/shelf3d/ShelfStage.jsx'
 import ShelfStageActions from '../components/shelf3d/ShelfStageActions.jsx'
 import ShelfTop from '../components/shelf3d/ShelfTop.jsx'
-import { lampDefault } from '../components/shelf3d/lightPresets.js'
+import { lampOnFor } from '../components/shelf3d/lightPresets.js'
 import { useRoomLight } from '../components/shelf3d/useRoomLight.js'
 import { STAGE_ID, useShelfBody } from '../components/shelf3d/useShelfBody.js'
 import { cn } from '../lib/utils.js'
@@ -87,7 +87,7 @@ export default function Shelf3D() {
   const [lampOverride, setLampOverride] = useState(readLampOverride)
   const lampOn =
     lampOverride ??
-    (quality.themeLight ? theme === 'dark' : lampDefault(roomLight.preset))
+    (quality.themeLight ? theme === 'dark' : lampOnFor(roomLight.preset))
   const onLamp = useCallback(() => {
     setLampOverride(!lampOn)
     writeShelfPref(LAMP_KEY, lampOn ? 'off' : 'on')

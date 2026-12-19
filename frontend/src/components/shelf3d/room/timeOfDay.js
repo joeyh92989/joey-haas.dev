@@ -56,7 +56,6 @@ export const PRESETS = {
       blind: 0xfff4dc,
       blindI: 0.55,
       fill: 0xffe6c4,
-
       fillM: 0.8,
       tvM: 0.45,
     },
@@ -95,7 +94,6 @@ export const PRESETS = {
       blind: 0xffa850,
       blindI: 1,
       fill: 0xff8a40,
-
       fillM: 0.8,
       tvM: 0.5,
     },
@@ -134,7 +132,6 @@ export const PRESETS = {
       blind: 0xd0608a,
       blindI: 0.9,
       fill: 0xff5a8a,
-
       fillM: 0.8,
       tvM: 0.7,
     },
@@ -173,7 +170,6 @@ export const PRESETS = {
       blind: 0x2f48c8,
       blindI: 0.45,
       fill: 0x2040ff,
-
       fillM: 0.7,
       tvM: 0.6,
     },

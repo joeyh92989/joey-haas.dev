@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   LIGHT_CHOICES,
   PRESET_NAMES,
-  lampDefault,
+  lampOnFor,
   presetAt,
 } from './lightPresets.js'
 
@@ -28,13 +28,13 @@ describe('presetAt (#856)', () => {
   })
 })
 
-describe('lampDefault (#1257)', () => {
+describe('lampOnFor (#1257)', () => {
   it.each([
     ['morning', false],
     ['golden', true],
     ['dusk', true],
     ['night', true],
   ])('the lamp is %s -> %s until switched', (preset, on) => {
-    expect(lampDefault(preset)).toBe(on)
+    expect(lampOnFor(preset)).toBe(on)
   })
 })

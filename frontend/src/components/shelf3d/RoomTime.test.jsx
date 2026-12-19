@@ -72,6 +72,36 @@ describe('RoomTime', () => {
     expect(sky.material.color.r).toBeCloseTo(want.skyI)
   })
 
+  it('scales the motion-written TV light instead of replacing it (#1257)', () => {
+    const flicker = 0.7
+    // Light: no tvM, so the flickered, dimmed value motion wrote is kept.
+    const light = render(
+      <RoomTime theme="light" light="morning" still={false} />,
+    )
+    const lightTheme = THEMES.light
+    const tvLight = state.scene.getObjectByName('tv')
+    const motionLight = lightTheme.tvI * flicker * 0.6
+    tvLight.intensity = motionLight
+    tick(0.016, 3)
+    expect(tvLight.intensity).toBeCloseTo(motionLight)
+    light.unmount()
+  })
+
+  it('applies the dark preset TV factor on top of the flicker (#1257)', () => {
+    render(<RoomTime theme="dark" light="morning" still={false} />)
+    const tv = state.scene.getObjectByName('tv')
+    const ratio =
+      lookFor(THEMES.dark, PRESETS.morning, 'dark').tvI / THEMES.dark.tvI
+    for (const motion of [THEMES.dark.tvI * 0.7 * 0.6, THEMES.dark.tvI * 1.1]) {
+      tv.intensity = motion
+      tick(0.016, 3)
+      expect(tv.intensity).toBeCloseTo(motion * ratio)
+      // A frame motion did not rewrite does not compound the factor.
+      tick(0.016, 3)
+      expect(tv.intensity).toBeCloseTo(motion * ratio)
+    }
+  })
+
   it('writes the fill light, and a theme flip rewrites the look', () => {
     const { rerender } = render(<RoomTime theme="dark" light="morning" still />)
     tick(0.016, 3)

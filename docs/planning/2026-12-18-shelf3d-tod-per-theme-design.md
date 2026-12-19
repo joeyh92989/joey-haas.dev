@@ -46,7 +46,7 @@ keeping a lower exposure than the light theme's same preset.
 - **Lamp.** The lamp's default (until the visitor switches it, stored `shelf.public.room.lamp`)
   follows the preset instead of the theme: on for golden, dusk and night, off for morning. An
   explicit stored choice still wins. In the current code the default is `theme === 'dark'`
-  (`pages/Shelf3D.jsx`). A pure helper `lampDefault(preset)` in `lightPresets.js` (three-free).
+  (`pages/Shelf3D.jsx`). A pure helper `lampOnFor(preset)` in `lightPresets.js` (three-free).
 - **Context loss.** When the canvas reports a lost context (`RoomScene`/`ShelfErrorBoundary` path;
   the implementer finds how the page already learns this), the Light row is not rendered, same as
   the lamp control.
@@ -61,7 +61,7 @@ assert luminance and that blue-over-red dominance of the lavender is gone), `Roo
 theme), `RoomScene.jsx` if the theme must pass, `room/README.md`, `docs/design-system.md` if it
 describes presets. Acceptance: tests, plus screenshots recorded in the plan.
 
-**Task 2 (Sonnet, after Task 1):** `lightPresets.js` (+test) `lampDefault`, `pages/Shelf3D.jsx`
+**Task 2 (Sonnet, after Task 1):** `lightPresets.js` (+test) `lampOnFor`, `pages/Shelf3D.jsx`
 (+ `Shelf3DLight.test.jsx` or the lamp test), `LightControl.jsx` (+test), context-loss hiding,
 `content/shelf3d.js` only if wording changes, `components/shelf3d/README.md`,
 `frontend/changelog.md` (2026-12-18 or newest heading, one bullet). Each fix gets a failing test
@@ -135,6 +135,6 @@ than the 1280 px ones.
 
 ## Task 2 done
 
-- `lampDefault(preset)` in `lightPresets.js` (off for morning, on otherwise) replaces `theme === 'dark'` in `pages/Shelf3D.jsx`; with `?light=theme` (no preset) the lamp still follows the theme. A stored on/off wins; the toggle flips the effective value. `RoomScene`'s own `tokens.theme` fallback only applies when `lampOn` is absent, which the page never does.
+- `lampOnFor(preset)` in `lightPresets.js` (off for morning, on otherwise) replaces `theme === 'dark'` in `pages/Shelf3D.jsx`; with `?light=theme` (no preset) the lamp still follows the theme. A stored on/off wins; the toggle flips the effective value. `RoomScene`'s own `tokens.theme` fallback only applies when `lampOn` is absent, which the page never does.
 - Context loss: `RoomScene` gets an `onLost` prop (called from its `webglcontextlost` listener, through `ShelfStage`); the page keeps `lost` and drops the Light row, as the lamp toggle already vanished with the scene's reload line.
 - Live region: the defect was two sources of the same text. The visible caption was read in browse mode and the sr-only live region carried the same line from the first render. Now the caption is `aria-hidden`, the live region starts empty and is set only when the line changes after mount (ref-compared, StrictMode-safe).
