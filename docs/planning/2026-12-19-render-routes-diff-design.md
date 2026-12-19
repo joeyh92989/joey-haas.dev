@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1274
 issue: 1271
 epic: 366
 kind: tooling + doc

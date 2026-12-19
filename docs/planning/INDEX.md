@@ -6,7 +6,6 @@
 |---|---|---|---|---|---|
 | 2026-12-19 | [Replace the About photo (#1263)](2026-12-19-about-photo-design.md) | design | active | #1263 | #366 |
 | 2026-12-19 | [Hide Kitchen until it has real recipes (#1262)](2026-12-19-hide-kitchen-design.md) | design | active | #1262 | #366 |
-| 2026-12-19 | [Check live Render routes against render.yaml (#1271)](2026-12-19-render-routes-diff-design.md) | plan | active | #1271 | #366 |
 | 2026-12-18 | [Closet cutouts: follow-ups from #851/#852 (#1253)](2026-12-18-cutout-followups-design.md) | plan | active | #1253 | #816 |
 | 2026-12-18 | [3D bedroom: time-of-day lighting (#856)](2026-12-18-shelf3d-time-of-day-design.md) | design | active | #856 | #820 |
 | 2026-12-17 | [Spike card: time-of-day light for the 3D bedroom, measured on a phone (#853)](2026-12-17-shelf3d-time-of-day-spike-card.md) | spike-card | planned | #853 | #820 |
@@ -48,6 +47,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
+| 2026-12-19 | [Check live Render routes against render.yaml (#1271)](2026-12-19-render-routes-diff-design.md) | plan | done | #1271 | #366 |
 | 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | done | #1200, #1201 | #366 |
 | 2026-12-16 | [CI: Install Chromium survives a 403 from the Microsoft apt source](2026-12-16-ci-apt-403-design.md) | design | done | #1172 | #366 |
 | 2026-12-15 | [3D shelf phone e2e: "no case answered a tap" (#1149)](2026-12-15-3d-tap-flake-design.md) | design | done | #1149 | #366 |
