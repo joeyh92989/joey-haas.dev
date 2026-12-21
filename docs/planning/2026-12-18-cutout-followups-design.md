@@ -133,3 +133,22 @@ consistent with thresholds that are too loose, so "no change" is not "validated"
 Item 4 stays open. Re-check once a few `rejected` rows exist or when Joey has looked at the ready cutouts in the
 garment page: read `cutout.last_run` and eyeball the ready and rejected previews. Cheap follow-up if wanted: log the
 foreground fraction and part counts for accepted cutouts in `scripts/cutouts.py` so the next check has numbers.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1260 merged as 78b04969). Model: gemini-4-neon-high. Conversation: dd7e1e44-dcbe-4be7-adf0-a6dc9efc7a64 (batched: PRs #1234, #1246, #1260). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `_backfill_luma` loads up to 50 cutout blobs at once, and an unmeasurable row can hold a slot every night | Important (Gemini); Minor (verified: cutouts are small WebPs; starving the cap needs 50 such rows) | noted |
+| 2 | `restamp_images` rewrites a URL only when the rendition changes, so a replaced photo keeps its old `?v=` | Important (Gemini); Minor (verified: the code comment says so on purpose; private one-day cache) | noted |
+| 3 | `PhotoState(str)` hides `luma` from the type checker | Important (Gemini); Minor (verified) | noted |
+| 4 | Migration 0051 has no `[0, 1]` bound on `cutout_luma` | Important (Gemini); Minor (verified: the writer computes it) | noted |
+| 5 | Luma is computed on the event loop under the row lock | Important (Gemini); Minor (verified: job-token caller only) | noted |
+| 6 | The backfill count is not logged | Minor | noted |
+| 7 | The plan claims smoke pins `?variant=cutout`; it does not | Minor | noted |
+| 8 | Gate thresholds cannot be checked from accepted-cutout logs | Minor | noted |
+| 9 | `wardrobe/__init__.py` docstring is stale | Minor | noted |
+| 10 | A dead setup line in one test | Minor | noted |
+
+Bugs filed: none.

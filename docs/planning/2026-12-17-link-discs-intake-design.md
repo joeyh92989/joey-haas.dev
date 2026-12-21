@@ -82,3 +82,18 @@ None. No schema change; the tables exist (migration 0045).
    public change), noted here.
 5. Gates: targeted pytest, `ruff check`, `ruff format --check`, type check the repo uses; final Opus
    review; PR; CI.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1228 merged as ebfbb266). Model: gemini-4-neon-high. Conversation: 9751f53f-5c74-4fd3-8ff6-03baa39c9a83 (batched: PRs #1228, #1237, #1254). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `tmdb_movie_id` ignores `owned_format`: a want-list (`none`) movie is linked as a disc, claims the title's `item_id`, and (with #1237) a private want-list row can turn public | Important | accepted: confirmed in `watch_log.py` (`tmdb_movie_id`, `link_new_items`); bug issue #1277 |
+| 2 | `int(external_id)` is unbounded: `0` or a value over 2147483647 reaches a 32-bit column (500) | Important (Gemini); Minor (verified: admin-only malformed input) | noted |
+| 3 | A film logged on the UTC day, then its disc added the same Denver evening, can 422 (`has not happened yet`) | Important (Gemini); Minor (verified: narrow window, fails closed with a message) | noted |
+| 4 | `POST /api/items` (the admin single form) never links | Important | rejected: out of scope; #1065 names intake and bulk, and the manual link covers the rest |
+| 5 | Enrichment after commit does not backfill the new title's year and poster | Important (Gemini); Minor (verified) | noted |
+| 6 | No HTTP test for sitting-commit linking or rollback | Minor | noted |
+
+Bugs filed: #1277 (finding 1).

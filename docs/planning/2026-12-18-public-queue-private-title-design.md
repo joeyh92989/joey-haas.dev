@@ -43,3 +43,19 @@ lock also blocks it.
 No migration. Smoke: `scripts/smoke.sh`; `/api/public/queue` 200 shape unchanged.
 
 Gemini plan gate: OWED (quota, until 2026-12-21); logged in `~/.claude/docs/planning/gemini-owed.md`.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1261 merged as e8d94971; batched with PR #1259). Model: gemini-4-neon-high. Conversation: 65dad71b-186b-4663-9dc9-c21253831712. Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | No test pins the `media_type` predicate of `_TITLE_MATCH` (a movie and a show can share a TMDB id) | Important (Gemini); Minor (verified: the predicate is in `public/queue.py:50-57`, the gap is a test) | noted |
+| 2 | `backend/CLAUDE.md` and `backend/README.md` still state the pre-#1261 rule | Important (Gemini); Minor (verified, doc) | noted |
+| 3 | The diary-parity test only covers linked slots, not the key-match path | Important (Gemini); Minor (verified, test gap) | noted |
+| 4 | The `OR` outer join is over-built; the admin join uses the key alone | Important (Gemini); not verified (the planner claim is a guess) | rejected: both arms are needed, a slot with a `title_id` and one without are both live shapes; no measured cost |
+| 5 | The plan misdescribes carry slots as previously visible while open | Minor | noted |
+| 6 | The 409-while-swap test never calls `/swap` | Minor | noted |
+| 7 | The `_slot` test helper has two unguarded combinations | Minor | noted |
+
+Bugs filed: none.

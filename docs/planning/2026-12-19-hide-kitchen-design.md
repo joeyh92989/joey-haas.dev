@@ -74,3 +74,22 @@ the shell title, not `Kitchen · Joey Haas`.
 - Targeted vitest, lint, typecheck, knip pre-push; the full suite is CI's.
 
 Gemini plan gate: OWED (quota)
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1268 merged as a253f148). Model: gemini-4-neon-high. Conversation: d4c48db2-0211-4575-9324-8c252a1fb815 (batched: PRs #1231, #1268, #1274). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed. All are CI, deploy-script or docs quality; none is a production fault today.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Removing the `/kitchen` rewrite from `render.yaml` left a live Render route that served empty 200s until it was deleted by hand | Critical (Gemini); not a live fault (the route is deleted, and this incident is why PR #1274 exists) | noted: add a line to the re-enable note that flipping the flag back needs the live route checked with `render-routes-diff.sh` |
+| 2 | Hidden `/kitchen` pages answer 200 with Home's head and only a client-side `noindex` | Important (Gemini); Minor (SEO) | noted |
+| 3 | `smoke.sh` treats an unreadable `kitchen.js` flag as hidden and skips recipe pages | Important (Gemini); Minor | noted |
+| 4 | `/kitchen` and `/kitchen/<slug>` beacons still count and show in public stats | Important | accepted: same gap as bug #1280 (the public stats filter); added there |
+| 5 | No CI test that prerender omits Kitchen pages and sitemap entries when hidden | Important (Gemini); Minor | noted |
+| 6 | The re-enable checklist omits baselines and `design-system.md` | Minor | noted |
+| 7 | Seed recipes are still in the Stats bundle | Minor | noted |
+| 8 | The e2e test does not assert `noindex` or a recipe path | Minor | noted |
+| 9 | A published changelog entry was edited | Minor | noted |
+| 10 | The plan's frontmatter says `active` with no `pr` | Minor | noted |
+
+Bugs filed: none new; finding 4 is covered by #1280.

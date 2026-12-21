@@ -61,3 +61,21 @@ the forecast said on night N, so the threshold (`closet.weather_moved`) cannot b
 ## Smoke check
 
 None: no route or title change.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1232 merged as f94d2be0). Model: gemini-4-neon-high. Conversation: cda26eb6-3dad-4450-a309-542e220a9d26 (batched: PRs #1151, #1232). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed. Both migrations (0046, 0047) only create tables; no finding concerns data loss or a migration fault.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `replay_forecast_history.py` loads 21 days but `replay()` anchors one 7-day window on the first snapshot, so later nights print "outside plan window" | Important (Gemini); Minor (verified in `forecast_replay.py` and the script: a dev analysis tool, no production effect) | noted |
+| 2 | Several snapshots on one Denver night distort the replay | Important (Gemini); Minor (verified, same tool) | noted |
+| 3 | Day 7's arrival from normals to a real forecast counts as drift | Important (Gemini); Minor (verified, same tool) | noted |
+| 4 | `replay()` takes one `bike` flag for all seven days | Important (Gemini); Minor (verified, same tool) | noted |
+| 5 | The script has no DB-level test and a path-dependent import | Important (Gemini); Minor (verified) | noted |
+| 6 | `replay()` does not sort its input | Minor | noted |
+| 7 | Two clocks for `weather_snapshots` insert and prune | Minor | noted |
+| 8 | `gridpoint` is stored and never read; no id tie-breaker | Minor | noted |
+| 9 | The planned `backend/README.md` note is missing | Minor | noted |
+
+Bugs filed: none.

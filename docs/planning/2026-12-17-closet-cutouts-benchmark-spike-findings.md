@@ -110,3 +110,20 @@ good enough, and do you want the light chip behind dark garments on the dark the
 
 - Second opinion from Gemini is owed (quota exhausted until 2026-12-21); queued in
   `~/.claude/docs/planning/gemini-owed.md` for the card and for these findings.
+
+## Second opinion
+
+Gate: spike findings (catch-up 2026-12-21, Joey approved). Model: gemini-4-carbon-medium. Conversation: b9cff7dd-ca76-4008-a520-5df780881aa8 (one call covering #849 and #853). Verdict: fix first. No denied actions. The cutout step has shipped (#850, #851, #1253), so each finding was checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Renders were judged on `--surface`; garment tiles use `--sunken` (`--muted` is `var(--sunken)`, `#232322` dark) | Critical (Gemini); Important (verified: true) | noted: the dark-chip decision moved to a measured `cutout_luma` in #1253; no separate change |
+| 2 | D3 `largest part >= 0.85` rejects a separated pair of shoes that `parts <= 4` allows | Critical (Gemini); Important (verified in `scripts/cutouts.py` `gate`; fails safe) | accepted: bug issue #1281 |
+| 3 | Only 3 of 20 sheets were inspected; white-on-white garments were not sampled | Important | noted: rejections are logged and a rejected photo keeps its plain image |
+| 4 | White-matte decontamination of the `u2net` fringe was not weighed before BiRefNet | Important (Gemini); Minor | noted |
+| 5 | The D4 luminance rule left its colour space undefined | Important (Gemini); Minor (measured luma replaced it) | noted |
+| 6 | Output WebP size and thumb resize memory were not measured | Important (Gemini); Minor | noted |
+| 7 | Transitive dependencies and weights are not pinned in `nightly.yml` | Important (Gemini); Minor | noted: the token-in-install half is bug #1279 |
+| 8 | Direct DB credential on a throwaway branch in a public repo; model-weight licence terms unchecked | Minor | noted |
+
+Bugs filed: #1281 (finding 2).
