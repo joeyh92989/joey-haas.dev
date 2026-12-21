@@ -111,3 +111,25 @@ PR 1 (backend): items 1, 2, 3-backend built. Findings while building:
 - Item 3: see section above (rejected keeps bytes, `variant=preview`).
 - Snapshot-built tiles carry `cutout_luma` null (snapshot unchanged); stored plans get it on read via `restamp_images`.
 - Item 4: left open (see above).
+
+### Item 4 check, 2026-12-21 (my call: keep thresholds, item stays open)
+
+Evidence, from the `Nightly` job logs (the `summary:` line of `scripts/cutouts.py`); the admin-only
+`GET /api/closet/status` (`cutout.last_run`) and the rejected previews were not read (no admin session, and no secret
+to fetch one):
+
+| Run | Date | ready | rejected | failed | skipped | remaining |
+|---|---|---|---|---|---|---|
+| 50446707266 | 2026-12-19 | 25 | 0 | 0 | 0 | 25 |
+| 50583079007 | 2026-12-20 | 25 | 0 | 0 | 0 | 0 |
+| 50735804334 | 2026-12-21 | 0 | 0 | 0 | 0 | 0 |
+
+50 cutouts over two productive nights: 0 rejected, 0 failed, queue drained. Decision with numbers: the gate (foreground
+8-85%, parts, largest part 85%) rejected 0 of 50, so there is no false reject to fix. The other half, false accepts
+(a bad cutout that passed), cannot be judged from these logs: the runner logs a reason only for a rejection, not the
+gate metrics of an accepted cutout, and the previews need an admin session. A 0% reject rate on 50 garments is also
+consistent with thresholds that are too loose, so "no change" is not "validated". Thresholds stay as they are.
+
+Item 4 stays open. Re-check once a few `rejected` rows exist or when Joey has looked at the ready cutouts in the
+garment page: read `cutout.last_run` and eyeball the ready and rejected previews. Cheap follow-up if wanted: log the
+foreground fraction and part counts for accepted cutouts in `scripts/cutouts.py` so the next check has numbers.
