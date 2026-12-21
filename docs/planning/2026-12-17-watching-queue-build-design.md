@@ -83,7 +83,19 @@ Gemini plan gate owed (quota), logged in `~/.claude/docs/planning/gemini-owed.md
 
 ### Catch-up review, 2026-12-21
 
-Gate: final review (catch-up 2026-12-21). Not run yet. Attempt 1 (conversation 5d494c5c-586e-4be6-b0a2-98056a3db948, batched: PRs #1245, #1247, #1239) ended exit 3: the model's turn stopped on a denied shell `for` loop, so there is no review. The retry waits on the five-hour quota (26%, under the 30% floor, resets 2026-12-21T19:38Z). Still open on the owed list.
+Gate: final review (catch-up 2026-12-21, batched with PRs #1245, #1247, #1239). Model: gemini-4-neon-high. Conversation: 9d1531bd-ffa9-4cdd-a047-6eeea4611984. Verdict: fix first. No denied actions. Gemini could not run pytest, alembic or reach TMDB, so migration behavior and live movie discover were not checked. Dispositions were verified by reading main (a2218df5); nothing was reverted or fixed in this run.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Taste profile is always empty: `WatchTitle.snapshot` is never written, so log titles have no facets | Critical (Gemini) | accepted: bug #1283 (not auth, secrets or data exposure) |
+| `classify` reads runtime and season counts from `WatchTitle.snapshot` only, so carry-over films take 120 minutes and shows never roll seasons | Critical (Gemini) | accepted: same root cause, bug #1283 |
+| `nightly.yml` `has("skipped")` check runs before `.ok == false`, so `skipped: null` would misclassify | Important (Gemini) | rejected: both job routes use `response_model_exclude_none`, so `skipped` is a string or absent |
+| Stray `\|` splits the nightly row of `.github/workflows/README.md` into 4 columns | Important (Gemini), Minor (checked) | noted: the row has 5 pipes where 4 are expected; rendering only |
+| `pack` lets a 1-slot new pick go ahead of a waiting 2-slot carry-over | Important (Gemini) | rejected: `pack`'s docstring says a carry-over that no longer fits waits |
+| `build_queue` answers 502 for any exception | Important (Gemini), Minor (checked) | noted: the body says the old queue stays; nightly treats it as a warning either way |
+| Migration 0050 lacks range CHECKs; test misses the status CHECK and `ON DELETE SET NULL` | Important (Gemini), Minor (checked) | noted |
+| Double load of titles and watches; `by_id` rebuilt per media type; `bool` accepted as year | Minor | noted |
+| Comment drift in `nightly.yml` and the plan doc's `JOB_ROUTES` path | Minor | noted |
 
 ## As built (deviations and calls)
 

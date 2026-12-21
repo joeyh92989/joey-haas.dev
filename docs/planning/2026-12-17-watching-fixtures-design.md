@@ -48,4 +48,13 @@ The other Watching stories (epic #933).
 
 ## Second opinion
 
-Gate: final review (catch-up 2026-12-21). Not run yet. Attempt 1 (conversation 5d494c5c-586e-4be6-b0a2-98056a3db948, batched: PRs #1245, #1247, #1239) ended exit 3: the model's turn stopped on a denied shell `for` loop, so there is no review. The retry waits on the five-hour quota (26%, under the 30% floor, resets 2026-12-21T19:38Z). Still open on the owed list.
+Gate: final review (catch-up 2026-12-21, batched with PRs #1245, #1247, #1239). Model: gemini-4-neon-high. Conversation: 9d1531bd-ffa9-4cdd-a047-6eeea4611984. Verdict: fix first. No denied actions. Gemini could not run pytest, alembic or reach TMDB, so migration behavior and live movie discover were not checked. Dispositions were verified by reading main (a2218df5); nothing was reverted or fixed in this run.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Recorder never records `/discover/movie`, omits `include_adult`, `sort_by`, `page`, and uses the wrong TV detail params | Important | accepted: bug #1284 |
+| Add-on test filter `"Channel" in n` misses lowercase `... Apple TV channel` names | Important (Gemini), Minor (checked) | noted: the assertion still holds for the base ids; two names affected |
+| `SERVICE_NAMES` lacks TMDB's `Apple TV`, so no Apple discover fixture is recorded | Important | accepted: bug #1284 |
+| Token loading ignores `os.environ`, prints failures to stdout; token never in a fixture (24 files scanned, none leaked) | Important (Gemini), Minor (checked) | noted: the error text already masks the token; no secret exposure found |
+| `backend/sources/README.md` misdescribes the Last of Us flatrate entry | Minor | noted |
+| Fixture bloat (Dune duplicates `tmdb_movie.json`), private `_get` use, plan doc frontmatter | Minor | noted |
