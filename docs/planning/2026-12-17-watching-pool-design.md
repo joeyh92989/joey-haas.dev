@@ -82,4 +82,15 @@ and its README, `backend/README.md`, `backend/CLAUDE.md`, `backend/sources/READM
 
 ## Second opinion
 
-Gate: final review (catch-up 2026-12-21). Not run yet. Attempt 1 (conversation 5d494c5c-586e-4be6-b0a2-98056a3db948, batched: PRs #1245, #1247, #1239) ended exit 3: the model's turn stopped on a denied shell `for` loop, so there is no review. The retry waits on the five-hour quota (26%, under the 30% floor, resets 2026-12-21T19:38Z). Still open on the owed list.
+Gate: final review (catch-up 2026-12-21, batched with PRs #1245, #1247, #1239). Model: gemini-4-neon-high. Conversation: 9d1531bd-ffa9-4cdd-a047-6eeea4611984. Verdict: fix first. No denied actions. Gemini could not run pytest, alembic or reach TMDB, so migration behavior and live movie discover were not checked. Dispositions were verified by reading main (a2218df5); nothing was reverted or fixed in this run.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| `build_pool` leaves `replace_pool` unguarded (500 on a DB failure) and returns `str(error)` in the 502 detail | Important (Gemini), Minor (checked) | noted: a DB failure should be a 500; the detail is job-token only; nightly treats any non-200 as a warning |
+| `_get` retries 429/5xx but not timeouts; the retry adds up to 15 s to interactive search | Important (Gemini), Minor (checked) | noted: bounded and intended |
+| `DETAIL_DEADLINE` does not cover discover (worst case over the 600 s job timeout) | Important (Gemini), Minor (checked) | noted: needs 30 consecutive slow, rate-limited calls; any discover failure aborts the build |
+| `build_rows` merges the stored snapshot first, so stale keys persist and a 30-day-old `community_score` shadows discover | Important (Gemini), Minor (checked) | noted: the 30-day detail refresh is the design |
+| Season fallback in `fetch_tv` can double calls; a `SourceError` drops that show's detail | Important (Gemini), Minor (checked) | noted: failure skips one title and counts toward `DETAIL_FAILURE_LIMIT`; capped by `DETAIL_CAP` |
+| Movie discover parsing unverified against a real response (re-keyed TV fixture) | Important | accepted: bug #1284 |
+| Dead `if not candidates` check; `setdefault` keeps the first service's snapshot | Minor | noted |
+| Migration 0049 has no CHECKs on `tmdb_id`, JSONB shape | Minor | noted: only `watching_pool.py` writes the table |
