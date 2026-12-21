@@ -66,3 +66,20 @@ Gate: final review (high-risk B-tier: public beacon). Second opinion: skipped (q
 | Finding | Severity | Disposition |
 |---|---|---|
 | none (review did not run) | - | - |
+
+### Catch-up review, 2026-12-21
+
+Gate: final review (catch-up 2026-12-21, PR #1199 merged as 56a53272). Model: gemini-4-neon-high. Conversation: 36eb2749-8bde-4e36-b42e-914f4f35b4fd (batched: PRs #1197, #1199). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `public_path_filter` checks item pages only, so `/shelf/lists/<slug>` and `/kitchen/<slug>` reach the public top pages whatever their visibility (pre-existing, a move-only PR) | Important | accepted: confirmed in `analytics/routes.py` and `analytics/domain.py`; bug issue #1280 |
+| 2 | `get_deps` names the deleted `analytics_routes.install` | Important (Gemini); Minor (verified: an error string) | noted |
+| 3 | The domain purity test checks direct imports only | Important (Gemini); Minor (verified) | noted |
+| 4 | `client_ip` trusts `CF-Connecting-IP` and `True-Client-IP` unverified | Important (Gemini); Minor (verified: the docstring states the assumption; a bypass only lifts a per-IP cap that a 5,000 a day site cap still bounds) | noted: worth one check of Render's edge headers when next there |
+| 5 | `track()` needs `SessionMiddleware` and the cache layer is untested in the committed suite | Important (Gemini); Minor (verified) | noted |
+| 6 | `install()` mounts the admin router only, so public test apps mount admin routes | Minor | noted |
+| 7 | Unused re-export; `rollup_day` is test-only; not in pyright strict | Minor | noted |
+| 8 | Stale docstrings and logger name | Minor | noted |
+
+Bugs filed: #1280 (finding 1).

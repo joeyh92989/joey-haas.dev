@@ -73,3 +73,21 @@ pinned title changes.
 ## Second opinion
 
 Gemini plan gate owed (quota), logged in `~/.claude/docs/planning/gemini-owed.md`.
+
+### Catch-up review, 2026-12-21
+
+Gate: final review (catch-up 2026-12-21, PR #1254 merged as d9ac3313). Model: gemini-4-neon-high. Conversation: 9751f53f-5c74-4fd3-8ff6-03baa39c9a83 (batched: PRs #1228, #1237, #1254). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | A private TMDB movie item with no log title still lets a matching new or open slot show publicly; the plan predates #1258 | Important (Gemini); Minor (verified: the queue shows title, year and poster only, and reveals no ownership) | noted; the #1258 half is already fixed on main (PR #1261) |
+| 2 | Public copy says "Monday night"; the job runs Sunday evening in Denver (00:17 UTC Monday) | Important (Gemini); Minor (verified, copy) | noted: copy fix to queue |
+| 3 | `smoke.sh` uses a grep denylist and lacks 401 checks for the admin queue routes | Important (Gemini); Minor (verified) | noted |
+| 4 | A hidden title stays in the public cache for up to 6 minutes | Important (Gemini); Minor (verified: the same cache as every public route) | noted |
+| 5 | `isinstance(year, int)` accepts `bool` | Minor | noted |
+| 6 | API and UI disagree on blank titles and non-http poster URLs | Minor | noted |
+| 7 | Tests skip real recheck snapshots and key pinning | Minor | noted |
+| 8 | Letter-tile fallback is case-sensitive and has no image error fallback | Minor | noted |
+| 9 | The credit line shows for carry-only queues; plan names stale paths | Minor | noted |
+
+Bugs filed: none.

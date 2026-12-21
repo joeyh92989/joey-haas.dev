@@ -55,3 +55,18 @@ None.
 3. Gates: targeted pytest (test_watch_link_intake, test_bulk_link_cost, test_items_bulk,
    test_intake_commit, test_watch_log), ruff check and format, pyright; the statement count in
    test_bulk_link_cost must not grow.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1237 merged as d1200708). Model: gemini-4-neon-high. Conversation: 9751f53f-5c74-4fd3-8ff6-03baa39c9a83 (batched: PRs #1228, #1237, #1254). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Making the disc public publishes the physical item on `/api/public/items`, `/stats`, `/next` and the item page, not just the diary fields | Critical (Gemini) | rejected: this is Joey's decision of 2026-12-17 (#1236, "the disc takes the title's visibility"); the existing model already hides a public title whose linked disc is private (`public/watched.py` `_VISIBLE`, #1153), so a public film needs a public disc. Consequence kept visible here: an inherited disc appears on the public shelf |
+| 2 | An explicit `is_public: false` on `/bulk` is overridden silently; the want-list case widens it | Important | accepted in part: the want-list case is bug #1277; the override is the decision above, noted |
+| 3 | No test reads a public route after inheritance | Important (Gemini); Minor (verified) | noted |
+| 4 | A flush per inherited title raises the statement count (ceiling moved to 9) against the plan's gate | Important (Gemini); Minor (verified, admin bulk only) | noted |
+| 5 | Linking does not call `on_visibility_change`, so the public cache and summary cache lag up to about 6 minutes | Minor | noted |
+| 6 | No test for sitting commit or a second private disc | Minor | noted |
+
+Bugs filed: #1277 (finding 2, want-list part).

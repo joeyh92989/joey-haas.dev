@@ -63,3 +63,22 @@ No migration. Smoke check: `scripts/smoke.sh` (167/0 expected); admin queue rout
 unchanged for private titles.
 
 Gemini plan gate: OWED (quota, exhausted until 2026-12-21); logged in `~/.claude/docs/planning/gemini-owed.md`.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1259 merged as d14cccb6; batched with PR #1261). Model: gemini-4-neon-high. Conversation: 65dad71b-186b-4663-9dc9-c21253831712. Verdict: fix first. No denied actions. Findings checked against main; nothing was changed. Every finding is admin-only UI, test or doc quality; none changes what a public route returns.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `EntryOut` omits `hidden_by_item`, so the queue row can read Public for a title hidden by a private disc | Important (Gemini); Minor (verified, admin display only) | noted |
+| 2 | `watched` with every episode already logged skips the future-date check and drops the note | Important (Gemini); Minor (verified, admin only, no data lost) | noted |
+| 3 | The plan's `_planned_episodes` rationale is wrong (the film log is film-only) | Important (Gemini); Minor (verified, doc) | noted |
+| 4 | `watched`, `stopped` and `skip` do not take the queue lock a build holds | Important (Gemini); Minor (verified: the window is the weekly job's few seconds, one admin action) | noted |
+| 5 | `swap` reaches `app.state.watching_queue` across routers, against ADR 0012 | Important (Gemini); Minor (verified) | noted |
+| 6 | The e2e fixture never renders `TitleVisibility` | Important (Gemini); Minor (verified, test gap) | noted |
+| 7 | A 409 from the title PATCH reads "A refresh is already running" | Minor | noted |
+| 8 | `TitleVisibility` ignores `busy` and has no status line | Minor | noted |
+| 9 | Plan lists a 401 smoke check that does not exist | Minor | noted |
+| 10 | `reason_for(minutes or 0)` could print "0 minutes" | Minor | noted |
+
+Bugs filed: none.

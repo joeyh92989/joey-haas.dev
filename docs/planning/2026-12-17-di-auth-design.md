@@ -61,3 +61,21 @@ After deploy, `GET /api/auth/me` unauthenticated is 401 and `GET /api/auth/login
 ## Result
 
 Commits in order: plan; characterization tests (f82c98e3, green on unchanged code); conversion (05983945); one more pin for the session clear on a rejected sign-in (Opus Minor); merge of `origin/main` (frontend only). No `create_*_router` left in `auth.py`. `make_get_session` removed: no production caller, only its own test (removed with it). OAuth scope before and after: one `OAuth` per app (per `create_auth_router(config)` call before, per `AuthDeps(config)` now; `main.py` builds one). No OpenAPI renames, no monkeypatch retargets. Proofs on the final head: /openapi.json, 212-route fingerprint (302 for `/login`, `accounts.google.com` DNS line unchanged), DDL, `/login`, `/callback`, `/me`, `/logout` response diff identical; `compare_metadata` `[]`. Backend suite 5826 passed 13 skipped, ruff and pyright clean. Opus whole-branch review: no Critical or Important findings.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1221 merged as 1fcd9cc3). Model: gemini-4-neon-high. Conversation: 1e8079ba-d4e4-43a9-8a4b-aebc2d5cddce. Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `AuthDeps` holds the whole `Config`, whose secrets use the default dataclass repr | Important (Gemini); Minor (verified) | noted: true, but no repr sink exists (no Sentry, no locals in tracebacks); hardening only |
+| 2 | `session_admin` fails open when `app.state.admin_identity` is unset | Important | rejected: documented in its docstring, unchanged by this PR, and `main.py:118` always sets it |
+| 3 | `callback` catches `OAuthError` only; `JoseError` or an httpx error answers 500 | Important (Gemini); Minor (verified) | noted: true and pre-existing (the old code caught only `OAuthError`); it fails closed, no session is set |
+| 4 | Missing `sub` raises `KeyError` when `ADMIN_GOOGLE_SUB` is unset | Important | rejected: Google's ID token always carries `sub`; pre-existing |
+| 5 | Two-app isolation, `get_deps` error and `OAuth.register` kwargs are untested | Important (Gemini); Minor (verified) | noted |
+| 6 | The plan's "eager register fails at startup" is wrong; `oauth` is not injectable | Important (Gemini); Minor (verified) | noted |
+| 7 | Session tests do not check the full session or decode the cookie | Minor | noted |
+| 8 | Acceptance proofs are out of repo; `backend/CLAUDE.md` omits `AuthDeps` | Minor | noted |
+| 9 | Two duplicate tests | Minor | noted |
+
+Bugs filed: none.

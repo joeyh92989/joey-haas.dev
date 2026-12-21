@@ -56,3 +56,22 @@ Gemini plan gate skipped: weekly quota exhausted until 2026-12-21; owed.
 
 `./scripts/smoke.test.sh`, `bash -n scripts/smoke.sh`, YAML parse of
 `deploy.yml`, `python3 scripts/docs-index.py check`, CI.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1231 merged as 7516f5c1). Model: gemini-4-neon-high. Conversation: d4c48db2-0211-4575-9324-8c252a1fb815 (batched: PRs #1231, #1268, #1274). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed. All are CI, deploy-script or docs quality; none is a production fault today.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `deploy.yml` comments say a missing snapshot only warns, but `smoke.sh` fails on it | Important (Gemini); Minor (comment drift) | noted |
+| 2 | The snapshot wait passes on the previous build's `items.json` | Important (Gemini); Minor (verified in `deploy.yml`: the wait checks the content type only; smoke then has its own retry) | noted |
+| 3 | `RENDER_DEPLOY_HOOK_URL` is checked after migrations and the API deploy, with no service-id guard | Important (Gemini); Minor (verified: an unset secret fails the job late, it changes no production state) | noted |
+| 4 | A failed hook call still runs the 15 minute wait, holding the `deploy-api` concurrency group | Important (Gemini); Minor (verified in `deploy.yml`) | noted |
+| 5 | `status_privacy_check` fetches twice and does not require a 200 | Important (Gemini); Minor | noted |
+| 6 | A second static build per merge leaves the push-triggered build race | Important (Gemini); Minor (a design tradeoff the plan names) | noted |
+| 7 | `timeout-minutes: 60` is under the sum of step budgets | Minor | noted |
+| 8 | The static hook is called without `?ref=` | Minor | noted |
+| 9 | `smoke.test.sh` gaps; the `scripts` job is not a required check | Minor | noted |
+| 10 | `CLAUDE.md` and the workflow diagram omit the rebuild and wait | Minor | noted |
+
+Bugs filed: none.

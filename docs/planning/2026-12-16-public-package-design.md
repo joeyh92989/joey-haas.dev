@@ -91,3 +91,20 @@ Gate: final review (high-risk B-tier: data a public route returns). Model `gemin
 | Finding | Severity | Disposition |
 |---|---|---|
 | none (review did not run) | - | - |
+
+### Catch-up review, 2026-12-21
+
+Gate: final review (catch-up 2026-12-21, PR #1197 merged as 7c0f95ff). Model: gemini-4-neon-high. Conversation: 36eb2749-8bde-4e36-b42e-914f4f35b4fd (batched: PRs #1197, #1199). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `public/deps.py` redefines `get_session` without `get_deps`, so most public routes work without `install()`; the plan's "same as closet" is wrong | Important (Gemini); Minor (verified, structure only) | noted |
+| 2 | `UTC_DAY_FILES` lists six `public/` files instead of a glob | Important (Gemini); Minor (verified, guard coverage) | noted |
+| 3 | No tests for per-app cache isolation, the missing-install error, or the layering and size rules | Important (Gemini); Minor (verified) | noted |
+| 4 | `public/deps.py` imports two heavy modules at runtime for annotations only | Important (Gemini); Minor (verified) | noted |
+| 5 | The plan contradicts itself on OpenAPI byte identity; `scripts/README.md` is stale | Minor | noted |
+| 6 | Stale pre-move names in docstrings and `CLAUDE.md` | Minor | noted |
+| 7 | Tests import `public_support` as a top-level module | Minor | noted |
+| 8 | `_time_to_beat` accepts a `bool` count (pre-existing) | Minor | noted |
+
+Bugs filed: none.

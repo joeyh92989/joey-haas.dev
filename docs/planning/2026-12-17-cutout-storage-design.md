@@ -52,3 +52,18 @@ Gemini plan gate: skipped, the weekly quota is exhausted until 2026-12-21. Owed 
 
 `scripts/smoke.sh` already pins `/api/closet/garments/{id}/image` unauthenticated as 401; the new
 route is admin-only and covered by the same gate. No change expected (checked in the PR).
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1234 merged as abbd0b1e). Model: gemini-4-neon-high. Conversation: dd7e1e44-dcbe-4be7-adf0-a6dc9efc7a64 (batched: PRs #1234, #1246, #1260). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `switch_cutout` undefers the 2 MB `cutout` column only to test for NULL | Important (Gemini); Minor (verified, one row at a time) | noted |
+| 2 | Migration 0048 allows states such as `none` with bytes, or `off` with none | Important (Gemini); Minor (verified: every writer goes through one route) | noted |
+| 3 | `garment_image` reads in three queries; a concurrent write can pair new bytes with an old ETag | Important (Gemini); Minor (verified: single owner, private cache, one day) | noted |
+| 4 | The plan claims smoke covers `?variant=cutout` and the PUT; it does not | Minor | noted |
+| 5 | Check constraints added without `NOT VALID` | Minor | noted |
+| 6 | The wardrobe README omits `PUT /garments/{id}/cutout` | Minor | noted |
+
+Bugs filed: none.

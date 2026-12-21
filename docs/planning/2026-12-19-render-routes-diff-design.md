@@ -69,3 +69,20 @@ Gemini final review is possible until quota returns: OWED too.
 
 `scripts/render-routes-diff.sh`, `scripts/render-routes-diff.test.sh`, `scripts/README.md`, `CLAUDE.md`,
 `docs/learnings.md`, `.github/workflows/ci.yml` (only if tests are listed by name).
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1274 merged as 6abc8399). Model: gemini-4-neon-high. Conversation: d4c48db2-0211-4575-9324-8c252a1fb815 (batched: PRs #1231, #1268, #1274). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed. All are CI, deploy-script or docs quality; none is a production fault today.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The script runs after deploy, so it cannot stop the outage; a PR-time check would | Important (Gemini); Minor (a scope choice: the plan made it a read-only tool) | noted |
+| 2 | The hand-rolled `render.yaml` parser has failure modes on valid YAML | Important (Gemini); Minor (a dev tool; the real file parses) | noted |
+| 3 | Pagination does not encode the cursor and has no loop guard | Important (Gemini); Minor | noted |
+| 4 | Routes compare as sets: duplicates and order are invisible | Important (Gemini); Minor | noted |
+| 5 | The test never parses the real `render.yaml` | Important (Gemini); Minor | noted |
+| 6 | `RENDER_API_KEY` appears in curl's argv | Minor | noted |
+| 7 | The GET-only test is brittle | Minor | noted |
+| 8 | `SERVICE_ID` is hard-coded | Minor | noted |
+
+Bugs filed: none.

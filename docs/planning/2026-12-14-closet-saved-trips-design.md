@@ -162,6 +162,24 @@ that changes `smoke.sh`-pinned output: none.
 
 Plan gate (`gemini-4-carbon-medium`): skipped (quota, resets 08:24Z), wrapper exit 5.
 
+### Catch-up review, 2026-12-21
+
+Gate: final review (catch-up 2026-12-21, PR #1151 merged as 00c97d4b). Model: gemini-4-neon-high. Conversation: cda26eb6-3dad-4450-a309-542e220a9d26 (batched: PRs #1151, #1232). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed. Both migrations (0046, 0047) only create tables; no finding concerns data loss or a migration fault.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `kept_swaps` on re-plan keeps a swap that now equals the new plan's own piece | Important (Gemini); Minor (verified in `trips_routes.py`: a swap shows as swapped, nothing breaks) | noted |
+| 2 | `load_pieces` runs four extra queries under the `FOR UPDATE` trip lock | Important (Gemini); Minor (verified: single-user admin table) | noted |
+| 3 | `session.refresh(trip)` after commit adds a query and can 500 on a racing delete | Important (Gemini); Minor (verified: single owner) | noted |
+| 4 | The plan's swap-pool rationale is partly wrong; `min_pool=1` is strict for cover slots | Important (Gemini); Minor (verified: a design choice, no data risk) | noted |
+| 5 | `plan_json()` stores `capsule`, which nothing reads | Minor | noted |
+| 6 | A piece that changed category can appear under two slots | Minor | noted |
+| 7 | PATCH validates before the lookup, so 422 vs 404 differs by payload | Minor | noted |
+| 8 | Test gaps in the signed-out 401 test and one tautological assert | Minor | noted |
+| 9 | No `jsonb_typeof` or span bounds in 0046; index order differs from the list sort | Minor | noted |
+
+Bugs filed: none.
+
 ## Final review
 
 Opus whole-branch review (dispatched from Sonnet). Verdict: ready after one Important fix; no Critical findings.

@@ -91,3 +91,20 @@ phone, against a gate of 45 and 30. Caveats for the story's plan:
 - The prototype adds about 2 kB gzip to the Shelf3D chunk.
 - The Gemini second opinion on these findings is owed (quota resets 2026-12-21) before the go is
   final.
+
+## Second opinion
+
+Gate: spike findings (catch-up 2026-12-21, Joey approved). Model: gemini-4-carbon-medium. Conversation: b9cff7dd-ca76-4008-a520-5df780881aa8 (one call covering #849 and #853). Verdict: rethink. No denied actions. The feature has shipped (#856, #1257), so the verdict arrives after the decision; each finding was checked against main and nothing was changed. Gemini could not read the spike's branch, the phone run or the screenshots.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | "Keep the low tier's shadow settings as the fallback" is empty: `low` has the same 1024 px shadow as `medium` (`useQuality.js` `TIERS`) | Critical (Gemini); Minor (verified: true, a performance fallback gap on a hobby scene) | noted |
+| 2 | The experiment could not isolate the sun's shadow cost: `shadowMap.autoUpdate` is never turned off, and transition frames were discarded | Critical (Gemini); Minor (verified: no `autoUpdate` in `shelf3d`; the measurement caveat stands) | noted |
+| 3 | The phone run gave one aggregate figure on an unrecorded 60 Hz device, with no shelf or show view | Critical (Gemini); Minor (cannot be re-checked; the spike states its own limits) | noted |
+| 4 | The 75% theme mix leaves `fill`, `tv`, `lamp` and the post-FX grade theme-locked | Important (Gemini); Minor (the per-theme design of 2026-12-18 followed) | noted |
+| 5 | Setting `shadowMap.autoUpdate = false` would skip shadow passes on idle ticks | Important (Gemini); Minor (verified: true; an optimisation to weigh) | noted |
+| 6 | Measured triangles (about 128k) exceed the 110k budget | Important (Gemini); not verified | noted |
+| 7 | The +2.1 kB gzip figure measured the prototype, not the shipped feature | Minor | noted |
+| 8 | The static poster does not follow the Auto time of day | Minor | noted |
+
+Bugs filed: none.

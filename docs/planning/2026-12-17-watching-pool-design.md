@@ -79,3 +79,7 @@ and its README, `backend/README.md`, `backend/CLAUDE.md`, `backend/sources/READM
   pages (the #645 guard watches it), 409, skipped, 502 keeps the pool, 401.
 - `test_job_token.py`: `EXPECTED`, `_real_app()`, the token opens the route.
 - No test calls the network; no model call exists.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21). Not run yet. Attempt 1 (conversation 5d494c5c-586e-4be6-b0a2-98056a3db948, batched: PRs #1245, #1247, #1239) ended exit 3: the model's turn stopped on a denied shell `for` loop, so there is no review. The retry waits on the five-hour quota (26%, under the 30% floor, resets 2026-12-21T19:38Z). Still open on the owed list.

@@ -106,3 +106,22 @@ first night (findings, "D3"). Peak runner memory ~1.5 GB of 16 GB.
 ## Smoke check
 
 Job routes answer 401 without the token (smoke already covers `/api/closet/...` as 401). No smoke change.
+
+## Second opinion
+
+Gate: final review (catch-up 2026-12-21, PR #1246 merged as 3b8df1f4). Model: gemini-4-neon-high. Conversation: dd7e1e44-dcbe-4be7-adf0-a6dc9efc7a64 (batched: PRs #1234, #1246, #1260). Verdict: fix first. No denied actions. Findings checked against main; nothing was changed.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `GET /api/closet/jobs/cutouts/{id}/photo` lets `JOB_TOKEN` read any garment's private photo in any state, with no `no-store`; before this PR the token read no Closet photo | Critical (Gemini); Important (verified: it needs a leaked token, and the plan accepted a wider token read, but nothing limits it to pending garments) | accepted: confirmed in `cutout_jobs.py` (`cutout_source_photo`); bug issue #1278 |
+| 2 | `nightly.yml` puts `JOB_TOKEN` in the env of the step that runs `pip install rembg[cpu]` with unpinned transitive dependencies | Critical (Gemini); Important (verified: wheels from PyPI, so it needs a compromised dependency) | accepted: confirmed in `nightly.yml` ("Cut out new closet photos"); bug issue #1279 |
+| 3 | `_validated` decodes before the format and size checks, misses `DecompressionBombError`, and buffers the whole body | Important (Gemini); Minor (verified: only the job token can call it) | noted |
+| 4 | Tests do not call the four routes with the job token | Important (Gemini); Minor (verified: the four routes are in `EXPECTED` in `test_job_token.py`) | noted |
+| 5 | The step installs rembg every night even with nothing pending | Important (Gemini); Minor (verified) | noted |
+| 6 | `OSError` marks a healthy photo `rejected`; an oversize encode counts as a runner failure | Important (Gemini); Minor (verified) | noted |
+| 7 | `/pending` has no garment-status filter, so retired garments use nightly slots | Important (Gemini); Minor (verified) | noted |
+| 8 | `CutoutSummary` is `extra="allow"` with no bounds | Minor | noted |
+| 9 | The summary's `remaining` ignores failed and skipped garments | Minor | noted |
+| 10 | Timeout and route docs drift (30 vs 20 minutes; smoke omits the four routes) | Minor | noted |
+
+Bugs filed: #1278 (finding 1), #1279 (finding 2).
