@@ -12,7 +12,11 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 
-from analytics.domain import KITCHEN_RECIPES, MAX_BODY_BYTES
+from analytics.domain import (
+    ANALYTICS_LIVE_SINCE,
+    KITCHEN_RECIPES,
+    MAX_BODY_BYTES,
+)
 from analytics.routes import (
     AnalyticsDeps,
     SummaryCache,
@@ -515,11 +519,11 @@ async def test_site_stats_never_lists_a_private_series_issue_or_edition(
 
 
 async def _both_reads(factory, paths):
-    """One view of each path, then the public and the admin reads."""
+    """One view of each path, then the public body and the admin read."""
     for path in paths:
         await _view(factory, date(2026, 10, 20), path=path)
     async with client_for(factory) as client:
-        public = (await client.get("/api/public/site-stats")).json()["thirty"]
+        public = (await client.get("/api/public/site-stats")).json()
     async with client_for(factory, signed_in=True) as client:
         admin = (await client.get("/api/analytics?range=30d")).json()
     return public, admin
@@ -543,9 +547,10 @@ async def test_site_stats_names_a_list_page_only_while_the_list_is_public(
         await session.commit()
     paths = [f"/shelf/lists/{s}" for s in ("open-list", "closed-list", "no-list")]
     public, admin = await _both_reads(factory, paths)
-    assert _paths(public) == {"/shelf/lists/open-list"}
     assert _paths(admin) == set(paths)
-    assert public["views"] == admin["views"] == 3
+    for span in ("thirty", "all"):
+        assert _paths(public[span]) == {"/shelf/lists/open-list"}, span
+        assert public[span]["views"] == admin["views"] == 3, span
 
 
 RECIPE = f"/kitchen/{sorted(KITCHEN_RECIPES)[0]}"
@@ -560,9 +565,53 @@ async def test_site_stats_names_kitchen_pages_only_while_kitchen_is_shown(
 ):
     monkeypatch.setattr("analytics.domain.KITCHEN_ENABLED", shown)
     public, admin = await _both_reads(sessionmaker_for_test, KITCHEN_PATHS)
-    assert _paths(public) == named
     assert _paths(admin) == set(KITCHEN_PATHS)
-    assert public["views"] == admin["views"] == 3
+    for span in ("thirty", "all"):
+        assert _paths(public[span]) == named, span
+        assert public[span]["views"] == admin["views"] == 3, span
+
+
+async def test_site_stats_withholds_private_paths_from_rolled_up_days(
+    sessionmaker_for_test,
+):
+    """A day past the thirty-day range lives only in daily_stats, and "all"
+    reduces those rows as it does raw ones."""
+    factory = sessionmaker_for_test
+    clock = Clock(datetime(2026, 12, 15, 12, tzinfo=UTC))
+    day = date(2026, 10, 25)
+    assert ANALYTICS_LIVE_SINCE <= day < clock().date() - timedelta(days=30)
+    public_list = "/shelf/lists/open-list"
+    paths = [
+        public_list,
+        "/shelf/lists/closed-list",
+        "/shelf/lists/no-list",
+        RECIPE,
+    ]
+    async with factory() as session:
+        session.add_all(
+            [
+                ShelfList(slug="open-list", title="Open", is_public=True),
+                ShelfList(slug="closed-list", title="Closed", is_public=False),
+                *(
+                    DailyStat(
+                        day=day, dimension=dimension, value=value, views=n, visitors=n
+                    )
+                    for dimension, value, n in (
+                        ("total", "", len(paths)),
+                        *(("path", path, 1) for path in paths),
+                    )
+                ),
+            ]
+        )
+        await session.commit()
+    async with client_for(factory, clock) as client:
+        public = (await client.get("/api/public/site-stats")).json()
+    async with client_for(factory, clock, signed_in=True) as client:
+        admin = (await client.get("/api/analytics?range=all")).json()
+    assert _paths(public["all"]) == {public_list}
+    assert _paths(admin) == set(paths)
+    assert public["all"]["views"] == admin["views"] == len(paths)
+    assert public["thirty"]["views"] == 0
 
 
 async def test_the_public_and_admin_reads_never_share_a_cache_entry(
@@ -683,15 +732,16 @@ async def test_hiding_renaming_or_deleting_a_list_clears_the_public_read(
     # One shared cache, a fixed clock: only an explicit clear can refresh it.
     cache = SummaryCache(clock=lambda: 0.0)
     async with client_for(factory, signed_in=True, cache=cache) as client:
-        before = (await client.get("/api/public/site-stats")).json()["thirty"]
+        before = (await client.get("/api/public/site-stats")).json()
         if how == "delete":
             sent = await client.delete(url, headers={"origin": SITE})
         else:
             sent = await client.patch(url, json=body, headers={"origin": SITE})
         assert sent.status_code in (200, 204), sent.text
-        after = (await client.get("/api/public/site-stats")).json()["thirty"]
-    assert _paths(before) == {"/shelf/lists/open-list"}
-    assert _paths(after) == set()
+        after = (await client.get("/api/public/site-stats")).json()
+    for span in ("thirty", "all"):
+        assert _paths(before[span]) == {"/shelf/lists/open-list"}, span
+        assert _paths(after[span]) == set(), span
 
 
 async def test_the_public_read_is_keyed_by_the_utc_day(sessionmaker_for_test):
