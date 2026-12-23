@@ -149,6 +149,19 @@ async def test_discover_asks_for_flatrate_in_the_us_for_a_service(monkeypatch):
     assert params["with_watch_monetization_types"] == "flatrate"
     assert params["watch_region"] == "US"
     assert params["page"] == "2"
+    sent = tmdb.discover_params((9, 2100), 2)
+    assert params == {key: str(value) for key, value in sent.items()}
+
+
+def test_discover_params_is_the_whole_query():
+    assert tmdb.discover_params((8,), 1) == {
+        "watch_region": "US",
+        "with_watch_providers": "8",
+        "with_watch_monetization_types": "flatrate",
+        "include_adult": "false",
+        "sort_by": "popularity.desc",
+        "page": "1",
+    }
 
 
 @pytest.mark.asyncio

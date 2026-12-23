@@ -60,6 +60,20 @@ SHORT_REASON = "Needs a TMDB_API_TOKEN on the API; movies are off until it is se
 DETAIL_PARAMS = {"append_to_response": "credits,keywords"}
 
 
+def discover_params(provider_ids: tuple[int, ...], page: int) -> dict[str, str]:
+    """The query of one discover page: titles `flatrate` on any of
+    `provider_ids` in the US (ids are OR-joined), most popular first. The
+    fixture recorder sends the same one (scripts/record_watching_fixtures.py)."""
+    return {
+        "watch_region": WATCH_REGION,
+        "with_watch_providers": "|".join(str(i) for i in provider_ids),
+        "with_watch_monetization_types": "flatrate",
+        "include_adult": "false",
+        "sort_by": "popularity.desc",
+        "page": str(page),
+    }
+
+
 class TmdbSource:
     """Film metadata from TMDB."""
 
@@ -226,15 +240,9 @@ class TmdbSource:
         (ids are OR-joined: a service and its ad tier are one query), most
         popular first, with the result's total page count. `media_type` is
         `movie` or `tv`."""
-        params = {
-            "watch_region": WATCH_REGION,
-            "with_watch_providers": "|".join(str(i) for i in provider_ids),
-            "with_watch_monetization_types": "flatrate",
-            "include_adult": "false",
-            "sort_by": "popularity.desc",
-            "page": str(page),
-        }
-        payload = await self._get(f"/discover/{media_type}", params)
+        payload = await self._get(
+            f"/discover/{media_type}", discover_params(provider_ids, page)
+        )
         return parse_discover(media_type, payload), int(payload.get("total_pages") or 0)
 
     async def fetch_title(self, media_type: str, tmdb_id: int) -> SourceDetail:
