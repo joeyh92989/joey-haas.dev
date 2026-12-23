@@ -160,14 +160,23 @@ edit the fixture by hand.
 Records live TMDB answers for the Watching feature into
 `tests/fixtures/watching/`: US provider lists, a TV detail/keywords/season/
 search for The Last of Us, one `/discover/tv` page per service whose name matches the
-US TV list exactly (provider ids resolved by name from the recorded list; Apple
-TV has none, since TMDB lists it as 'Apple TV' not 'Apple TV Plus'), `/watch/providers`
-for three hand-check titles, and movie and TV detail answers (including a
-show with an empty `episode_run_time`, if one is found).
+US TV list exactly (provider ids resolved by name from the fetched list; TMDB's
+US name for Apple's service is `Apple TV`), one `/discover/movie` page (Netflix,
+resolved by name from the US movie list), `/watch/providers` for three
+hand-check titles, and movie and TV detail answers (including a show with an
+empty `episode_run_time`, if one is found). Both discover calls send the
+adapter's own query (`sources.tmdb.discover_params`, page 1), so a recording is
+the request production sends.
 
 ```bash
 ./.venv/bin/python scripts/record_watching_fixtures.py
+./.venv/bin/python scripts/record_watching_fixtures.py \
+  --only discover_movie_netflix.json --only discover_tv_apple_tv.json
 ```
+
+`--only <pattern>` (repeatable, fnmatch) writes and summarises only the matching
+files, so new fixtures can be added without rewriting the others. The requests
+are still made. Exit status 1 if a pattern wrote nothing.
 
 **Needs** `TMDB_API_TOKEN`, read from the main checkout's `backend/.env` and
 never printed. Several dozen requests, throttled by the adapter. Never edit a
