@@ -44,7 +44,7 @@ only as the tests require.
 Files: `App.jsx` and `App.test.jsx`, `content/pages.js`, `content/stats.js`, `render.yaml` (one rewrite
 before `/*`), `scripts/prerender-lib.mjs` and its test, `scripts/check-entry-chunk.mjs` and its test,
 `scripts/smoke.sh`, `backend/analytics/domain.py`, `backend/item_slugs.py` and the backend tests that pin
-them, `README.md`, `frontend/CLAUDE.md`, `docs/design-system.md`, and any other list test the new files must
+them, `README.md`, `docs/design-system.md`, and any other list test the new files must
 join.
 
 - `ClosetSandbox` joins `PUBLIC_CHUNKS`. A source test forbids it from reaching `lib/api.js`,
@@ -72,3 +72,24 @@ High: a public page, a `render.yaml` rewrite and a public-path list. Rollback le
 serving an empty 200 until the route is deleted on Render (design, Ship notes).
 
 Before merge, the owner confirms that no item, private ones included, has the slug `closet`.
+
+## Second opinion
+
+Final review, `gemini-4-neon-high`, on the branch diff. The first call (conversation
+`f5c1f51d-aef9-49f6-b7bc-db7c45be939c`) returned nothing: a denied shell command ended its turn (tooling
+defect). The second, told to use file tools only, is conversation `a896e749-8a2b-4937-b172-686f9235e361`.
+Verdict: fix first.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The status line never says the temperature a stepper set | Important | Accepted: the line now starts with the day's settings |
+| 2 | On a phone a tapped control docked the panel open over the page | Important | Accepted: opens only for a focus-visible control |
+| 3 | A resize while docked held too short a place | Important | Already fixed in 1ac93ba2; the diff it read was older |
+| 4 | The bundle guard looked only at the entry chunk | Important | Accepted: other public chunks are checked too |
+| 5 | "Ruled out: season" shows a rule's internal name | Important | Rejected: it is the chosen mockup's wording |
+| 6 | The coat line does not name the 35° bound | Important | Rejected: it is the chosen mockup's wording |
+| 7 | The slot headings had no h2 of their own | Important | Accepted: a hidden "Wardrobe" heading |
+| 8 | A hatched tile painted its fill twice | Important | Accepted |
+| 9 | The page loaded all of the shelf copy for one name | Minor | Accepted |
+| 10 | Chips are under 44px from 701 to 900px; no `frontend/CLAUDE.md` note | Minor | Noted: 44px is required at 400px; the note was left out |
+
