@@ -540,6 +540,23 @@ reading column: a recipe is read and cooked from, not browsed in a grid.
   since the sheet sits below the utilities). The kitchen pages also hide their breadcrumb and checkboxes in
   print and print ticked steps in ink.
 
+## The closet sandbox
+
+(#1299.) `/shelf/closet`, a Tool page: controls in a sidebar, the answer and the wardrobe beside them,
+one `role="status"` line per change.
+
+- **Temperature stepper:** a labelled group of minus, value and plus, never a slider. The buttons are
+  44px and named with the step ("Morning 5 degrees colder"). At the end of the range the button is
+  disabled (dashed border) and focus moves to the other one. A step that would put the afternoon below
+  the morning moves the other value and says so.
+- **Docked controls** (900px and under): once their place scrolls off the top, the controls fix to the
+  bottom edge as one summary line with "Change the day" / "Done" (Escape closes). Their place is held
+  open and the page takes the dock's height as bottom padding and scroll padding.
+- **Piece state marks:** a word first, the border style second, colour last. Picked (filled, check),
+  ranked (solid outline, "2 of 3"), ruled out (dashed, cross, the drawing struck through), not needed
+  (dotted, one quiet line), rule loosened (badge colour).
+- **Drawings** sit on the light cut-out ground in both themes, so dark and white pieces both read.
+
 ## Widths
 
 Two widths on shelf pages, set by `RootLayout`, never by a page's own CSS:
@@ -819,6 +836,7 @@ it up).
 | `/shelf/next` | What's next | list | live |
 | `/shelf/how` | Tour | prose | live |
 | `/shelf/intake` | Intake demo | tool | live |
+| `/shelf/closet` | Closet sandbox | tool | live |
 | `/shelf/year`, `/shelf/year/:year` | Year in review | list | live |
 | `/shelf/journal/:month` | Month journal | list | live |
 | `/shelf/:id` | Game or comic series | detail | live |
