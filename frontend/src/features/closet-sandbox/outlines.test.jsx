@@ -81,6 +81,9 @@ describe('a faded drawing', () => {
     for (const svg of hatched) {
       const [halo, body] = svg.querySelectorAll(':scope > path')
       expect(halo).toHaveAttribute('stroke', 'var(--cutout-chip)')
+      // Its own fill, so the piece's colour is painted once.
+      expect(halo).toHaveAttribute('fill', 'var(--cutout-chip)')
+      expect(halo).toHaveAttribute('fill-opacity', '1')
       expect(halo.getAttribute('d')).toBe(body.getAttribute('d'))
     }
   })
