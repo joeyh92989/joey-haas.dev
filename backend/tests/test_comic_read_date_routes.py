@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from models import ComicIssue, ComicVolume, OwnedFormat
+from tests.test_comic_issues_sync import PagingComicVine
 from tests.test_comic_marks_paths import sync_all_marks
 from tests.test_comic_volume_marks import add_volume
 from tests.test_comics_routes import SAGA_ISSUES, VOLUME, FakeComicVine, client_for
@@ -490,16 +491,38 @@ async def test_bulk_import_dates_nothing(sessionmaker_for_test):
     assert [r.read_on for r in rows if r.read] == [None, None]
 
 
-async def test_refresh_and_issue_sync_keep_dates_and_add_none(sessionmaker_for_test):
+@pytest.mark.parametrize("route", ["sync", "refresh"])
+async def test_refresh_and_issue_sync_keep_dates_and_add_none(
+    sessionmaker_for_test, route
+):
     factory = sessionmaker_for_test
+    # Public, or the issue sync skips the series.
     item_id = await make(
-        factory, issues_owned="66-67", external_source="comicvine", external_id=VOLUME
+        factory,
+        issues_owned="66-67",
+        is_public=True,
+        external_source="comicvine",
+        external_id=VOLUME,
     )
-    async with admin(factory, FakeComicVine({VOLUME: SAGA_ISSUES})) as client:
+    # Pages #1-67, so both read issues are written over.
+    source = PagingComicVine(totals={VOLUME: 67}, issues={VOLUME: SAGA_ISSUES})
+    path = {
+        "sync": "/api/comics/issues/sync",
+        "refresh": f"/api/comics/{item_id}/refresh",
+    }[route]
+    async with admin(factory, source) as client:
         await tap(client, item_id, 66, read_on=BEFORE)
         await tap(client, item_id, 67, read_on=None)
-        assert (await client.post(f"/api/comics/{item_id}/refresh")).status_code == 200
-        assert (await client.post("/api/comics/issues/sync")).status_code == 200
+        response = await client.post(path)
+        assert response.status_code == 200, response.text
+    if route == "sync":
+        assert response.json()["ok"] is True
+        assert response.json()["series"][0]["written"] == 67
+    async with factory() as session:
+        rows = await session.scalars(
+            select(ComicIssue).where(ComicIssue.number.in_([66, 67]))
+        )
+        assert {r.number: r.cv_id for r in rows} == {66: 66, 67: 67}
     assert await dates(factory, item_id) == {66: BEFORE, 67: None}
 
 
