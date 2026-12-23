@@ -11,6 +11,7 @@ import {
   SANDBOX_CHIP,
   SANDBOX_CHIPS,
   SANDBOX_DOCKBAR,
+  SANDBOX_DOCK_HIDDEN,
   SANDBOX_DOCKED,
   SANDBOX_FINE,
   SANDBOX_HEADING,
@@ -25,14 +26,16 @@ const BODY = 'grid gap-4 [@media(max-width:900px)]:gap-3'
 
 /**
  * The height a docked card would have back in its place, at this width. The
- * card is put back and read in one go, so nothing is painted, and the dock's
- * button is only lifted out of the flow, so it keeps focus.
+ * card takes the classes it had there, is read and put back in one go, so
+ * nothing is painted, and the dock's button is only lifted out of the flow,
+ * so it keeps focus.
  */
-function naturalHeight(place, card) {
+function naturalHeight(place, card, undocked) {
   const [bar, body] = card.children
   const was = [card.className, body.className, body.hidden]
+  const scrolled = card.scrollTop
   const height = place.style.minHeight
-  card.className = cn(CARD)
+  card.className = undocked
   body.className = BODY
   body.hidden = false
   bar.style.position = 'absolute'
@@ -41,6 +44,7 @@ function naturalHeight(place, card) {
   ;[card.className, body.className, body.hidden] = was
   bar.style.position = ''
   place.style.minHeight = height
+  card.scrollTop = scrolled
   return natural
 }
 
@@ -82,6 +86,8 @@ function useDock() {
   const [state, setState] = useState({ docked: false, open: false, held: 0 })
   const docked = narrow && state.docked
   const lost = useRef(false)
+  // The card's classes in its place, as they were before it last docked.
+  const undocked = useRef('')
 
   // Focus that was on the dock goes to the card's own controls, where they are.
   useLayoutEffect(() => {
@@ -94,6 +100,8 @@ function useDock() {
     if (!narrow) return undefined
     const check = () => {
       const past = place.current.getBoundingClientRect().bottom < 0
+      // No dock button: the card is in its place.
+      if (!toggle.current) undocked.current = card.current.className
       setState((now) => {
         if (past === now.docked) return now
         return {
@@ -107,7 +115,11 @@ function useDock() {
     const resize = () => {
       // The held place is the height at the old width.
       if (card.current.contains(toggle.current)) {
-        const held = naturalHeight(place.current, card.current)
+        const held = naturalHeight(
+          place.current,
+          card.current,
+          undocked.current,
+        )
         place.current.style.minHeight = `${held}px`
         setState((now) => ({ ...now, held }))
       }
@@ -260,7 +272,7 @@ export default function DayControls({ data, day, note, onStep, onChange }) {
             </div>
           </fieldset>
           <div>
-            <span className={cn(SANDBOX_LABEL, docked && 'sr-only')}>
+            <span className={cn(SANDBOX_LABEL, SANDBOX_DOCK_HIDDEN)}>
               {copy.controls.gettingThere}
             </span>
             <Button

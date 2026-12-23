@@ -230,6 +230,39 @@ describe('the phone dock', () => {
     spy.mockRestore()
   })
 
+  it('measures the card as it looks undocked, and keeps its scroll', () => {
+    media.narrow = true
+    const measured = []
+    const card = () => screen.getByTestId('day-slot').firstElementChild
+    const label = () => screen.getByText(copy.controls.gettingThere)
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function () {
+        if (this.dataset.testid === 'day-slot')
+          measured.push({
+            card: card().className,
+            label: [...label().classList],
+          })
+        return 120
+      })
+    render(<ClosetSandbox />)
+    const undocked = card().className
+    scrollPast(-1)
+    let scrolled = 40
+    const scroll = vi.fn((value) => (scrolled = value))
+    Object.defineProperty(card(), 'scrollTop', {
+      get: () => scrolled,
+      set: scroll,
+    })
+    measured.length = 0
+    fireEvent.resize(window)
+    expect(measured.at(-1).card).toBe(undocked)
+    expect(undocked.split(' ')).toContain('border')
+    expect(measured.at(-1).label).not.toContain('sr-only')
+    expect(scroll).toHaveBeenCalledWith(40)
+    spy.mockRestore()
+  })
+
   it('never docks on a wide screen', () => {
     render(<ClosetSandbox />)
     scrollPast(-1)

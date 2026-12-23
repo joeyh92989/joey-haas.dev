@@ -20,7 +20,11 @@ export const SANDBOX_MONO = 'text-(--text-2) font-mono text-[0.75rem]'
 
 // The controls, in the sidebar and docked.
 export const SANDBOX_DOCKED =
-  'fixed inset-x-0 bottom-0 z-20 max-h-[80vh] overflow-y-auto rounded-none border-x-0 border-b-0 px-4 pt-2 pb-[calc(var(--space-2)+env(safe-area-inset-bottom))]'
+  'day-docked fixed inset-x-0 bottom-0 z-20 max-h-[80vh] overflow-y-auto rounded-none border-x-0 border-b-0 px-4 pt-2 pb-[calc(var(--space-2)+env(safe-area-inset-bottom))]'
+
+/** Hidden in the dock. It follows the card's class, so a measurement that
+ *  takes the card's docked look away brings the label back too. */
+export const SANDBOX_DOCK_HIDDEN = '[.day-docked_&]:sr-only'
 
 export const SANDBOX_DOCKBAR = 'flex items-center justify-between gap-3'
 
