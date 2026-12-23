@@ -35,7 +35,11 @@ the rollup, the stored rows and the view totals do not change. No migration.
 
 Rows stored before the `/spine` to `/shelf` rename are no longer accepted by the beacon but can still be in the
 data: `/spine/<id or slug>` follows the item rule (unchanged), and `/spine`, `/spine/next`, `/spine/how`,
-`/spine/year`, `/spine/year/<y>`, `/spine/journal/<m>` stay listed. Anything else is left out of the page list.
+`/spine/year`, `/spine/year/<y>`, `/spine/journal/<m>` stay listed. The beacon also once counted the fixed pages
+of since-removed sections, `/blog`, `/til`, `/travel` and `/denver`: those names are fixed text from the code and
+are on the public page list today, so they stay listed. Their slug pages (`/blog/<slug>`, `/til/<slug>`,
+`/travel/<slug>`) stay unnamed, because the slug was caller text that nothing can now verify. Anything else is
+left out of the page list.
 
 ### Kitchen is a build setting
 
@@ -68,3 +72,6 @@ One Sonnet implementer at a time, test-first.
 
 The static site keeps `/snapshot/site-stats.json` from its last build, so a page hidden since then stays in that
 file until the next build, as item pages do.
+
+The route also sends `Cache-Control: public, max-age=300`, so a browser or edge cache can show a just-hidden
+name for up to five minutes.

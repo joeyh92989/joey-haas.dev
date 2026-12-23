@@ -418,9 +418,14 @@ def test_every_public_route_can_be_named_when_its_entity_is_public():
         "/spine/year/2026",
         "/spine/journal/2026-10",
         f"/spine/{SAMPLE_PARAMS['id']}",
+        "/blog",
+        "/til",
+        "/travel",
+        "/denver",
     ],
 )
-def test_a_page_stored_before_the_rename_can_still_be_named(path):
+def test_a_fixed_page_stored_by_an_older_site_can_still_be_named(path):
+    """Before the rename, or in a section since removed."""
     assert _nameable(path)
 
 
@@ -433,6 +438,10 @@ def test_a_page_stored_before_the_rename_can_still_be_named(path):
         "/shelf/year/soon",
         "/spine/lists/a-sample-slug",
         "/kitchen/a-sample-slug/58",
+        "/blog/a-made-up-slug",
+        "/til/a-made-up-slug",
+        "/travel/a-made-up-slug",
+        "/denver/a-made-up-slug",
     ],
 )
 def test_a_path_no_rule_accepts_is_not_named(path):

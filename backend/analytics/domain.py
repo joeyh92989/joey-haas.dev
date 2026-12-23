@@ -163,8 +163,21 @@ _RECIPE_PATH = re.compile(r"/kitchen/([a-z0-9]+(?:-[a-z0-9]+)*)")
 _DATED_PATH = re.compile(
     r"/(?:shelf|spine)/(?:year/[0-9]{4}|journal/[0-9]{4}-[0-9]{2})"
 )
-# Fixed pages stored before the /spine -> /shelf rename.
-_LEGACY_PATHS = frozenset({"/spine", "/spine/next", "/spine/how", "/spine/year"})
+# Fixed pages an older site counted: before the /spine -> /shelf rename, and in
+# sections since removed. Their slug pages (/blog/<slug>, /til/<slug>,
+# /travel/<slug>) stay unnamed: the slug was caller text nothing can now verify.
+_LEGACY_PATHS = frozenset(
+    {
+        "/spine",
+        "/spine/next",
+        "/spine/how",
+        "/spine/year",
+        "/blog",
+        "/til",
+        "/travel",
+        "/denver",
+    }
+)
 _HOSTNAME = re.compile(
     r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*"
 )
