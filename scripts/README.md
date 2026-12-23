@@ -6,7 +6,7 @@ header.
 | Script | Does |
 |---|---|
 | `smoke.sh` | post-deploy smoke test of the site and API |
-| `smoke.test.sh` | tests for `smoke.sh`'s status privacy check against a local stub server (`SMOKE_SH` overrides the script under test) |
+| `smoke.test.sh` | tests for `smoke.sh`'s status, queue and comics privacy checks against a local stub server (`SMOKE_SH` overrides the script under test) |
 | `render-logs.sh` | recent error logs of the API service (needs `RENDER_API_KEY`) |
 | `render-routes-diff.sh` | compare the static site's live Render routes with `render.yaml`'s `routes:`; read-only (needs `RENDER_API_KEY`) |
 | `render-routes-diff.test.sh` | tests for `render-routes-diff.sh` against a fake `curl` |
