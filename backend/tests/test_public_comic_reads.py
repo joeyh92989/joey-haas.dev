@@ -20,6 +20,10 @@ from models import (
     ItemType,
     OwnedFormat,
 )
+from public.comic_reads import PublicComicRead
+from public.comics import PublicComicsOut
+from tests.test_public_comics import COMIC_FORBIDDEN, _keys
+from tests.test_public_comics_kind import KIND_FORBIDDEN
 
 pytestmark = pytest.mark.asyncio
 
@@ -30,6 +34,13 @@ READ_FIELDS = {
     "kind", "item_id", "item_slug", "title", "numbers", "volume_slug", "label",
     "cover_url", "read_on",
 }  # fmt: skip
+BODY_FIELDS = {"series", "stats", "this_week", "reads", "undated_issues_read"}
+# What no comics body may carry under any key.
+BODY_FORBIDDEN = (
+    COMIC_FORBIDDEN
+    | KIND_FORBIDDEN
+    | {"edited", "intake_entry_id", "kind_raw", "tag_attempts", "tags_edited"}
+)
 
 
 @asynccontextmanager
@@ -138,6 +149,11 @@ def dated_numbers(reads: list[dict]) -> set[tuple[str, int]]:
     return {(r["item_id"], n) for r in reads for n in r["numbers"]}
 
 
+async def test_the_body_and_a_read_publish_exactly_these_fields():
+    assert set(PublicComicsOut.model_fields) == BODY_FIELDS
+    assert set(PublicComicRead.model_fields) == READ_FIELDS
+
+
 async def test_issue_reads_group_by_series_and_day_newest_first(
     sessionmaker_for_test,
 ):
@@ -224,6 +240,7 @@ async def test_a_book_takes_its_issues_and_a_book_with_none_is_still_a_row(
         book(road, "vol-1", "Cedar Road", DAY_2),
     )
     reads = (await fetch(sessionmaker_for_test))["reads"]
+    assert [set(r) for r in reads] == [READ_FIELDS, READ_FIELDS]
     assert brief(reads) == [
         ("2026-03-02", "Cedar Road", "book", []),
         ("2026-03-01", "Beta Tide", "book", [1, 2, 3]),
@@ -316,6 +333,56 @@ async def test_a_book_not_owned_is_never_published(sessionmaker_for_test):
     assert "borrowed-slug" not in text and "Borrowed Label" not in text
 
 
+async def test_an_issue_read_but_not_owned_is_neither_listed_nor_counted(
+    sessionmaker_for_test,
+):
+    tide = comic("Beta Tide")
+    await seed(
+        sessionmaker_for_test,
+        [tide],
+        issues(tide, DAY_1, 1),
+        issues(tide, DAY_1, 2, owned=False),
+        issues(tide, None, 3, owned=False),
+        book(tide, "vol-1", "Tide One", DAY_1, (tide, 2, 3)),
+    )
+    body = await fetch(sessionmaker_for_test)
+    assert brief(body["reads"]) == [
+        ("2026-03-01", "Beta Tide", "book", []),
+        ("2026-03-01", "Beta Tide", "issues", [1]),
+    ]
+    assert body["undated_issues_read"] == 0
+
+
+async def test_two_series_with_one_title_come_in_id_order(sessionmaker_for_test):
+    first = comic("Beta Tide", id=uuid.UUID(int=1), slug="beta-tide-one")
+    second = comic("Beta Tide", id=uuid.UUID(int=2), slug="beta-tide-two")
+    await seed(
+        sessionmaker_for_test,
+        [second, first],
+        issues(second, DAY_1, 2),
+        issues(first, DAY_1, 1),
+    )
+    reads = (await fetch(sessionmaker_for_test))["reads"]
+    assert [r["item_slug"] for r in reads] == ["beta-tide-one", "beta-tide-two"]
+
+
+@pytest.mark.parametrize("line_number", [1, None])
+async def test_books_at_one_place_in_the_line_come_by_position_then_slug(
+    sessionmaker_for_test, line_number
+):
+    tide = comic("Beta Tide")
+    place = {"line_number": line_number}
+    await seed(
+        sessionmaker_for_test,
+        [tide],
+        book(tide, "vol-c", "Tide C", DAY_1, position=2, **place),
+        book(tide, "vol-b", "Tide B", DAY_1, position=1, **place),
+        book(tide, "vol-a", "Tide A", DAY_1, position=2, **place),
+    )
+    reads = (await fetch(sessionmaker_for_test))["reads"]
+    assert [r["volume_slug"] for r in reads] == ["vol-b", "vol-a", "vol-c"]
+
+
 async def test_dated_and_undated_add_up_to_issues_read(sessionmaker_for_test):
     tide, kite = comic("Beta Tide"), comic("Alpha Kite")
     await seed(
@@ -353,7 +420,7 @@ async def test_a_series_that_is_not_public_is_neither_listed_nor_counted(
     body = await fetch(sessionmaker_for_test)
     assert brief(body["reads"]) == [("2026-03-01", "Beta Tide", "issues", [1])]
     assert body["undated_issues_read"] == 1
-    text = str(body["reads"])
+    text = str(body)
     for leak in (
         "Hidden Lantern",
         str(secret.id),
@@ -377,7 +444,7 @@ async def test_a_private_book_of_public_issues_leaks_nothing_of_its_title(
     )
     body = await fetch(sessionmaker_for_test)
     assert brief(body["reads"]) == [("2026-03-01", "Beta Tide", "issues", [1, 2])]
-    text = str(body["reads"])
+    text = str(body)
     for leak in ("Hidden", str(secret.id), "hidden-"):
         assert leak not in text
 
@@ -424,8 +491,6 @@ async def test_an_empty_shelf_has_no_reads(sessionmaker_for_test):
 
 
 async def test_the_body_still_carries_no_private_key(sessionmaker_for_test):
-    from tests.test_public_comics import COMIC_FORBIDDEN, _keys
-
     tide = comic("Beta Tide")
     await seed(
         sessionmaker_for_test,
@@ -434,5 +499,6 @@ async def test_the_body_still_carries_no_private_key(sessionmaker_for_test):
         book(tide, "vol-1", "Tide One", DAY_2),
     )
     body = await fetch(sessionmaker_for_test)
-    assert len(body["reads"]) == 2
-    assert COMIC_FORBIDDEN.isdisjoint(set(_keys(body)))
+    assert set(body) == BODY_FIELDS
+    assert {r["kind"] for r in body["reads"]} == {"issues", "book"}
+    assert BODY_FORBIDDEN.isdisjoint(set(_keys(body)))
