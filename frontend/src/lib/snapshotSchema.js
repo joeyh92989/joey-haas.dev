@@ -75,7 +75,8 @@ export const isStatusBody = (body) =>
   STATUS_COUNTS.every((key) => Number.isInteger(body[key]))
 
 /**
- * The comics shelf's body (/shelf/comics).
+ * The comics shelf's body (/shelf/comics). `reads` is optional, so a snapshot
+ * written before dated reads still paints; when present it is an array.
  *
  * @type {(body: unknown) => boolean}
  */
@@ -85,7 +86,8 @@ export const isComicsBody = (body) =>
   isObject(body.stats) &&
   isObject(body.this_week) &&
   Array.isArray(body.this_week.weeks) &&
-  Array.isArray(body.this_week.later)
+  Array.isArray(body.this_week.later) &&
+  (body.reads === undefined || Array.isArray(body.reads))
 
 /**
  * The lists index (/shelf/lists): public lists with their count and covers.

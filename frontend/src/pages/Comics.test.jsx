@@ -301,6 +301,15 @@ describe('Comics', () => {
     )
   })
 
+  it('renders a body from before reads shipped', () => {
+    const { reads, undated_issues_read, ...older } = KINDS
+    mockComics({ data: older, live: false, failed: false })
+    renderPage()
+    expect(reads).toBeDefined()
+    expect(undated_issues_read).toBeDefined()
+    expect(runTitles()).toHaveLength(KINDS.series.length)
+  })
+
   it('leaves Out this week to What’s next', () => {
     mockComics({ data: COMICS, live: true, failed: false })
     renderPage()
