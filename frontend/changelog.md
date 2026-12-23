@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-23
+
+- Closet trips: I now get a wider mix of tops, bottoms and mid layers across the days, and the trip page says when a piece has to be worn more often than that. A Pack light box on the trip form brings back the smallest bag.
+
 ## 2026-12-19
 
 - In the [3D shelf](/shelf/3d), sweeping the pointer along a row of cases no longer flickers between two neighbours: the name above the pointer follows the slot you are over, even while the case you pointed at is swung out across its neighbour.

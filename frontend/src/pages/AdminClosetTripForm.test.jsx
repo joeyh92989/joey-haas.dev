@@ -165,6 +165,7 @@ describe('AdminClosetTripForm (new)', () => {
       starts_on: today(),
       ends_on: shift(today(), 2),
       laundry_every: null,
+      pack_light: false,
       days: [0, 1, 2].map((n) => ({
         day: shift(today(), n),
         occasion: 'office',
@@ -208,6 +209,20 @@ describe('AdminClosetTripForm (new)', () => {
     expect(alert.nextElementSibling).toBe(
       screen.getByTestId('trip-form-actions'),
     )
+  })
+
+  it('leaves Pack light unchecked with its note, and sends it once checked', async () => {
+    const user = userEvent.setup()
+    const calls = stub({ POST: () => json(tripBody({ id: 'new1' }), 201) })
+    renderAt('/admin/closet/trips/new')
+    const box = screen.getByRole('checkbox', { name: copy.packLight })
+    expect(box).not.toBeChecked()
+    expect(box).toHaveAccessibleDescription(copy.packLightNote)
+    await user.click(box)
+    await user.type(screen.getByLabelText(copy.name), 'Test trip')
+    await user.click(screen.getByRole('button', { name: copy.create }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.pack_light).toBe(true)
   })
 
   it('has no Delete button', () => {
@@ -267,6 +282,25 @@ describe('AdminClosetTripForm (edit)', () => {
     expect(patch.url).toBe(`/api/closet/trips/${TID}`)
     expect(patch.body.laundry_every).toBeNull()
     expect(patch.body.name).toBe('Test trip')
+  })
+
+  it('shows the stored Pack light value and sends it back on save', async () => {
+    const user = userEvent.setup()
+    const calls = stub({
+      GET: () => json(tripBody({ pack_light: true })),
+      PATCH: () => json(tripBody()),
+    })
+    renderAt(`/admin/closet/trips/${TID}/edit`)
+    expect(
+      await screen.findByRole('checkbox', { name: copy.packLight }),
+    ).toBeChecked()
+    await user.click(screen.getByRole('button', { name: copy.save }))
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'PATCH')).toBe(true),
+    )
+    expect(calls.find((call) => call.method === 'PATCH').body.pack_light).toBe(
+      true,
+    )
   })
 
   it('deletes behind a confirm, then goes to the list', async () => {

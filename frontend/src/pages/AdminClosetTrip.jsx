@@ -274,6 +274,11 @@ export default function AdminClosetTrip() {
       </AdminPageHeader>
       {trip.planned && <p className={`m-0 ${WEEK_SRC}`}>{words.replanNote}</p>}
       {trip.stale && <p className="m-0 text-[0.875rem]">{words.staleNotice}</p>}
+      {trip.missed?.map(({ slot, limit }) => (
+        <p key={slot} className="m-0 text-[0.875rem]">
+          {words.missed[slot](limit, Boolean(trip.laundry_every))}
+        </p>
+      ))}
       {message && (
         <p className="admin-error" role="alert">
           {message}

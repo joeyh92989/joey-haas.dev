@@ -633,6 +633,7 @@ const TRIP_SUMMARY = {
   starts_on: '2027-03-01',
   ends_on: '2027-03-02',
   laundry_every: null,
+  pack_light: false,
   created_at: '2027-02-01T00:00:00Z',
   day_count: 2,
   planned: true,
@@ -643,6 +644,10 @@ const TRIP_SUMMARY = {
 }
 const TRIP = {
   ...TRIP_SUMMARY,
+  missed: [
+    { slot: 'top', limit: 2 },
+    { slot: 'bottom', limit: 2 },
+  ],
   days: [
     { day: '2027-03-01', occasion: 'travel', low: 50, high: 60 },
     { day: '2027-03-02', occasion: 'event', low: 40, high: 55 },
