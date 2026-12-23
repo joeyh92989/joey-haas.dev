@@ -6,7 +6,6 @@
 |---|---|---|---|---|---|
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
-| 2026-12-23 | [Publish dated comic reads (#1302)](2026-12-23-public-comic-reads-plan.md) | plan | planned | #1302 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
 | 2026-12-22 | [Shelf & Closet backlog: seven candidate epics](2026-12-22-shelf-closet-backlog-brief.md) | brief | planned | #1287, #1288, #1289, #1295, #1296, #848 | - |
 | 2026-12-21 | [Closet Trips: outfits worth packing (brief)](2026-12-21-closet-trips-brief.md) | brief | planned | #1290, #1291, #848 | #814 |
@@ -299,6 +298,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
+| 2026-12-23 | [Publish dated comic reads (#1302)](2026-12-23-public-comic-reads-plan.md) | plan | done | #1302 | #1287 |
 
 ### No epic
 
