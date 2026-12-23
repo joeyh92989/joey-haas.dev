@@ -5,7 +5,12 @@ import ConfirmDelete from '../components/ConfirmDelete.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import { btn, closetCard, field } from '../components/closetClasses.js'
-import { FORM_GRID, FORM_NOTE, LABEL } from '../components/adminDataClasses.js'
+import {
+  DATA_CHECKBOX,
+  FORM_GRID,
+  FORM_NOTE,
+  LABEL,
+} from '../components/adminDataClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { OCCASION_LABELS } from '../lib/closet.js'
 import { buildDays, create, get, remove, update } from '../lib/closetTrips.js'
@@ -42,6 +47,7 @@ function seedForm() {
     start,
     end: shift(start, 2),
     laundry: '',
+    packLight: false,
     dayOne: { occasion: OCCASIONS[0], low: 60, high: 75 },
     edited: {},
   }
@@ -55,6 +61,7 @@ function formOf(trip) {
     start: trip.starts_on,
     end: trip.ends_on,
     laundry: trip.laundry_every == null ? '' : String(trip.laundry_every),
+    packLight: Boolean(trip.pack_light),
     dayOne: first
       ? { occasion: first.occasion, low: first.low, high: first.high }
       : seedForm().dayOne,
@@ -285,6 +292,7 @@ export default function AdminClosetTripForm() {
       starts_on: form.start,
       ends_on: form.end,
       laundry_every: form.laundry.trim() ? wholeOf(form.laundry) : null,
+      pack_light: form.packLight,
       days: days.map(({ day, occasion, low, high }) => ({
         day,
         occasion,
@@ -366,6 +374,20 @@ export default function AdminClosetTripForm() {
             onChange={(event) => set({ laundry: event.target.value })}
           />
           <p className={FORM_NOTE}>{copy.laundryNote}</p>
+          <label htmlFor="trip-pack-light" className={LABEL}>
+            {copy.packLight}
+          </label>
+          <input
+            id="trip-pack-light"
+            className={DATA_CHECKBOX}
+            type="checkbox"
+            checked={form.packLight}
+            aria-describedby="trip-pack-light-note"
+            onChange={(event) => set({ packLight: event.target.checked })}
+          />
+          <p id="trip-pack-light-note" className={FORM_NOTE}>
+            {copy.packLightNote}
+          </p>
         </div>
 
         <h2 className="m-0 font-display text-lg font-medium">

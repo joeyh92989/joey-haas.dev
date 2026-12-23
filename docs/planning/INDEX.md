@@ -142,6 +142,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-23 | [Closet packing: outfit variety on trips (#1290, epic #814)](2026-12-23-trip-variety-plan.md) | plan | done | #1290 | #814 |
 | 2026-12-15 | [Closet packing: Trips page follow-ups (#1160, epic #814)](2026-12-15-closet-trips-followups-plan.md) | plan | done | #1160 | #814 |
 | 2026-12-15 | [Closet packing: Trips page (#847, epic #814)](2026-12-15-closet-trips-page-design.md) | plan | done | #847 | #814 |
 | 2026-12-14 | [Capsule cover uses strict pools, relaxes only an empty day (#1143, epic #814)](2026-12-14-capsule-strict-pools-design.md) | plan | done | #1143 | #814 |
