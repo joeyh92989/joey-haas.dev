@@ -1,11 +1,9 @@
 """TMDB discover mapping (#1068): a pure parser over one `/discover/{movie|tv}`
 page, for the weekly streaming pool.
 
-TV is tested against the recorded pages in tests/fixtures/watching/. No movie
-discover page was recorded; the film mapping follows TMDB's discover-movie
-reference (`title`, `original_title`, `release_date`; the other fields are the
-same as TV's) and is tested on the TV page re-keyed that way, so it proves the
-mapping, not a recorded film response.
+Both media types are tested against the recorded pages in
+tests/fixtures/watching/. A film's title and date keys differ (`title`,
+`original_title`, `release_date`); the other fields are the same as TV's.
 """
 
 from __future__ import annotations
