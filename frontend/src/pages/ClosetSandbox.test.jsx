@@ -232,6 +232,44 @@ describe('the phone dock', () => {
     spy.mockRestore()
   })
 
+  /** Says whether the focused element shows a focus ring; jsdom cannot. */
+  const focusRing = (shown) => {
+    const real = Element.prototype.matches
+    return vi
+      .spyOn(Element.prototype, 'matches')
+      .mockImplementation(function (selector) {
+        return selector === ':focus-visible' ? shown : real.call(this, selector)
+      })
+  }
+
+  it('docks closed after a tap, moving focus to the dock’s button', async () => {
+    media.narrow = true
+    const ring = focusRing(false)
+    render(<ClosetSandbox />)
+    await press(copy.controls.byBike)
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    scrollPast(-1)
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle()).toHaveFocus()
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+    focus.mockRestore()
+    ring.mockRestore()
+  })
+
+  it('docks open around a control reached by keyboard', async () => {
+    media.narrow = true
+    const ring = focusRing(true)
+    render(<ClosetSandbox />)
+    await press(copy.controls.byBike)
+    const bike = screen.getByRole('button', { name: copy.controls.byBike })
+    scrollPast(-1)
+    expect(
+      screen.getByRole('button', { name: copy.dock.done }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(bike).toHaveFocus()
+    ring.mockRestore()
+  })
+
   it('measures the card as it looks undocked, and keeps its scroll', () => {
     media.narrow = true
     const measured = []

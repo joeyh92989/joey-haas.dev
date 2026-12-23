@@ -26,14 +26,11 @@ async function open(page, openRoute, theme = 'light') {
 }
 
 /**
- * Scrolls past the controls' place, so they dock to the bottom edge. Focus is
- * let go first: controls in use dock open.
+ * Scrolls past the controls' place, so they dock to the bottom edge. A click
+ * leaves focus on a control, and the dock still comes closed.
  */
 async function dockControls(page) {
-  await page.evaluate(() => {
-    document.activeElement.blur()
-    window.scrollTo(0, 0)
-  })
+  await page.evaluate(() => window.scrollTo(0, 0))
   // Undocked first, or a dock left open would stay open.
   await expect(day(page).locator('button[aria-expanded]')).toHaveCount(0)
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
@@ -297,17 +294,13 @@ test('every control works by keyboard, and each change says one line', async ({
   await expect(bike(page)).toHaveAttribute('aria-pressed', 'true')
   await oneLine(/./)
 
-  // Docked: End scrolls down, and Shift+Tab walks back to the dock.
-  await page.evaluate(() => document.activeElement.blur())
+  // Docked: a keyboard user's control stays on screen, so the dock is open.
   await page.keyboard.press('End')
   const toggle = day(page).locator('button[aria-expanded]')
-  await expect(toggle).toHaveText(dock.change)
-  await tabTo(page, toggle, 'Shift+Tab')
-  await page.keyboard.press('Enter')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggle).toHaveText(dock.done)
+  await expect(bike(page)).toBeFocused()
   expect(await heard(page)).toEqual([])
 
-  await tabTo(page, bike(page))
   await page.keyboard.press('Enter')
   await expect(bike(page)).toHaveAttribute('aria-pressed', 'false')
   await oneLine(/./)
@@ -316,8 +309,32 @@ test('every control works by keyboard, and each change says one line', async ({
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(toggle).toBeFocused()
   await expect(bike(page)).toBeHidden()
+
+  await page.keyboard.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   expect(await heard(page)).toEqual([])
 })
+
+for (const [control, pick] of [
+  ['the bike chip', (page) => bike(page)],
+  ['an occasion', (page) => page.locator('label', { hasText: 'Date' })],
+]) {
+  test(`a tap on ${control}, then a scroll, docks closed`, async ({
+    page,
+    openRoute,
+  }) => {
+    await page.setViewportSize(PHONE)
+    await open(page, openRoute)
+    await pick(page).click()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const toggle = day(page).locator('button[aria-expanded]')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggle).toHaveText(dock.change)
+    // Focus was on a control the closed dock hides.
+    await expect(toggle).toBeFocused()
+    await expect(bike(page)).toBeHidden()
+  })
+}
 
 /** The longest transition or animation any element asks for, in seconds. */
 const longestMotion = (page) =>
