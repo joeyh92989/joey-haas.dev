@@ -87,6 +87,8 @@ ALTER TABLE comic_volumes DROP CONSTRAINT comic_volumes_read_on;
 
 The dates are kept. Then redeploy the old commit (Actions, Deploy API, Run workflow with `commit`). Do not run `alembic downgrade`: it drops the dates.
 
+The deploy run rolls back the API only. The newer static site stays up, and on the older API the admin book page's Undo is refused (422) and "Read earlier" on a cover or issue does nothing. Do not use either until the roll forward.
+
 To roll forward, deploy the new code first (the database is still marked `0052`, so the deploy does not add the checks back), then run:
 
 ```sql
@@ -97,6 +99,8 @@ ALTER TABLE comic_issues ADD CONSTRAINT comic_issues_read_on CHECK (read OR read
 ALTER TABLE comic_volumes ADD CONSTRAINT comic_volumes_read_on CHECK (read OR read_on IS NULL);
 COMMIT;
 ```
+
+One limit: a row the old code un-read and then marked read again keeps its old date, and this cleanup cannot tell. Check any comic marked during the rollback.
 
 ## Review
 
