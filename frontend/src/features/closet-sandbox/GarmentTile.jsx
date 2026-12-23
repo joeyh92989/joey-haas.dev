@@ -176,7 +176,13 @@ export default function GarmentTile({ piece, className, halo }) {
           strokeLinecap="round"
         >
           {halo && (
-            <path d={shape.body} stroke="var(--cutout-chip)" strokeWidth="8" />
+            <path
+              d={shape.body}
+              stroke="var(--cutout-chip)"
+              strokeWidth="8"
+              fill="var(--cutout-chip)"
+              fillOpacity="1"
+            />
           )}
           <path d={shape.body} />
           {shape.lines && (
