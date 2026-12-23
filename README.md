@@ -50,6 +50,7 @@ snapshot files and never call the API.
 | `/now` | Now | What I am doing now |
 | `/colophon` | Colophon | How the site is built |
 | `/shelf/intake` | Intake demo | A replay of the signed-in photo intake, from a recording; no API call |
+| `/shelf/closet` | Closet sandbox | Set the temperature, occasion and bike, and see what the closet's rules pick from an invented wardrobe, from answers recorded into one file; no API call |
 | `/daily` | Daily game | The daily puzzle: guess the game on the shelf in six, built in the browser from the build-time snapshot with no API call (see [Daily puzzle](#daily-puzzle)) |
 | `/stats` | Stats | The site's own visitor figures from `/api/public/site-stats`, how they are counted, and the changelog from `frontend/changelog.md` |
 | `/shelf/games` | Games | Public: the games I own with three figures, labelled filters (status, play style, setting, tone, platform) and sort, a grid, then an Overview (favourites, status, ratings, finishes, on cartridge) from `/api/public/stats?type=game`; paints the build-time snapshot, then the live API. Comics are never on it |
