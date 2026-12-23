@@ -31,6 +31,7 @@ from models import (
 )
 from request_body import read_capped
 from shelf import items_routes
+from shelf import lists as shelf_lists
 
 pytestmark = pytest.mark.asyncio
 
@@ -63,6 +64,7 @@ async def client_for(factory, clock=None, signed_in=False, cache=None):
     app.include_router(site_stats_router)
     app.state.session_factory = factory
     items_routes.install(app, items_routes.ItemsDeps(on_visibility_change=cache.clear))
+    shelf_lists.install(app, shelf_lists.ListsDeps(on_visibility_change=cache.clear))
     if signed_in:
 
         @app.middleware("http")
@@ -658,6 +660,38 @@ async def test_hiding_or_deleting_an_item_clears_the_public_read(
         after = (await client.get("/api/public/site-stats")).json()["thirty"]
     assert f"/shelf/{item_id}" in {row["value"] for row in before["pages"]}
     assert f"/shelf/{item_id}" not in {row["value"] for row in after["pages"]}
+
+
+LIST_WRITES = [
+    ("private", {"is_public": False}),
+    ("slug", {"slug": "renamed-list"}),
+    ("delete", None),
+]
+
+
+@pytest.mark.parametrize("how,body", LIST_WRITES, ids=[w[0] for w in LIST_WRITES])
+async def test_hiding_renaming_or_deleting_a_list_clears_the_public_read(
+    sessionmaker_for_test, how, body
+):
+    factory = sessionmaker_for_test
+    async with factory() as session:
+        row = ShelfList(slug="open-list", title="Open", is_public=True)
+        session.add(row)
+        await session.commit()
+        url = f"/api/lists/{row.id}"
+    await _view(factory, date(2026, 10, 20), path="/shelf/lists/open-list")
+    # One shared cache, a fixed clock: only an explicit clear can refresh it.
+    cache = SummaryCache(clock=lambda: 0.0)
+    async with client_for(factory, signed_in=True, cache=cache) as client:
+        before = (await client.get("/api/public/site-stats")).json()["thirty"]
+        if how == "delete":
+            sent = await client.delete(url, headers={"origin": SITE})
+        else:
+            sent = await client.patch(url, json=body, headers={"origin": SITE})
+        assert sent.status_code in (200, 204), sent.text
+        after = (await client.get("/api/public/site-stats")).json()["thirty"]
+    assert _paths(before) == {"/shelf/lists/open-list"}
+    assert _paths(after) == set()
 
 
 async def test_the_public_read_is_keyed_by_the_utc_day(sessionmaker_for_test):

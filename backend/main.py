@@ -163,7 +163,8 @@ install_auth(app, AuthDeps(config))
 mount_e2e_login(app, config)
 # One cache for the admin read and the public site-stats read, so the
 # nightly rollup's clear refreshes both, and so does hiding or deleting an
-# item (the public read names item pages while their item is public).
+# item or a list, or renaming a list (the public read names their pages only
+# while they are public).
 analytics_deps = AnalyticsDeps(secret=config.session_secret)
 summary_cache = analytics_deps.cache
 items_routes.install(
@@ -186,7 +187,9 @@ install_watching_queue(app, QueueDeps(lock=asyncio.Lock()))
 install_watching_queue_admin(app, QueueAdminDeps(registry=registry))
 app.include_router(picker_routes.router)
 app.include_router(journal_routes.router)
-app.include_router(shelf_lists.router)
+shelf_lists.install(
+    app, shelf_lists.ListsDeps(on_visibility_change=summary_cache.clear)
+)
 install_analytics(app, analytics_deps)
 
 
