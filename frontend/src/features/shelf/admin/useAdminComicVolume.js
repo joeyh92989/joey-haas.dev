@@ -129,7 +129,8 @@ export function useAdminComicVolume() {
 
   /**
    * Owned or Read, saved at once. The line offers Undo, and "Read earlier"
-   * when the press saved a date.
+   * when a Read press that turned read on saved a date (an Owned press keeps
+   * the book's date, so there is none to take back).
    */
   function toggle(field, what) {
     const was = volume[field]
@@ -150,7 +151,7 @@ export function useAdminComicVolume() {
       }
       const { dated } = result
       setLine(
-        dated?.book || dated?.issues.length
+        field === 'read' && !was && (dated?.book || dated?.issues.length)
           ? {
               ...line,
               earlier: () =>

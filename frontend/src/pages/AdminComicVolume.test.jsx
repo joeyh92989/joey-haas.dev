@@ -1114,8 +1114,8 @@ describe('AdminComicVolume: read dates (#1301)', () => {
   }
   const PATCH = ['PATCH', `/api/comics/volumes/${VOL}`]
 
-  async function press(name, marked) {
-    const api = stubApi({ marked })
+  async function press(name, marked, current) {
+    const api = stubApi({ marked, current })
     const user = userEvent.setup()
     renderPage()
     await ready()
@@ -1159,6 +1159,11 @@ describe('AdminComicVolume: read dates (#1301)', () => {
 
   it('offers no Read earlier when nothing was dated', async () => {
     await press('Read', [{ dated: { book: false, issues: [] } }])
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  it('offers no Read earlier after an Owned press, whatever it dated', async () => {
+    await press('Owned', [dated], { ...view, owned: false, read: true })
     expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
   })
 
