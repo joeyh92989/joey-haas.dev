@@ -41,14 +41,13 @@ from models import (
     ItemType,
     OwnedFormat,
 )
+from public.comic_reads import ReadIssue, comic_reads
 from public.comics import (
     PublicComicDetail,
     PublicComicsOut,
     PublicRunSegment,
     PublicTitleVolume,
-    ReadIssue,
     _row,
-    comic_reads,
     comic_stats,
     comic_weeks,
     line_order,
