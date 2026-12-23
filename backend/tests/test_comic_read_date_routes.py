@@ -369,6 +369,31 @@ async def test_a_book_read_today_never_takes_another_books_date(
     assert await dates(factory, item_id) == {1: DAY}
 
 
+@pytest.mark.parametrize("own_date", [BEFORE, None])
+async def test_owning_a_read_book_dates_its_issues_from_it_alone(
+    sessionmaker_for_test, own_date
+):
+    factory = sessionmaker_for_test
+    item_id = await make(factory)
+    volume_id = await book(factory, item_id, 1, 2)
+    async with admin(factory) as client:
+        await patch(client, volume_id, read=True, read_on=own_date)
+        await patch(client, volume_id, owned=False)
+        assert await dates(factory, item_id) == {}
+        # Another read book with an older date over #1, and one over the
+        # unmarked #5, neither synced into the rows yet.
+        for slug, low, high, on in (
+            ("vol-2", 1, 1, date(2020, 1, 1)),
+            ("vol-3", 5, 5, date(2021, 1, 1)),
+        ):
+            other = await book(factory, item_id, low, high, slug=slug, read=True)
+            async with factory() as session:
+                (await session.get(ComicVolume, other)).read_on = on
+                await session.commit()
+        await patch(client, volume_id, owned=True)
+    assert await dates(factory, item_id) == {1: own_date, 2: own_date, 5: "2021-01-01"}
+
+
 # --- the other writes ----------------------------------------------------------
 
 

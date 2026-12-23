@@ -1277,8 +1277,9 @@ async def mark_volume(
     links into, and a volume marked read marks those issues read (unread
     takes them back, unless another read volume still covers them).
 
-    A book that becomes read is dated, and its issues take that date; a book
-    already read keeps its own. The answer names what was dated, cleared and
+    A book that becomes read is dated; a book already read keeps its own
+    date. The issues it covers that this press reads take its date (none if
+    it has none), never another book's. The answer names what was dated, cleared and
     newly read or unread, for `restore` to put back."""
     changes = body.model_dump(exclude_none=True, include={"owned", "read"})
     if not changes:
@@ -1332,23 +1333,28 @@ async def mark_volume(
                 r.number: r.read_on for r in restore_issues if r.item_id == item.id
             }
         }
-        if sent:
-            dates["new_read_on"] = body.read_on
-        elif volume.read and not was_read:
-            # This book's date, never another read book's.
-            dates["new_read_on"] = volume.read_on
+        # Sent empty (Undo, "Read earlier"): no new date at all.
+        no_date = sent and body.read_on is None
+        if no_date:
+            dates["new_read_on"] = None
         holds = await load_holds(session, item.id)
         mine = next((h for h in holds if h.volume_id == volume.id), None)
         covered = expand(mine.ranges) if mine else set[int]()
-        if exact or (read_changed and mine is not None):
-            reads = set(
-                await session.scalars(
-                    select(ComicIssue.number).where(
-                        ComicIssue.item_id == item.id,
-                        ComicIssue.read.is_(True),
-                    )
+        read_now = set(
+            await session.scalars(
+                select(ComicIssue.number).where(
+                    ComicIssue.item_id == item.id,
+                    ComicIssue.read.is_(True),
                 )
             )
+        )
+        if volume.read and not no_date:
+            # What this book covers and is not yet read takes its date;
+            # anything else newly read keeps to the book covering it.
+            for number in covered - read_now:
+                dates["restore"].setdefault(number, volume.read_on)
+        if exact or (read_changed and mine is not None):
+            reads = set(read_now)
             if exact:
                 # An undo names the marks itself; nothing is derived.
                 reads -= {r.number for r in unread or [] if r.item_id == item.id}
