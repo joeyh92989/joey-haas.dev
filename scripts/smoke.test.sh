@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Tests for the status privacy check in smoke.sh against a local stub server.
+# Tests for the status, queue and comics privacy checks in smoke.sh against a
+# local stub server.
 # No network beyond 127.0.0.1.
 #
 #   ./scripts/smoke.test.sh
 #   SMOKE_SH=/path/to/other/smoke.sh ./scripts/smoke.test.sh
 #
 # The stub serves a valid /api/public/status and, at /snapshot/status.json,
-# whatever the scenario put in $tmp/snap.type and $tmp/snap.body. Every other
-# smoke.sh check fails against it; only the status privacy lines are asserted.
+# whatever the scenario put in $tmp/snap.type and $tmp/snap.body. The comics API
+# body comes from $tmp/comics.body and /snapshot/comics.json from
+# $tmp/comics.snap (absent: the text/plain not-found page). Every other smoke.sh
+# check fails against it; only the lines named below are asserted.
 set -u
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -28,6 +31,7 @@ import http.server, os, sys
 
 d = os.environ["STUB_DIR"]
 STATUS = b'{"listings":1,"platforms":2,"refreshed_at":"2026-01-01T00:00:00Z","stores_watched":3,"titles":4}'
+COMICS = b'{"series":[],"reads":[],"undated_issues_read":0}'
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -39,6 +43,15 @@ class H(http.server.BaseHTTPRequestHandler):
                 body = open(d + "/queue.body", "rb").read()
             except FileNotFoundError:
                 body = b'{"entries":[]}'
+        elif self.path == "/api/public/comics":
+            kind = "application/json"
+            try:
+                body = open(d + "/comics.body", "rb").read()
+            except FileNotFoundError:
+                body = COMICS
+        elif self.path == "/snapshot/comics.json" and os.path.exists(d + "/comics.snap"):
+            kind = "application/json"
+            body = open(d + "/comics.snap", "rb").read()
         elif self.path == "/snapshot/status.json":
             kind = open(d + "/snap.type").read().strip()
             body = open(d + "/snap.body", "rb").read()
@@ -143,6 +156,101 @@ echo '{"entries":[{"title":"id","state":"up_next"}]}' >"$tmp/queue.body"
 run_smoke queuevalue
 expect queuevalue "$queue_pass" PASS
 rm -f "$tmp/queue.body"
+
+# 7. The public comics body and snapshot.
+comics_api="public comics (API) exposes no private fields"
+comics_snap="public comics (snapshot) exposes no private fields"
+comics_reads="GET /api/public/comics has its reads"
+comics_undated="GET /api/public/comics counts its undated reads"
+
+# No snapshot deployed: a warning, not a pass.
+run_smoke comicsabsent
+expect comicsabsent "$comics_api" PASS
+expect comicsabsent "$comics_snap" WARN
+expect comicsabsent "$comics_reads" PASS
+expect comicsabsent "$comics_undated" PASS
+
+# The backend's own fixture body must pass.
+cp "$here/../frontend/e2e/fixtures/snapshot/comics.json" "$tmp/comics.body"
+cp "$tmp/comics.body" "$tmp/comics.snap"
+run_smoke comicsfixture
+expect comicsfixture "$comics_api" PASS
+expect comicsfixture "$comics_snap" PASS
+expect comicsfixture "$comics_reads" PASS
+expect comicsfixture "$comics_undated" PASS
+
+# An older snapshot has no reads; only the API body must.
+echo '{"series":[]}' >"$tmp/comics.snap"
+rm -f "$tmp/comics.body"
+run_smoke comicsolder
+expect comicsolder "$comics_snap" PASS
+
+# Each comic key, then a shared one, fails on both sources.
+for key in issues_skipped following edited intake_entry_id kind_raw tag_attempts tags_edited notes; do
+  echo "{\"series\":[{\"$key\":1}],\"reads\":[]}" >"$tmp/comics.body"
+  cp "$tmp/comics.body" "$tmp/comics.snap"
+  run_smoke "comics$key"
+  expect "comics$key" "$comics_api" FAIL
+  expect "comics$key" "$comics_snap" FAIL
+done
+
+# A value equal to a key name is not a key.
+echo '{"series":[{"title":"following","tags":["edited","notes"]}],"reads":[]}' >"$tmp/comics.body"
+cp "$tmp/comics.body" "$tmp/comics.snap"
+run_smoke comicsvalue
+expect comicsvalue "$comics_api" PASS
+expect comicsvalue "$comics_snap" PASS
+
+# The API body must list its reads.
+for body in '{"series":[]}' '{"series":[],"reads":{}}'; do
+  echo "$body" >"$tmp/comics.body"
+  run_smoke comicsreads
+  expect comicsreads "$comics_reads" FAIL
+done
+# The failure names what .reads is, not the start of the body.
+if grep -F "$comics_reads" "$tmp/out.comicsreads" | grep -q '\.reads is object$'; then
+  echo "ok    comicsreads: the failure names the type of .reads"
+else
+  echo "FAIL  comicsreads: the failure does not name the type of .reads"
+  failures=$((failures + 1))
+fi
+
+# The API body must count its undated reads in whole numbers, from 0 up.
+for value in -1 1.5 '"1"' null; do
+  echo "{\"series\":[],\"reads\":[],\"undated_issues_read\":$value}" >"$tmp/comics.body"
+  run_smoke comicsundated
+  expect comicsundated "$comics_undated" FAIL
+done
+echo '{"series":[],"reads":[]}' >"$tmp/comics.body"
+run_smoke comicsundated
+expect comicsundated "$comics_undated" FAIL
+
+# A forbidden key early in a large multi-line body: grep stops reading there,
+# which must not turn the match into a pass.
+{
+  printf '{"series":[],\n"notes":1,\n"reads":[\n'
+  for _ in $(seq 1 20000); do echo '"0123456789",'; done
+  echo '"end"],"undated_issues_read":0}'
+} >"$tmp/comics.body"
+cp "$tmp/comics.body" "$tmp/comics.snap"
+run_smoke comicslarge
+expect comicslarge "$comics_api" FAIL
+expect comicslarge "$comics_snap" FAIL
+
+# A JSON snapshot that is not the comics body is not a privacy pass.
+rm -f "$tmp/comics.body"
+echo '{"detail":"x"}' >"$tmp/comics.snap"
+run_smoke comicssnapother
+expect comicssnapother "$comics_snap" FAIL
+
+# Something other than the comics body is not a privacy pass.
+for body in '<!doctype html>' '{"detail":"Internal Server Error"}'; do
+  echo "$body" >"$tmp/comics.body"
+  run_smoke comicsother
+  expect comicsother "$comics_api" FAIL
+  expect comicsother "$comics_reads" FAIL
+done
+rm -f "$tmp/comics.body" "$tmp/comics.snap"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures assertion(s) failed"

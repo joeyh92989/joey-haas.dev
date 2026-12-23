@@ -50,6 +50,7 @@ from models import (
     ItemType,
     OwnedFormat,
 )
+from public.comic_reads import PublicComicRead, comic_reads, read_issues
 
 ADDED_MONTHS = 12
 
@@ -207,6 +208,9 @@ class PublicComicsOut(BaseModel):
     series: list[PublicComicRow]
     stats: PublicComicStats
     this_week: PublicComicWeeks
+    # Newest first; `comic_reads` defines both.
+    reads: list[PublicComicRead]
+    undated_issues_read: int
 
 
 class PublicEdition(BaseModel):
@@ -723,7 +727,9 @@ async def load_public_comics(session: AsyncSession, today: date) -> PublicComics
     holds = await load_holds_many(session, [item.id for item in items])
     held = {item_id: held_ranges(rows) for item_id, rows in holds.items()}
     pairs = {item.id: (item, series_of(item, held[item.id])) for item in items}
-    marks = await read_marks_by_item(session, pairs)
+    issues = await read_issues(session, pairs)
+    marks = dict(Counter(issue.item_id for issue in issues))
+    reads, undated = comic_reads(items, issues, holds)
     books = await owned_volume_shelf(session, pairs)
     ordered = sort_series((s for _, s in pairs.values()), "next", today)
     return PublicComicsOut(
@@ -740,4 +746,6 @@ async def load_public_comics(session: AsyncSession, today: date) -> PublicComics
         ],
         stats=comic_stats(items, today, marks, books, held),
         this_week=comic_weeks(items, today, held),
+        reads=reads,
+        undated_issues_read=undated,
     )

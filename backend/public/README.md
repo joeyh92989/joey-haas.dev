@@ -21,7 +21,9 @@ or drop a dependency a handler declares.
 
 The older `comics.py`, `issues.py`, `lists.py`, `outputs.py`, `pick_for_me.py`,
 `picks.py`, `queue.py`, `watched.py`, `next_cache.py` and `next_inputs.py` hold the builders
-the handlers call.
+the handlers call. `comic_reads.py` holds the dated reads of `/comics` (the
+`reads` row model, its query and grouping); `comics.py` imports it, never the
+reverse.
 
 ## Rules
 

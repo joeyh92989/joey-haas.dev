@@ -1,0 +1,96 @@
+---
+type: plan
+status: done
+pr: 1324
+issue: 1301
+epic: 1287
+kind: feature
+mode: auto
+---
+
+# Save the date a comic is read (#1301)
+
+Epic #1287. Design and its plan gate: `2026-12-23-cross-media-design.md` (story 1; second opinion recorded
+there). The issue's acceptance criteria are the contract.
+
+## Data
+
+Migration `0052` (after `0051`; no open PR adds one): nullable `read_on date` on `comic_issues` and
+`comic_volumes`, each with a check `read OR read_on IS NULL`. Additive: no data statement, no backfill,
+existing rows satisfy the check, and code before this revision runs against it.
+
+## Rules
+
+- `comics.store.sync_marks` stays the one writer for issues. It takes `new_read_on` (the day for issues that
+  become read in this call, `None` for no date; left out, a covering read book's date, earliest first, else
+  none) and `restore` (`{number: date | None}` for issues read after the write). `restore` may set a date on
+  an issue with none, or clear one; it never replaces one date with another. It clears the date whenever it
+  clears a mark, and returns the dates it cleared and the numbers it dated.
+- `VolumeHold` carries the book's `read_on`. `ComicVolume.read_on` is cleared whenever `read` goes false,
+  on every write path.
+- The day is `core.clocks.owner_today()` (Denver).
+
+## Routes
+
+- `POST /api/comics/{id}/issues/{n}/mark`: optional `read_on` (left out: today; `null` or `""`: none; after
+  today: 422) and `restore: [{number, read_on}]`. Returns `cleared: [{number, read_on}]`,
+  `dated: [number]`, and what the tap newly read, owned and un-skipped, so a range can be undone exactly.
+- `PATCH /api/comics/volumes/{id}`: optional `read_on` (same meaning) and
+  `restore: {read_on, issues: [{item_id, number, read_on}]}`. Returns `cleared` in the same shape and
+  `dated: {book, issues: [{item_id, number}]}`. Read false to true dates the book; its issues take that date.
+- An exact undo of a book press (found in review): the `PATCH` also returns `newly_read` and `newly_unread`
+  (`{item_id, number}`), and `restore` takes them back as `unread` and `reread`. The marks are then set from
+  those lists, not re-derived from what the book covers.
+- A `PUT` with `read: false` clears the book's date but, as before this story, leaves its issues' marks, so
+  their dates stay with them.
+- `PUT`, move, link, delete, item `PATCH`, intake, imports and re-sync pass neither: no new date.
+
+## Admin UI
+
+The line after a mark offers "Read earlier" (only when the mark saved a date) beside Undo, on the cover wall
+(series page and admin comic page), the issue page, the book page's read-to-the-end button (which gains the
+line) and the admin book page. Undo posts `read_on: null` with the cleared dates as `restore`.
+
+## Tasks
+
+One implementer at a time, Sonnet, test first.
+
+1. Migration `0052`, `comics/models.py`; `tests/test_migrations.py`.
+2. `comics/store.py`, `comics/domain.py`; `tests/test_comic_read_dates.py`, clock-test file list.
+3. `comics/routes.py`, `comics/schemas.py`; route tests, plus proof that intake, bulk import, the edit
+   form's read-to and a re-sync date nothing, and that no public response carries `read_on`.
+4. Admin UI: `lib/comicEdits.js`, `lib/volumeEdits.js`, `components/CoverWall.jsx`,
+   `components/OwnerControls.jsx`, `pages/ComicVolume.jsx`, `features/shelf/useItemPage.js`,
+   `features/shelf/admin/useAdminComic.js`, `useAdminComicVolume.js`, `VolumeStatusLine.jsx`, the copy
+   files, and their tests.
+
+`shelf/items_routes.py` needs no change (it already goes through `sync_marks`).
+
+## Out of scope
+
+Dates for comics already read, a date picker, publishing the dates (#1302), a changelog entry (nothing
+public changes yet).
+
+## Verification
+
+Targeted pytest (comics, marks, intake, bulk, clock, migrations), vitest, ruff, pyright, prettier, eslint,
+typecheck, build, docs index. Screenshots of the admin line at 400 and 1280 px, light and dark.
+
+## Review
+
+Claude reviews, 2026-12-23: a whole-branch review (Opus), a bug hunt (`/code-review high`), a security review of
+data access (no findings) and a re-review of the fix commits (sound).
+
+| Finding | Disposition |
+|---|---|
+| Undo of a book press was not exact: it could leave today's date on a loose single, or lose an earlier date | Fixed |
+| A book read now could give an issue another book's older date | Fixed |
+| A second "Read to the end" press replaced the Undo with an empty one | Fixed |
+| A failed Undo of "Read to the end" left the page stale with no retry | Fixed |
+| This doc had a status the docs check rejects | Fixed |
+| `PUT` with `read: false` leaves the issues' marks and dates (older behaviour) | Noted, tested as it is |
+
+## Second opinion
+
+Final review: `Second opinion: skipped (quota five_hour, resets 2026-12-23T21:16:10Z)`. `gemini-4-neon-high` was
+not called. Owed: Gemini final review on PR #1324.

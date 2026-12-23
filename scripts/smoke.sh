@@ -566,6 +566,48 @@ if printf '%s' "$comics_body" | jq -e '(.series | type) == "array"' > /dev/null 
 else
   report_fail "GET /api/public/comics has its series" "got '${comics_body:0:80}'"
 fi
+# Dated reads (#1302). The snapshot can be older than the API, so only the API
+# body must list and count them. This block reads bodies through here-strings:
+# under pipefail a `printf | grep -q` whose match comes early in a large body
+# exits 141, and the check would fall through to a pass.
+if jq -e '(.reads | type) == "array"' <<<"$comics_body" > /dev/null 2>&1; then
+  report_pass "GET /api/public/comics has its reads" "reads is an array"
+else
+  report_fail "GET /api/public/comics has its reads" \
+    ".reads is $(jq -r '.reads | type' <<<"$comics_body" 2>/dev/null || echo unreadable)"
+fi
+if jq -e '.undated_issues_read | type == "number" and . >= 0 and . == floor' \
+  <<<"$comics_body" > /dev/null 2>&1; then
+  report_pass "GET /api/public/comics counts its undated reads" "a whole number"
+else
+  report_fail "GET /api/public/comics counts its undated reads" \
+    "undated_issues_read is not a non-negative integer"
+fi
+# Comics privacy, body and snapshot. These keys are the comics tracker's own
+# and stay out of PRIVATE_KEYS, which scans every other body. Keys only, as
+# there.
+COMICS_FORBIDDEN='"(issues_skipped|following|edited|intake_entry_id|kind_raw|tag_attempts|tags_edited)"[[:space:]]*:'
+comics_privacy_check() {
+  local label="public comics ($1) exposes no private fields" body="$2"
+  if grep -qE "$PRIVATE_KEYS|$COMICS_FORBIDDEN" <<<"$body"; then
+    report_fail "$label" "found a forbidden key"
+  elif ! jq -e '(.series | type) == "array"' <<<"$body" > /dev/null 2>&1; then
+    report_fail "$label" "not the comics body, nothing to vouch for"
+  else
+    report_pass "$label" "no forbidden key"
+  fi
+}
+comics_privacy_check API "$comics_body"
+comics_snapshot_type="$(curl -s -o /dev/null -m 90 -w '%{content_type}' "$SITE_URL/snapshot/comics.json")"
+case "$comics_snapshot_type" in
+  application/json*)
+    comics_privacy_check snapshot "$(curl -s -m 90 "$SITE_URL/snapshot/comics.json")"
+    ;;
+  *)
+    report_warn "public comics (snapshot) exposes no private fields" \
+      "snapshot not deployed (got '${comics_snapshot_type:-no response}')"
+    ;;
+esac
 
 # Spine tour: the field guide is a page with its own head, and the status
 # behind the landing's strip is five counts, nothing more.

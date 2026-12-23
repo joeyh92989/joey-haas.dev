@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DETAIL_PANEL_HEAD } from './detailClasses.js'
 import { Link } from 'react-router'
 import { spine } from '../content/spine.js'
+import { earlierDates, undoDates } from '../lib/comicEdits.js'
 import { expandRanges, monthYear } from '../lib/comics.js'
 import { wallTiles } from '../lib/coverWall.js'
 import { issuePath } from '../lib/spinePaths.js'
@@ -125,7 +126,8 @@ function OwnerTile({ tile, series, onTap, linked }) {
  * covers, with a fold tile first that closes it again; which stretches are
  * open lasts for the visit. Signed in (`onMark`), the wall is open and each
  * cover is a button: a tap sets the book's state through `onMark`, the
- * status line under the wall says what changed and Undo puts it back.
+ * status line under the wall says what changed and Undo puts it back. When
+ * the tap saved a read date, "Read earlier" beside it takes the date away.
  * Show: All or Missing (the store list).
  *
  * Owned and read come from the marks on the wall's rows; the ranges in the
@@ -141,9 +143,11 @@ function OwnerTile({ tile, series, onTap, linked }) {
  *   the title also has books.
  * @param {boolean} [props.linked] - Whether the covers open their pages
  *   (default). The admin page of a private series has none to open.
- * @param {(n: number, state: 'missing'|'owned'|'read') => Promise<void>} [props.onMark]
- *   Signed in only: writes one book's state and resolves once the page has
- *   the new data; rejects with an Error whose message is shown.
+ * @param {(n: number, state: 'missing'|'owned'|'read', undo?: object) => Promise<object|void>} [props.onMark]
+ *   Signed in only: writes one book's state and resolves with the mark
+ *   route's answer once the page has the new data; rejects with an Error
+ *   whose message is shown. `undo` carries what to put back and the date
+ *   fields to send.
  */
 export default function CoverWall({
   title = WALL.title,
@@ -161,6 +165,8 @@ export default function CoverWall({
   const [pending, setPending] = useState({})
   const [last, setLast] = useState(null)
   const [error, setError] = useState(null)
+  // Writes out; the line's buttons wait for them.
+  const [writing, setWriting] = useState(0)
   const focusKey = useRef(null)
   const ref = useRef(null)
   const { comic } = detail
@@ -222,11 +228,18 @@ export default function CoverWall({
   async function mark(n, was, now, { undo = false, skipped: wasSkipped } = {}) {
     setError(null)
     setPending((current) => ({ ...current, [n]: now }))
+    setWriting((count) => count + 1)
     try {
       const result = await onMark(
         n,
         now,
-        undo ? { skip: last?.skipped, restore: last?.previous } : {},
+        undo
+          ? {
+              skip: last?.skipped,
+              restore: last?.previous,
+              dates: undoDates(last?.cleared),
+            }
+          : {},
       )
       setLast(
         undo
@@ -237,6 +250,8 @@ export default function CoverWall({
               now,
               skipped: wasSkipped,
               previous: result?.previous ?? null,
+              cleared: result?.cleared ?? [],
+              dated: result?.dated ?? [],
             },
       )
     } catch (failure) {
@@ -247,6 +262,26 @@ export default function CoverWall({
         delete rest[n]
         return rest
       })
+      setWriting((count) => count - 1)
+    }
+  }
+
+  /** The same mark again with no date, taking away the ones it saved. */
+  async function readEarlier() {
+    const line = last
+    setError(null)
+    setWriting((count) => count + 1)
+    try {
+      await onMark(line.n, line.now, { dates: earlierDates(line.dated) })
+      // The button goes with the dates: focus moves to Undo.
+      focusKey.current = 'undo'
+      setLast((current) =>
+        current === line ? { ...current, dated: [] } : current,
+      )
+    } catch (failure) {
+      setError(failure?.message || OWNER.failed)
+    } finally {
+      setWriting((count) => count - 1)
     }
   }
 
@@ -415,9 +450,28 @@ export default function CoverWall({
           ) : last ? (
             <>
               {OWNER.marked(series.title, last.n, OWNER.words[last.now])}{' '}
-              <button type="button" className="link-button" onClick={undo}>
+              <button
+                type="button"
+                className="link-button"
+                data-focus="undo"
+                disabled={writing > 0}
+                onClick={undo}
+              >
                 {OWNER.undo}
               </button>
+              {last.dated.length > 0 && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="link-button"
+                    disabled={writing > 0}
+                    onClick={readEarlier}
+                  >
+                    {OWNER.readEarlier}
+                  </button>
+                </>
+              )}
             </>
           ) : null}
         </p>

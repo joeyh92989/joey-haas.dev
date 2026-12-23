@@ -135,7 +135,48 @@ export const findMetronContents = (volumeId) =>
     'Couldn’t reach Metron.',
   )
 
-/** Owned and/or read, one write. */
+/**
+ * The PATCH that undoes an Owned or Read press: no new date, the cleared ones
+ * restored, and the marks put back by name (what it newly read is unread, what
+ * it newly unread is read again). The book's own date is sent only when the
+ * press cleared it; a null there would clear the date of a book that stays
+ * read.
+ *
+ * @param {'owned'|'read'} field
+ * @param {boolean} was
+ * @param {{cleared?: {read_on: string|null, issues: object[]},
+ *   newly_read?: object[], newly_unread?: object[]}} press - The press's
+ *   answer.
+ */
+export const undoMarks = (field, was, press) => ({
+  [field]: was,
+  read_on: null,
+  restore: {
+    ...(press.cleared?.read_on ? { read_on: press.cleared.read_on } : {}),
+    issues: press.cleared?.issues ?? [],
+    unread: press.newly_read ?? [],
+    reread: press.newly_unread ?? [],
+  },
+})
+
+/**
+ * "Read earlier": the same press again, taking away exactly the dates it
+ * saved.
+ *
+ * @param {'owned'|'read'} field
+ * @param {boolean} now
+ * @param {{book: boolean, issues: object[]}} dated
+ */
+export const earlierMarks = (field, now, dated) => ({
+  [field]: now,
+  read_on: null,
+  restore: {
+    ...(dated.book ? { read_on: null } : {}),
+    issues: dated.issues.map((issue) => ({ ...issue, read_on: null })),
+  },
+})
+
+/** Owned and/or read, one write; answers with what it dated and cleared. */
 export const markVolume = (volumeId, marks) =>
   call(
     `/volumes/${enc(volumeId)}`,

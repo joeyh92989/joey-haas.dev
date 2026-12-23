@@ -299,6 +299,7 @@ describe('CoverWall Undo and focus', () => {
     expect(onMark).toHaveBeenNthCalledWith(2, 3, 'missing', {
       skip: true,
       restore: null,
+      dates: { read_on: null, restore: [] },
     })
   })
 
@@ -319,6 +320,7 @@ describe('CoverWall Undo and focus', () => {
     expect(onMark).toHaveBeenLastCalledWith(2, 'missing', {
       skip: false,
       restore: { owned_format: 'none' },
+      dates: { read_on: null, restore: [] },
     })
   })
 
@@ -362,5 +364,74 @@ describe('CoverWall Undo and focus', () => {
   it('says it when the numbers are links', () => {
     owner()
     expect(screen.getByText(/The number opens the issue/)).toBeVisible()
+  })
+})
+
+describe('CoverWall read dates (#1301)', () => {
+  const rows = issuesTo(4).map((row, i) => ({
+    ...row,
+    owned: i === 0,
+    read: false,
+  }))
+  const tapName = { name: 'Saga #1, Owned. Mark read' }
+
+  function owner(onMark) {
+    show(
+      { series_title: 'Saga', issues: rows, editions: [] },
+      detail({ owned_text: '', released: 4 }),
+      { onMark, skipped: new Set() },
+    )
+    return userEvent.setup()
+  }
+
+  it('offers Read earlier only when the mark saved a date', async () => {
+    const user = owner(vi.fn(async () => ({ dated: [] })))
+    await user.click(screen.getByRole('button', tapName))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  it('Read earlier re-posts the mark with no date, keeps Undo and focuses it', async () => {
+    const onMark = vi.fn(async () => ({ dated: [1], cleared: [] }))
+    const user = owner(onMark)
+    await user.click(screen.getByRole('button', tapName))
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    expect(onMark).toHaveBeenLastCalledWith(1, 'read', {
+      dates: { read_on: null, restore: [{ number: 1, read_on: null }] },
+    })
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Saga #1 marked read.')
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus()
+  })
+
+  it('Undo hands back every date the mark cleared', async () => {
+    const cleared = [{ number: 1, read_on: '2026-01-02' }]
+    const onMark = vi.fn(async () => ({ dated: [], cleared }))
+    const user = owner(onMark)
+    await user.click(screen.getByRole('button', tapName))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(onMark.mock.calls[1][2].dates).toEqual({
+      read_on: null,
+      restore: cleared,
+    })
+  })
+
+  it('disables the line’s buttons while a write is out, and shows a refusal', async () => {
+    let refuse
+    const onMark = vi.fn(async (n, state, undo) => {
+      if (!undo.dates) return { dated: [1] }
+      await new Promise((resolve, reject) => {
+        refuse = () => reject(new Error('A read date cannot be after today'))
+      })
+    })
+    const user = owner(onMark)
+    await user.click(screen.getByRole('button', tapName))
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Read earlier' })).toBeDisabled()
+    refuse()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A read date cannot be after today',
+    )
   })
 })

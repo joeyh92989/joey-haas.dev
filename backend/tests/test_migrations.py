@@ -118,6 +118,7 @@ def _diff_against_models(connection) -> list:
     before_pool = version is not None and version < "0049"
     before_queue = version is not None and version < "0050"
     before_luma = version is not None and version < "0051"
+    before_read_dates = version is not None and version < "0052"
     return [
         entry
         for entry in diff
@@ -148,6 +149,7 @@ def _diff_against_models(connection) -> list:
         and not (before_pool and _is_pool_addition(entry))
         and not (before_queue and _is_queue_addition(entry))
         and not (before_luma and _is_luma_addition(entry))
+        and not (before_read_dates and _is_read_date_addition(entry))
     ]
 
 
@@ -163,6 +165,15 @@ def _is_luma_addition(entry) -> bool:
         entry[0] == "add_column"
         and entry[2] == "garment_images"
         and entry[3].name == "cutout_luma"
+    )
+
+
+def _is_read_date_addition(entry) -> bool:
+    """The autogenerate entries for 0052's two read_on columns."""
+    return (
+        entry[0] == "add_column"
+        and entry[2] in {"comic_issues", "comic_volumes"}
+        and entry[3].name == "read_on"
     )
 
 
@@ -4156,6 +4167,65 @@ async def test_0051_cycle_adds_the_nullable_luma_column(clean_database):
                 text(
                     "SELECT count(*) FROM information_schema.columns "
                     "WHERE column_name = 'cutout_luma'"
+                )
+            )
+            == 0
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0052: comic read dates (#1301). ---------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0052_cycle_adds_read_dates_that_need_a_read_mark(clean_database):
+    assert _alembic("upgrade", "0051").returncode == 0
+    async with clean_database.begin() as connection:
+        item_id = await connection.scalar(
+            text(
+                "INSERT INTO items (id, type, title, status) VALUES "
+                "(gen_random_uuid(), 'comic', 'Saga', 'backlog') RETURNING id"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO comic_issues (item_id, number, read) VALUES (:i, 1, true)"
+            ),
+            {"i": item_id},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO comic_volumes "
+                "(id, item_id, position, slug, label, kind, read) VALUES "
+                "(gen_random_uuid(), :i, 1, 'vol-1', 'Volume 1', 'trade', true)"
+            ),
+            {"i": item_id},
+        )
+    up = _alembic("upgrade", "0052")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        for table in ("comic_issues", "comic_volumes"):
+            # Additive: the existing row stays, with no date made up for it.
+            rows = await connection.execute(text(f"SELECT read_on FROM {table}"))
+            assert rows.scalars().all() == [None]
+            await connection.execute(
+                text(f"UPDATE {table} SET read_on = :day"), {"day": date(2026, 1, 2)}
+            )
+            with pytest.raises(IntegrityError, match=f"{table}_read_on"):
+                async with connection.begin_nested():
+                    await connection.execute(text(f"UPDATE {table} SET read = false"))
+    down = _alembic("downgrade", "0051")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE column_name = 'read_on' "
+                    "AND table_name IN ('comic_issues', 'comic_volumes')"
                 )
             )
             == 0

@@ -8,6 +8,7 @@ import {
   adminVolumePath,
   collectBody,
   deleteVolume,
+  earlierMarks,
   factsPayload,
   getVolume,
   listVolumes,
@@ -17,6 +18,7 @@ import {
   replaceBody,
   replaceVolume,
   toFacts,
+  undoMarks,
 } from '../../../lib/volumeEdits.js'
 
 /** The comics on the shelf, for the link and move choosers. */
@@ -125,21 +127,41 @@ export function useAdminComicVolume() {
     }
   }
 
+  /**
+   * Owned or Read, saved at once. The line offers Undo, and "Read earlier"
+   * when the press saved a date.
+   */
   function toggle(field, what) {
     const was = volume[field]
+    const apply = (value) =>
+      setVolume((current) => ({ ...current, [field]: value }))
     return write('shelf', async () => {
-      await markVolume(volume.id, { [field]: !was })
-      setVolume((current) => ({ ...current, [field]: !was }))
-      setLine({
+      const result = await markVolume(volume.id, { [field]: !was })
+      apply(!was)
+      const line = {
         area: 'shelf',
         text: COPY.status.marked(volume.label, what, !was),
         undo: () =>
           write('shelf', async () => {
-            await markVolume(volume.id, { [field]: was })
-            setVolume((current) => ({ ...current, [field]: was }))
+            await markVolume(volume.id, undoMarks(field, was, result))
+            apply(was)
             setLine(null)
           }),
-      })
+      }
+      const { dated } = result
+      setLine(
+        dated?.book || dated?.issues.length
+          ? {
+              ...line,
+              earlier: () =>
+                write('shelf', async () => {
+                  await markVolume(volume.id, earlierMarks(field, !was, dated))
+                  // The button goes with the dates: focus moves to Undo.
+                  setLine({ ...line, focusUndo: true })
+                }),
+            }
+          : line,
+      )
     })
   }
 

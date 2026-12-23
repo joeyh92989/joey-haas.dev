@@ -26,6 +26,7 @@ CLOCK_FILES = [
     "shelf/schemas.py",
     "intake/routes.py",
     "comics/routes.py",
+    "comics/store.py",
     *WARDROBE_FILES,
     *TODAY_FILES,
     "core/clocks.py",
