@@ -551,7 +551,8 @@ one `role="status"` line per change.
   the morning moves the other value and says so.
 - **Docked controls** (900px and under): once their place scrolls off the top, the controls fix to the
   bottom edge as one summary line with "Change the day" / "Done" (Escape closes). Their place is held
-  open and the page takes the dock's height as bottom padding and scroll padding.
+  open and the page takes the dock's height as bottom padding and scroll padding. It docks closed, with focus
+  moved to its button, unless a keyboard user's focus ring is on one of the controls.
 - **Piece state marks:** a word first, the border style second, colour last. Picked (filled, check),
   ranked (solid outline, "2nd of 3"), ruled out (dashed, cross, the drawing struck through), not needed
   (dotted, one quiet line), rule loosened (badge colour).

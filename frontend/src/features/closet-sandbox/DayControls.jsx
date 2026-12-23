@@ -25,6 +25,18 @@ const CARD = 'gap-0 px-4 py-4 text-[1rem]'
 const BODY = 'grid gap-4 [@media(max-width:900px)]:gap-3'
 
 /**
+ * Whether an element is showing its focus ring: reached by keyboard, not left
+ * focused by a tap. False where the selector is not known (jsdom).
+ */
+function focusVisible(element) {
+  try {
+    return element.matches(':focus-visible')
+  } catch {
+    return false
+  }
+}
+
+/**
  * The height a docked card would have back in its place, at this width. The
  * card takes the classes it had there, is read and put back in one go, so
  * nothing is painted, and the dock's button is only lifted out of the flow,
@@ -89,11 +101,18 @@ function useDock() {
   // The card's classes in its place, as they were before it last docked.
   const undocked = useRef('')
 
-  // Focus that was on the dock goes to the card's own controls, where they are.
+  // A closed dock is about to hide the control that has focus.
+  const hiding = useRef(false)
+
+  // Focus follows the dock: to its button when it closes over a control, and
+  // back to the card's own controls when the button goes.
   useLayoutEffect(() => {
-    if (docked || !lost.current) return
-    lost.current = false
-    card.current.querySelector('input:checked').focus({ preventScroll: true })
+    const [wanted, target] = docked
+      ? [hiding, toggle.current]
+      : [lost, card.current.querySelector('input:checked')]
+    if (!wanted.current) return
+    wanted.current = false
+    target.focus({ preventScroll: true })
   }, [docked])
 
   useEffect(() => {
@@ -102,12 +121,17 @@ function useDock() {
       const past = place.current.getBoundingClientRect().bottom < 0
       // No dock button: the card is in its place.
       if (!toggle.current) undocked.current = card.current.className
+      // A control reached by keyboard stays on screen. One left focused by a
+      // tap does not hold the dock open over the page.
+      const focused = document.activeElement
+      const inside = card.current.contains(focused)
+      const keyboard = inside && focusVisible(focused)
+      if (past && !toggle.current && inside && !keyboard) hiding.current = true
       setState((now) => {
         if (past === now.docked) return now
         return {
           docked: past,
-          // A control in use stays on screen.
-          open: past && card.current.contains(document.activeElement),
+          open: past && keyboard,
           held: past ? place.current.offsetHeight : 0,
         }
       })
