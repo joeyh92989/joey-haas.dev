@@ -171,9 +171,11 @@ export default function CoverWall({
   // Writes out; the line's buttons wait for them.
   const [writing, setWriting] = useState(0)
   // Covers with a write out (a ref, so a double click is caught before the
-  // next render) and the number of the newest mark: only it sets the line.
+  // next render), the number of the newest mark, and of the newest one that
+  // succeeded: an older answer never replaces its line.
   const out = useRef(new Set())
   const newest = useRef(0)
+  const applied = useRef(0)
   const focusKey = useRef(null)
   const ref = useRef(null)
   const { comic } = detail
@@ -262,7 +264,8 @@ export default function CoverWall({
             }
           : {},
       )
-      if (request !== newest.current) return
+      if (request < applied.current) return
+      applied.current = request
       setLast(
         undo
           ? null

@@ -464,7 +464,9 @@ describe('CoverWall failed writes and races (#1301)', () => {
         }),
     )
     const answer = (i, body = {}) => act(async () => calls[i].resolve(body))
-    return { onMark, answer }
+    const refuse = (i, message) =>
+      act(async () => calls[i].reject(new Error(message)))
+    return { onMark, answer, refuse }
   }
 
   it('ignores a tap on a cover whose own write is still out', async () => {
@@ -517,6 +519,36 @@ describe('CoverWall failed writes and races (#1301)', () => {
     )
     expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
   })
+
+  it.each([
+    ['before', [0, 1]],
+    ['after', [1, 0]],
+  ])(
+    'offers the first tap’s Undo when its answer lands %s a newer tap is refused',
+    async (_, order) => {
+      const { onMark, answer, refuse } = held()
+      const user = owner(onMark)
+      const cleared = [{ number: 2, read_on: '2026-01-02' }]
+      await user.click(cover(2))
+      await user.click(cover(3))
+      for (const i of order) {
+        if (i === 0) await answer(0, { dated: [], cleared })
+        else await refuse(1, 'That save was refused')
+      }
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Saga #2 marked owned.',
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'That save was refused',
+      )
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(onMark).toHaveBeenLastCalledWith(2, 'missing', {
+        skip: false,
+        restore: null,
+        dates: { read_on: null, restore: cleared },
+      })
+    },
+  )
 
   it.each(['Undo', 'Read earlier'])(
     'keeps both buttons when %s fails, and a retry sends the same',
