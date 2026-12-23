@@ -52,7 +52,7 @@ const NEXT = {
  * its number is a link beside it (a sibling, never nested). The button's name
  * says where the book is and what a tap does.
  */
-function OwnerTile({ tile, series, onTap, linked }) {
+function OwnerTile({ tile, series, onTap, linked, busy }) {
   const next = NEXT[tile.state]
   const date = tile.store_date ? monthYear(tile.store_date) : null
   const stateWord = WALL.names[tile.state]
@@ -73,6 +73,8 @@ function OwnerTile({ tile, series, onTap, linked }) {
             stateWord,
             OWNER.do[next],
           )}
+          // Not `disabled`: the cover keeps the focus while it saves.
+          aria-disabled={busy || undefined}
           onClick={() => onTap(tile.n, tile.state, next)}
         >
           <span
@@ -167,6 +169,10 @@ export default function CoverWall({
   const [error, setError] = useState(null)
   // Writes out; the line's buttons wait for them.
   const [writing, setWriting] = useState(0)
+  // Covers with a write out (a ref, so a double click is caught before the
+  // next render) and the number of the newest mark: only it sets the line.
+  const out = useRef(new Set())
+  const newest = useRef(0)
   const focusKey = useRef(null)
   const ref = useRef(null)
   const { comic } = detail
@@ -225,7 +231,21 @@ export default function CoverWall({
         )
       : tiles
 
+  const release = (n) => {
+    out.current.delete(n)
+    setPending((current) => {
+      const rest = { ...current }
+      delete rest[n]
+      return rest
+    })
+    setWriting((count) => count - 1)
+  }
+
   async function mark(n, was, now, { undo = false, skipped: wasSkipped } = {}) {
+    if (out.current.has(n)) return
+    out.current.add(n)
+    newest.current += 1
+    const request = newest.current
     setError(null)
     setPending((current) => ({ ...current, [n]: now }))
     setWriting((count) => count + 1)
@@ -241,6 +261,7 @@ export default function CoverWall({
             }
           : {},
       )
+      if (request !== newest.current) return
       setLast(
         undo
           ? null
@@ -257,19 +278,17 @@ export default function CoverWall({
     } catch (failure) {
       setError(failure?.message || OWNER.failed)
     } finally {
-      setPending((current) => {
-        const rest = { ...current }
-        delete rest[n]
-        return rest
-      })
-      setWriting((count) => count - 1)
+      release(n)
     }
   }
 
   /** The same mark again with no date, taking away the ones it saved. */
   async function readEarlier() {
     const line = last
+    if (out.current.has(line.n)) return
+    out.current.add(line.n)
     setError(null)
+    setPending((current) => ({ ...current, [line.n]: line.now }))
     setWriting((count) => count + 1)
     try {
       await onMark(line.n, line.now, { dates: earlierDates(line.dated) })
@@ -281,11 +300,12 @@ export default function CoverWall({
     } catch (failure) {
       setError(failure?.message || OWNER.failed)
     } finally {
-      setWriting((count) => count - 1)
+      release(line.n)
     }
   }
 
   const tap = (n, was, now) => {
+    if (out.current.has(n)) return
     // Under Show: Missing the tapped cover leaves the list: focus moves to
     // the next cover, or the heading when it was the last.
     if (filter === 'missing') {
@@ -370,6 +390,7 @@ export default function CoverWall({
             series={series}
             onTap={tap}
             linked={linked}
+            busy={tile.n in pending}
           />
         ) : (
           <CoverTile
