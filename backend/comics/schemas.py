@@ -13,10 +13,12 @@ PublicComicDetail`), so a private field cannot join either body here.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal, NotRequired, TypedDict
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -74,27 +76,98 @@ class UnfollowRemovedOut(BaseModel):
     following: bool
 
 
+def _blank_to_none(value: object) -> object:
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    return value
+
+
+# A read date as the marking routes take it: empty means none (#1301).
+ReadOn = Annotated[date | None, BeforeValidator(_blank_to_none)]
+
+
+class IssueDateIn(BaseModel):
+    """One issue's date to put back, as a mark returned it in `cleared`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    number: Annotated[int, Field(ge=1, le=MAX_ISSUE)]
+    read_on: ReadOn
+
+
+class VolumeIssueDateIn(IssueDateIn):
+    item_id: uuid.UUID
+
+
+class ClearedDateOut(BaseModel):
+    number: int
+    read_on: date
+
+
 class MarkOut(ComicStateOut):
     """The state plus what the tap did; `previous` names what a first tap
-    moved on a Want (owned format, status) so Undo can restore it."""
+    moved on a Want (owned format, status) so Undo can restore it. The rest
+    are issue numbers, and the dates it removed, for an exact undo."""
 
     number: int
     state: str
     previous: dict[str, str | None] | None
+    cleared: list[ClearedDateOut]
+    dated: list[int]
+    newly_read: list[int]
+    newly_owned: list[int]
+    unskipped: list[int]
+
+
+class VolumeRestoreIn(BaseModel):
+    """The dates a book mark cleared; a `read_on` left out restores none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    read_on: ReadOn = None
+    issues: list[VolumeIssueDateIn] = Field(
+        default_factory=list[VolumeIssueDateIn], max_length=MAX_ISSUE
+    )
 
 
 class VolumeMarkIn(BaseModel):
-    """`PATCH /volumes/{id}`: at least one of the two."""
+    """`PATCH /volumes/{id}`: at least one of `owned` and `read`. `read_on`
+    left out means today."""
 
     model_config = ConfigDict(extra="forbid")
 
     owned: bool | None = None
     read: bool | None = None
+    read_on: ReadOn = None
+    restore: VolumeRestoreIn | None = None
+
+
+class IssueRefOut(BaseModel):
+    item_id: str
+    number: int
+
+
+class VolumeClearedIssueOut(IssueRefOut):
+    read_on: date
+
+
+class VolumeClearedOut(BaseModel):
+    """The dates a book mark removed: the book's own and its issues'."""
+
+    read_on: date | None
+    issues: list[VolumeClearedIssueOut]
+
+
+class VolumeDatedOut(BaseModel):
+    book: bool
+    issues: list[IssueRefOut]
 
 
 class VolumeStateOut(BaseModel):
     """`PATCH /volumes/{id}`: the volume after the write, the run of its own
-    title, and the ids of every row whose marks were re-synced."""
+    title, the ids of every row whose marks were re-synced, and what the
+    write did to the read dates."""
 
     id: str
     item_id: str
@@ -105,6 +178,9 @@ class VolumeStateOut(BaseModel):
     read: bool
     comic_run: ComicRunOut | None
     touched: list[str]
+    read_on: date | None
+    cleared: VolumeClearedOut
+    dated: VolumeDatedOut
 
 
 class VolumeHitOut(BaseModel):
@@ -263,13 +339,6 @@ class ComicsStatusOut(BaseModel):
 
 VolumeKind = Literal["trade", "hardcover", "omnibus", "compendium", "ogn"]
 Trimmed = Annotated[str, StringConstraints(strip_whitespace=True)]
-
-
-def _blank_to_none(value: object) -> object:
-    if isinstance(value, str):
-        value = value.strip()
-        return value or None
-    return value
 
 
 class VolumeFieldsIn(BaseModel):
