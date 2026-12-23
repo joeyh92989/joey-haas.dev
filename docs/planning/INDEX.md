@@ -4,6 +4,8 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-22 | [Shelf & Closet backlog: seven candidate epics](2026-12-22-shelf-closet-backlog-brief.md) | brief | planned | #1287, #1288, #1289, #1295, #1296, #848 | - |
+| 2026-12-21 | [Closet Trips: outfits worth packing (brief)](2026-12-21-closet-trips-brief.md) | brief | planned | #1290, #1291, #848 | #814 |
 | 2026-12-19 | [Replace the About photo (#1263)](2026-12-19-about-photo-design.md) | design | active | #1263 | #366 |
 | 2026-12-19 | [Hide Kitchen until it has real recipes (#1262)](2026-12-19-hide-kitchen-design.md) | design | active | #1262 | #366 |
 | 2026-12-18 | [Closet cutouts: follow-ups from #851/#852 (#1253)](2026-12-18-cutout-followups-design.md) | plan | active | #1253 | #816 |
