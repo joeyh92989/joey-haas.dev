@@ -11,7 +11,9 @@
  * was deleted.
  *
  * To re-enable:
- * 1. Set `enabled: true` below.
+ * 1. Set `enabled: true` below, and `KITCHEN_ENABLED = True` in
+ *    `backend/analytics/domain.py` (a backend test compares the two). A new
+ *    recipe also adds its slug to `KITCHEN_RECIPES` there.
  * 2. Add the `/kitchen` rewrite back in `render.yaml` (source `/kitchen`,
  *    destination `/kitchen/index.html`); the `render.yaml rewrites` test
  *    fails until you do.

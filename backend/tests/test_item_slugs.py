@@ -322,7 +322,7 @@ async def test_the_public_stats_filter_names_a_page_only_for_a_public_item(
     assert not keep("/shelf/hidden-game")
     assert not keep(f"/shelf/{private.id}")
     assert not keep("/shelf/unknown-slug")
-    # Pages that are not items are untouched, so the year page is still named.
+    # Pages that are not items pass the allowlist on their own rules.
     assert keep("/shelf/year/2026")
     assert keep("/shelf/games")
 

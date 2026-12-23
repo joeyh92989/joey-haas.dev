@@ -10,12 +10,15 @@ import pytest
 
 from analytics.domain import (
     ANALYTICS_LIVE_SINCE,
+    KITCHEN_ENABLED,
+    KITCHEN_RECIPES,
     MAX_BODY_BYTES,
     Event,
     cap_key,
     client_ip,
     daily_salt,
     is_automated,
+    is_public_path,
     is_public_referrer,
     normalise,
     normalise_path,
@@ -384,6 +387,91 @@ def test_every_public_route_in_the_app_is_counted():
     assert "/stats" in routes and "/shelf/year/2026" in routes
     missing = [path for path in routes if normalise_path(path) != path]
     assert missing == []
+
+
+def _nameable(path: str, **changes) -> bool:
+    """is_public_path with every sample entity public and Kitchen shown."""
+    public = {
+        "item_keys": {SAMPLE_PARAMS["id"]},
+        "list_slugs": {SAMPLE_PARAMS["slug"]},
+        "kitchen_enabled": True,
+        "recipes": {SAMPLE_PARAMS["slug"]},
+    }
+    return is_public_path(path, **{**public, **changes})
+
+
+def test_every_public_route_can_be_named_when_its_entity_is_public():
+    """The public read names only what a rule accepts, so a new page needs a
+    rule in is_public_path as well as in normalise_path."""
+    routes = _public_routes(APP_JSX.read_text())
+    assert "/kitchen" in routes and f"/kitchen/{SAMPLE_PARAMS['slug']}" in routes
+    assert [path for path in routes if not _nameable(path)] == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/spine",
+        "/spine/next",
+        "/spine/how",
+        "/spine/year",
+        "/spine/year/2026",
+        "/spine/journal/2026-10",
+        f"/spine/{SAMPLE_PARAMS['id']}",
+        "/blog",
+        "/til",
+        "/travel",
+        "/denver",
+    ],
+)
+def test_a_fixed_page_stored_by_an_older_site_can_still_be_named(path):
+    """Before the rename, or in a section since removed."""
+    assert _nameable(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/admin",
+        "/something-new",
+        "/shelf/lists/a-sample-slug/extra",
+        "/shelf/year/soon",
+        "/spine/lists/a-sample-slug",
+        "/kitchen/a-sample-slug/58",
+        "/blog/a-made-up-slug",
+        "/til/a-made-up-slug",
+        "/travel/a-made-up-slug",
+        "/denver/a-made-up-slug",
+    ],
+)
+def test_a_path_no_rule_accepts_is_not_named(path):
+    assert not _nameable(path)
+
+
+def test_a_path_is_not_named_without_its_public_entity():
+    assert not _nameable(f"/shelf/{SAMPLE_PARAMS['id']}", item_keys=set())
+    assert not _nameable("/shelf/lists/a-sample-slug", list_slugs=set())
+    assert not _nameable("/kitchen/a-sample-slug", recipes=set())
+    assert not _nameable("/kitchen", kitchen_enabled=False)
+    assert not _nameable("/kitchen/a-sample-slug", kitchen_enabled=False)
+
+
+CONTENT = APP_JSX.parent / "content"
+
+
+def test_the_kitchen_constants_match_the_frontend():
+    """The API cannot read frontend files at runtime (rootDir: backend)."""
+    flags = re.findall(
+        r"^\s*enabled:\s*(true|false),",
+        (CONTENT / "kitchen.js").read_text(),
+        re.MULTILINE,
+    )
+    assert flags == ["true" if KITCHEN_ENABLED else "false"]
+    slugs = {
+        json.loads(file.read_text())["slug"]
+        for file in (CONTENT / "recipes").glob("*.json")
+    }
+    assert slugs and slugs == KITCHEN_RECIPES
 
 
 def test_the_lists_pages_are_counted_as_their_own_paths():
