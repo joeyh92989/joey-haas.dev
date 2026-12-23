@@ -288,11 +288,10 @@ def _augment(
         return False
     while True:
         day = parent[pid]
-        left = worn.get(day)
-        worn[day] = pid
         if day in starts:
+            worn[day] = pid
             return True
-        pid = left
+        worn[day], pid = pid, worn[day]
 
 
 def _match(pools: _Pools, limit: int) -> _Worn:
