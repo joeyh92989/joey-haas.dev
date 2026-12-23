@@ -63,7 +63,8 @@ DETAIL_PARAMS = {"append_to_response": "credits,keywords"}
 def discover_params(provider_ids: tuple[int, ...], page: int) -> dict[str, str]:
     """The query of one discover page: titles `flatrate` on any of
     `provider_ids` in the US (ids are OR-joined), most popular first. The
-    fixture recorder sends the same one (scripts/record_watching_fixtures.py)."""
+    fixture recorder builds its query here too
+    (scripts/record_watching_fixtures.py)."""
     return {
         "watch_region": WATCH_REGION,
         "with_watch_providers": "|".join(str(i) for i in provider_ids),

@@ -18,7 +18,10 @@ tests/fixtures/watching/:
 - one /discover/tv page per base streaming service, with the provider id
   resolved BY NAME from the freshly fetched US TV provider list;
 - one /discover/movie page (Netflix, resolved by name from the US movie list);
-  both discover calls send the adapter's own query (`discover_params`);
+  both discover calls use the adapter's query builder (`discover_params`) with
+  one provider id each (production ORs a service's ids). The six TV pages other
+  than Apple TV's were recorded before #1284, without include_adult, sort_by
+  or page;
 - /watch/providers answers for three hand-check titles;
 - movie and TV detail answers (DETAIL_PARAMS), including, if one can be
   found, a show whose episode_run_time is empty.

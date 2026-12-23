@@ -164,9 +164,12 @@ US TV list exactly (provider ids resolved by name from the fetched list; TMDB's
 US name for Apple's service is `Apple TV`), one `/discover/movie` page (Netflix,
 resolved by name from the US movie list), `/watch/providers` for three
 hand-check titles, and movie and TV detail answers (including a show with an
-empty `episode_run_time`, if one is found). Both discover calls send the
-adapter's own query (`sources.tmdb.discover_params`, page 1), so a recording is
-the request production sends.
+empty `episode_run_time`, if one is found). Both discover calls use the
+adapter's query builder (`sources.tmdb.discover_params`, page 1), but the
+recorder sends one provider id per page, where production ORs a service's ids
+(Prime is `9|2100`). The six `discover_tv_*.json` files other than
+`discover_tv_apple_tv.json` were recorded before #1284, without
+`include_adult`, `sort_by` or `page`.
 
 ```bash
 ./.venv/bin/python scripts/record_watching_fixtures.py

@@ -399,7 +399,8 @@ with `total_pages`. `TmdbSource.fetch_title(media_type, id)` is `fetch` for a fi
 **Recorded pages.** `tests/fixtures/watching/discover_tv_*.json` and
 `discover_movie_netflix.json` are real pages. A film row uses `title`, `original_title` and
 `release_date`; `id`, `poster_path`, `vote_*`, `popularity`, `original_language` and
-`genre_ids` are shared with TV. Re-record with `scripts/record_watching_fixtures.py`. The
+`genre_ids` are shared with TV. Re-record with `scripts/record_watching_fixtures.py` (its
+section in `scripts/README.md` says how these requests differ from production's). The
 service-to-provider-id map is `watching_providers.POOL_SERVICES`; the build is documented in
 `docs/planning/2026-12-17-watching-pool-design.md`.
 
