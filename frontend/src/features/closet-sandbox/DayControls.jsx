@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { CLOSET_SANDBOX as copy } from '../../content/closetSandbox.js'
 import { canStep } from '../../lib/sandbox.js'
 import { useMediaQuery } from '../../lib/useMediaQuery.js'
@@ -20,6 +20,50 @@ import {
   SANDBOX_TEMPS,
 } from './sandboxClasses.js'
 
+const CARD = 'gap-0 px-4 py-4 text-[1rem]'
+const BODY = 'grid gap-4 [@media(max-width:900px)]:gap-3'
+
+/**
+ * The height a docked card would have back in its place, at this width. The
+ * card is put back and read in one go, so nothing is painted, and the dock's
+ * button is only lifted out of the flow, so it keeps focus.
+ */
+function naturalHeight(place, card) {
+  const [bar, body] = card.children
+  const was = [card.className, body.className, body.hidden]
+  const height = place.style.minHeight
+  card.className = cn(CARD)
+  body.className = BODY
+  body.hidden = false
+  bar.style.position = 'absolute'
+  place.style.minHeight = ''
+  const natural = place.offsetHeight
+  ;[card.className, body.className, body.hidden] = was
+  bar.style.position = ''
+  place.style.minHeight = height
+  return natural
+}
+
+/**
+ * The dock's summary and button. Should they go while one has focus (a scroll
+ * back up, or a wider screen), `lost` says so: this cleanup runs while they
+ * are still on the page.
+ */
+function DockBar({ lost, children }) {
+  const bar = useRef(null)
+  useLayoutEffect(() => {
+    const element = bar.current
+    return () => {
+      if (element.contains(document.activeElement)) lost.current = true
+    }
+  }, [lost])
+  return (
+    <div ref={bar} className={SANDBOX_DOCKBAR}>
+      {children}
+    </div>
+  )
+}
+
 const TEMPS = [
   ['low', 'morning'],
   ['high', 'afternoon'],
@@ -37,6 +81,14 @@ function useDock() {
   const toggle = useRef(null)
   const [state, setState] = useState({ docked: false, open: false, held: 0 })
   const docked = narrow && state.docked
+  const lost = useRef(false)
+
+  // Focus that was on the dock goes to the card's own controls, where they are.
+  useLayoutEffect(() => {
+    if (docked || !lost.current) return
+    lost.current = false
+    card.current.querySelector('input:checked').focus({ preventScroll: true })
+  }, [docked])
 
   useEffect(() => {
     if (!narrow) return undefined
@@ -52,12 +104,22 @@ function useDock() {
         }
       })
     }
+    const resize = () => {
+      // The held place is the height at the old width.
+      if (card.current.contains(toggle.current)) {
+        const held = naturalHeight(place.current, card.current)
+        place.current.style.minHeight = `${held}px`
+        setState((now) => ({ ...now, held }))
+      }
+      check()
+    }
     check()
     window.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check)
+    window.addEventListener('resize', resize)
     return () => {
       window.removeEventListener('scroll', check)
-      window.removeEventListener('resize', check)
+      window.removeEventListener('resize', resize)
+      setState({ docked: false, open: false, held: 0 })
     }
   }, [narrow])
 
@@ -86,6 +148,7 @@ function useDock() {
     place,
     card,
     toggle,
+    lost,
     docked,
     open: docked && state.open,
     held: docked ? state.held : 0,
@@ -105,7 +168,7 @@ function useDock() {
  */
 export default function DayControls({ data, day, note, onStep, onChange }) {
   const id = useId()
-  const { place, card, toggle, docked, open, held, setOpen } = useDock()
+  const { place, card, toggle, lost, docked, open, held, setOpen } = useDock()
   const { temps, occasions } = data.inputs
   const step = temps[1] - temps[0]
 
@@ -125,11 +188,11 @@ export default function DayControls({ data, day, note, onStep, onChange }) {
         ref={card}
         role="region"
         aria-label={copy.controls.heading}
-        className={cn('gap-0 px-4 py-4 text-[1rem]', docked && SANDBOX_DOCKED)}
+        className={cn(CARD, docked && SANDBOX_DOCKED)}
         onKeyDown={escape}
       >
         {docked && (
-          <div className={SANDBOX_DOCKBAR}>
+          <DockBar lost={lost}>
             <span className={SANDBOX_MONO}>{copy.dock.summary(day)}</span>
             <Button
               ref={toggle}
@@ -141,13 +204,13 @@ export default function DayControls({ data, day, note, onStep, onChange }) {
             >
               {open ? copy.dock.done : copy.dock.change}
             </Button>
-          </div>
+          </DockBar>
         )}
         <div
           id={id}
           hidden={docked && !open}
           className={cn(
-            'grid gap-4 [@media(max-width:900px)]:gap-3',
+            BODY,
             docked && 'mt-2 gap-2 border-t border-line-card py-3',
           )}
         >
