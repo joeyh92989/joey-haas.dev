@@ -293,6 +293,13 @@
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
 | 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
+### Epic #1289
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet sandbox: the page at /shelf/closet (#1299)](2026-12-23-closet-sandbox-page-plan.md) | plan | done | #1299 | #1289 |
+
 ### No epic
 
 | Date | Title | Type | Status | Issue | Epic |

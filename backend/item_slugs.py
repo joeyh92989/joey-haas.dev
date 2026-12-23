@@ -25,6 +25,7 @@ RESERVED = frozenset(
         "games",
         "comics",
         "intake",
+        "closet",
         "next",
         "how",
         "year",

@@ -25,6 +25,7 @@ const WatchedQueue = lazy(() => import('./pages/WatchedQueue.jsx'))
 const Lists = lazy(() => import('./pages/Lists.jsx'))
 const ShelfList = lazy(() => import('./pages/ShelfList.jsx'))
 const IntakeDemo = lazy(() => import('./pages/IntakeDemo.jsx'))
+const ClosetSandbox = lazy(() => import('./pages/ClosetSandbox.jsx'))
 const HowItWorks = lazy(() => import('./pages/HowItWorks.jsx'))
 const Item = lazy(() => import('./pages/Item.jsx'))
 const MonthInReview = lazy(() => import('./pages/MonthInReview.jsx'))
@@ -223,6 +224,7 @@ export default function App() {
         <Route path="shelf/games" element={<Games />} />
         <Route path="shelf/comics" element={<Comics />} />
         <Route path="shelf/intake" element={<IntakeDemo />} />
+        <Route path="shelf/closet" element={<ClosetSandbox />} />
         <Route path="shelf/next" element={<Next />} />
         <Route path="shelf/lists" element={<Lists />} />
         <Route path="shelf/lists/:slug" element={<ShelfList />} />
