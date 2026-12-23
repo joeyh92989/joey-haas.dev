@@ -75,3 +75,19 @@ file until the next build, as item pages do.
 
 The route also sends `Cache-Control: public, max-age=300`, so a browser or edge cache can show a just-hidden
 name for up to five minutes.
+
+## Second opinion
+
+Gate: final review. Model: `gemini-4-neon-high`. Conversation `79003b34-4982-43e6-9a47-606f707120ed`. Verdict:
+fix first. No denied actions reported.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| `Cache-Control: max-age=300` keeps a hidden name up to five minutes | Important | accepted: documented under Known limit; item pages share the window |
+| The nightly snapshot compare loop omits `site-stats` and `lists`, so a static snapshot can stay old until another change rebuilds the site | Important | rejected for this change: it predates it, concerns the static snapshot and the nightly workflow, not the public read; left as a follow-up for Joey |
+| Deploy snapshot wait and `smoke.sh` cannot detect a stale or leaking site-stats body | Important | rejected for this change: a check of the deploy pipeline, not a fault in the read; left as a follow-up for Joey |
+| Tests cover only the 30-day range and raw rows | Important | accepted: `all` range and rolled-up rows now tested |
+| Impossible months such as `2026-99` can be named | Minor | noted: digits only, names nothing |
+| Publishing on create does not clear the cache; `{"slug": null}` clears it needlessly | Minor | noted: both err on the safe side |
+| Kitchen drift test would fail if every recipe were removed | Minor | noted: it fails loudly, at the time of that change |
+| Stale comment in `test_item_slugs.py` | Minor | accepted: reworded |
