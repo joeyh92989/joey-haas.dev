@@ -119,15 +119,18 @@ function Slot({ slot, layers, day, constants }) {
 export default function Wardrobe({ view, day, constants }) {
   return (
     <div>
-      {view.slots.map((slot) => (
-        <Slot
-          key={slot.slot}
-          slot={slot}
-          layers={view.layers}
-          day={day}
-          constants={constants}
-        />
-      ))}
+      <h2 className="sr-only">{copy.wardrobeHeading}</h2>
+      <div>
+        {view.slots.map((slot) => (
+          <Slot
+            key={slot.slot}
+            slot={slot}
+            layers={view.layers}
+            day={day}
+            constants={constants}
+          />
+        ))}
+      </div>
     </div>
   )
 }
