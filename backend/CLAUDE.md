@@ -329,9 +329,13 @@ only while its item is public. Admin routes stay keyed by id.
   then higher summed score over them, `name.lower()`, id) and may repeat every day.
   **By default the outfits vary:** a mid or bottom is worn on at most `MID_DAY_LIMIT` /
   `BOTTOM_DAY_LIMIT` (2) days (a day-to-piece matching with a capacity per piece, preferring a
-  packed piece), then an arranging pass keeps the same pair off consecutive days; a top is worn
+  packed piece), then an arranging pass keeps the same pair off consecutive days (in a slot whose
+  limit is already broken it may go up to that slot's highest count); a top is worn
   `TOP_WEAR_LIMIT` (2) times between washes (`laundry_every` washes it that many days after its
-  last wear), with in-season, non-graphic tops tried first. A limit never leaves a day undressed;
+  last wear). Tops are chosen over the whole trip: fewest wears past the limit, then fewest of an
+  unsuitable top (graphic, out of season, or shorts/linen on a cold day), then day-by-day
+  preference (exact when no wash falls in the trip, else a search bounded by
+  `TOP_SEARCH_BUDGET`). A limit never leaves a day undressed;
   `missed_limits(worn, laundry_every)` names the ones broken. **`pack_light`** takes the fewest
   pieces instead: bottom and mid are set cover too, and tops go one unworn per day, reused once
   washed or when none is left. A slot no piece fills on a day is a named gap; other days still

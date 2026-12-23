@@ -4,6 +4,7 @@ import itertools
 import random
 import time
 from collections import Counter
+from collections.abc import Sequence
 from datetime import date, timedelta
 
 import pytest
@@ -743,3 +744,212 @@ def test_a_long_trip_plans_quickly(pieces, days):
     plan = plan_trip(pieces, days)
     assert time.perf_counter() - started < 5
     assert all(d.outfit is not None for d in plan.days)
+
+
+# --- tops over the whole trip -----------------------------------------------
+
+
+def tops_worn(plan) -> list[str]:
+    return [o["top"] for o in outfits(plan)]
+
+
+def dated(*occasions: str, start: date = START, low=65, high=75) -> list[TripDay]:
+    return [
+        TripDay(start + timedelta(days=i), occasion, low, high)
+        for i, occasion in enumerate(occasions)
+    ]
+
+
+def test_a_linen_top_on_a_cold_day_waits_like_any_unsuitable_top():
+    pieces = [
+        *closet_of(tops=2, bottoms=2),
+        piece("x", "top", name="Aaa tee", material="linen"),
+    ]
+    plan = plan_trip(pieces, trip(4, low=20, high=35))
+    assert tops_worn(plan) == ["t0", "t1", "t0", "t1"]
+
+
+def test_a_versatile_top_is_kept_for_the_days_only_it_suits():
+    pieces = [
+        *closet_of(tops=0, bottoms=4),
+        piece("A", "top", name="Aaa shirt", formality=3),
+        piece("B", "top", name="Test tee", formality=1),
+        *(
+            piece(f"g{i}", "top", name=f"Print {i}", formality=5, graphic=True)
+            for i in range(3)
+        ),
+    ]
+    plan = plan_trip(pieces, dated("office", "office", "event", "event"))
+    assert tops_worn(plan) == ["B", "B", "A", "A"]
+
+
+def test_an_early_top_choice_does_not_break_a_later_limit():
+    pieces = [
+        *closet_of(tops=0, bottoms=4),
+        piece("t0", "top", name="Test tee 0", formality=3),
+        piece("t1", "top", name="Test tee 1", formality=5),
+    ]
+    plan = plan_trip(pieces, dated("event", "event", "weekend", "weekend"))
+    assert tops_worn(plan) == ["t1", "t1", "t0", "t0"]
+    assert missed(plan) == []
+
+
+def test_an_early_top_choice_does_not_break_a_limit_between_washes():
+    days = dated("date", "travel", "wfh", start=date(2026, 12, 1), low=30, high=40)
+    pieces = [
+        *closet_of(tops=0, bottoms=4),
+        piece("top0", "top", formality=5),
+        piece("top1", "top", formality=2, warmth=4),
+    ]
+    pools = [_pool_ids(pieces, d, "top") for d in days]
+    assert pools == [["top1", "top0"], ["top1"], ["top1"]]
+    plan = plan_trip(pieces, days, laundry_every=2)
+    assert tops_worn(plan) == ["top0", "top1", "top1"]
+    assert missed(plan, 2) == []
+
+
+def _top_cost(
+    choice: Sequence[str | None],
+    days: list[TripDay],
+    by_id: dict[str, Piece],
+    laundry_every: int | None,
+) -> tuple[int, int]:
+    """(wears over the limit, wears of an unsuitable top)."""
+    wears: dict[str, tuple[int, date]] = {}
+    over = unsuitable = 0
+    for pid, day in zip(choice, days, strict=True):
+        assert pid is not None
+        count, last = wears.get(pid, (0, day.day))
+        if laundry_every is not None and (day.day - last).days >= laundry_every:
+            count = 0
+        wears[pid] = (count + 1, day.day)
+        over += count + 1 > 2
+        top = by_id[pid]
+        read = closet.WeatherRead(
+            day.low, day.high, wet=False, snow=False, forecast=False, typed=True
+        )
+        unsuitable += bool(
+            top.graphic
+            or not closet.in_season(top, day.day.month)
+            or closet.clearly_out_of_season(top, read)
+        )
+    return over, unsuitable
+
+
+def _random_top_case(seed: int) -> tuple[list[Piece], list[TripDay]]:
+    rng = random.Random(seed)
+    pieces = closet_of(tops=0, bottoms=4)
+    for i in range(rng.randint(2, 4)):
+        pieces.append(
+            piece(
+                f"t{i}",
+                "top",
+                formality=rng.randint(1, 5),
+                graphic=rng.random() < 0.2,
+                seasons=rng.choice([(), (), (), (12, 1), (6, 7)]),
+                material=rng.choice([None, None, None, "linen"]),
+            )
+        )
+    start = date(2026, rng.choice([6, 12]), 1)
+    occasions = ["weekend", "office", "event", "wfh", "date", "travel"]
+    days = [
+        TripDay(
+            start + timedelta(days=i),
+            rng.choice(occasions),
+            *rng.choice([(30, 40), (65, 75)]),
+        )
+        for i in range(rng.randint(2, 6))
+    ]
+    return pieces, days
+
+
+@pytest.mark.parametrize("laundry_every", [None, 1, 2, 3, 4])
+def test_the_tops_are_as_good_as_any_choice_from_the_pools(laundry_every):
+    worse_than_free = 0
+    for seed in range(250):
+        pieces, days = _random_top_case(seed)
+        by_id = {p.id: p for p in pieces}
+        pools = [_pool_ids(pieces, d, "top") for d in days]
+        dressed = [d for d, pool in zip(days, pools, strict=True) if pool != [None]]
+        best = min(
+            _top_cost(choice, dressed, by_id, laundry_every)
+            for choice in itertools.product(*(p for p in pools if p != [None]))
+        )
+        plan = plan_trip(pieces, days, laundry_every=laundry_every)
+        choice = [d.outfit and dict(d.outfit.pieces).get("top") for d in plan.days]
+        got = _top_cost(
+            [top.id for top in choice if top], dressed, by_id, laundry_every
+        )
+        assert got == best, (seed, tops_worn(plan))
+        worse_than_free += best != (0, 0)
+    assert worse_than_free > 20  # some closets are short
+
+
+def _long_early_choice() -> tuple[list[Piece], list[TripDay]]:
+    # "A" suits every day and ranks first; the event days at the end suit only
+    # it, so it must stay off all 29 weekend days before them.
+    pieces = [
+        *closet_of(tops=0, bottoms=20),
+        piece("A", "top", name="Aaa shirt", formality=3),
+        *(
+            piece(f"w{i:02d}", "top", name=f"Test tee {i:02d}", formality=1)
+            for i in range(15)
+        ),
+        *(
+            piece(f"g{i}", "top", name=f"Print {i}", formality=5, graphic=True)
+            for i in range(3)
+        ),
+    ]
+    return pieces, dated(*["weekend"] * 29, "event", "event")
+
+
+@pytest.mark.parametrize("laundry_every", [None, 40, 30])
+def test_a_long_trip_changes_an_early_top_choice(laundry_every):
+    pieces, days = _long_early_choice()
+    started = time.perf_counter()
+    plan = plan_trip(pieces, days, laundry_every=laundry_every)
+    assert time.perf_counter() - started < 5
+    worn_tops = tops_worn(plan)
+    assert worn_tops[-2:] == ["A", "A"]
+    assert all(t.startswith("w") for t in worn_tops[:-2])
+    assert missed(plan, laundry_every) in ([], [("bottom", 2)])
+
+
+@pytest.mark.parametrize("laundry_every", [None, 2, 3, 5, 12])
+@pytest.mark.parametrize("tops", [3, 8, 14])
+def test_a_long_short_closet_plans_tops_quickly(tops, laundry_every):
+    rng = random.Random(tops)
+    pieces = [
+        *closet_of(tops=0, bottoms=16),
+        *(
+            piece(
+                f"t{i:02d}",
+                "top",
+                formality=rng.randint(1, 5),
+                graphic=rng.random() < 0.2,
+            )
+            for i in range(tops)
+        ),
+    ]
+    days = dated(
+        *(rng.choice(["weekend", "office", "event", "date"]) for _ in range(31))
+    )
+    started = time.perf_counter()
+    plan = plan_trip(pieces, days, laundry_every=laundry_every)
+    assert time.perf_counter() - started < 5
+    assert plan.gaps == ()
+
+
+def test_a_broken_limit_does_not_stop_the_pair_being_varied():
+    # One mid, two bottoms: b1 is matched to three days, so three is the most
+    # either needs to be worn.
+    pieces = [
+        *closet_of(tops=6, bottoms=0),
+        piece("m", "mid", name="Test fleece"),
+        piece("b0", "bottom", formality=1),
+        piece("b1", "bottom", formality=2),
+    ]
+    days = dated("weekend", "office", "weekend", "event", "weekend", low=30, high=40)
+    plan = plan_trip(pieces, days)
+    assert repeated_pairs(plan) == 0
+    assert max(Counter(o["bottom"] for o in outfits(plan)).values()) == 3

@@ -30,9 +30,15 @@ TOP_WEAR_LIMIT = 2  # wears since the last wash
 DAY_LIMITS = {"mid": MID_DAY_LIMIT, "bottom": BOTTOM_DAY_LIMIT}
 # Pieces the arranging search may try before it keeps the best it has found.
 ARRANGE_BUDGET = 4000
+# Tops each pass of the top search may try before it keeps the best it has.
+TOP_SEARCH_BUDGET = 1500
+# A wear past the limit outweighs any number of unsuitable ones.
+_OVER_COST = 1000
 
 _Worn = dict[int, str]  # one slot: day index -> the id of the piece worn
 _Pools = dict[int, list[str]]  # one slot: day index -> the ranked piece ids
+# Top id -> (wears since its last wash, the day last worn).
+_Wears = dict[str, tuple[int, date]]
 
 
 @dataclass(frozen=True)
@@ -335,17 +341,17 @@ def _arrange(worn: dict[str, _Worn], pools: dict[str, _Pools]) -> dict[str, _Wor
     """Rearrange mids and bottoms so the same pair is not worn on consecutive
     days. A depth-first search over the days that have both, keeping the fewest
     repeats it finds within `ARRANGE_BUDGET`; it starts from `worn`, tries each
-    day's piece there first, and never takes a piece past its day limit (or
-    past its count in `worn`, when that is already higher)."""
+    day's piece there first, and lets no piece pass its day limit, or, in a slot
+    where `worn` already breaks it, that slot's highest count in `worn`."""
     slots = tuple(DAY_LIMITS)
     days = sorted(set.intersection(*(set(worn[slot]) for slot in slots)))
     both = set(days)
+    highest = {
+        slot: max([DAY_LIMITS[slot], *Counter(worn[slot].values()).values()])
+        for slot in slots
+    }
     cap = {
-        slot: {
-            pid: max(DAY_LIMITS[slot], Counter(worn[slot].values())[pid])
-            for pool in pools[slot].values()
-            for pid in pool
-        }
+        slot: {pid: highest[slot] for pool in pools[slot].values() for pid in pool}
         for slot in slots
     }
 
@@ -401,54 +407,246 @@ def _limited(days: Sequence[_Day]) -> dict[str, _Worn]:
     return _arrange(worn, pools)
 
 
+@dataclass(frozen=True)
+class _TopDay:
+    """One day's top pool in rank order, and which of it is suitable."""
+
+    day: date
+    pool: tuple[str, ...]
+    suitable: frozenset[str]
+
+
+def _top_day(day: _Day) -> _TopDay:
+    today = day.trip.day
+    pool = [item.piece for item in day.ranked.get("top", [])]
+    suitable = frozenset(
+        p.id
+        for p in pool
+        if p.graphic is not True
+        and closet.in_season(p, today.month)
+        and not closet.clearly_out_of_season(p, day.read)
+    )
+    return _TopDay(today, tuple(p.id for p in pool), suitable)
+
+
+def _washed(last: date, today: date, laundry_every: int | None) -> bool:
+    return laundry_every is not None and (today - last).days >= laundry_every
+
+
+def _preferred(day: _TopDay, worn: _Wears, laundry_every: int | None) -> list[str]:
+    """The day's pool, best first: suitable tops (washed, then not yet packed,
+    then with a wear left, least recently worn), the unsuitable ones the same
+    way, then those at the limit, suitable first, least recently worn."""
+    order: list[str] = []
+    spent: list[str] = []
+    for group in (
+        [p for p in day.pool if p in day.suitable],
+        [p for p in day.pool if p not in day.suitable],
+    ):
+        washed, fresh, left, full = [], [], [], []
+        for pid in group:
+            if pid not in worn:
+                fresh.append(pid)
+            elif _washed(worn[pid][1], day.day, laundry_every):
+                washed.append(pid)
+            elif worn[pid][0] < TOP_WEAR_LIMIT:
+                left.append(pid)
+            else:
+                full.append(pid)
+        # stable sorts: rank breaks ties
+        order += washed + fresh + sorted(left, key=lambda p: worn[p][1])
+        spent += sorted(full, key=lambda p: worn[p][1])
+    return order + spent
+
+
+def _wear(
+    day: _TopDay, worn: _Wears, pid: str, laundry_every: int | None
+) -> tuple[_Wears, int]:
+    """`worn` after `pid` is worn on `day`, and what that wear costs."""
+    count, last = worn.get(pid, (0, day.day))
+    count = 1 if _washed(last, day.day, laundry_every) else count + 1
+    cost = _OVER_COST * (count > TOP_WEAR_LIMIT) + (pid not in day.suitable)
+    return {**worn, pid: (count, day.day)}, cost
+
+
+def _window_cost(
+    days: Sequence[_TopDay], worn: _Wears, laundry_every: int | None
+) -> int:
+    """The least the days of one wash window can cost: a minimum cost matching
+    of days to the wears each top has left, a day with none taking a wear over
+    the limit. A top has `TOP_WEAR_LIMIT`, less the wears it carries in when
+    every day of the window is too soon after its last for a wash."""
+    cap: dict[str, int] = {}
+    for pid in {p for d in days for p in d.pool}:
+        count, last = worn.get(pid, (0, days[0].day))
+        carried = not _washed(last, days[-1].day, laundry_every)
+        cap[pid] = max(0, TOP_WEAR_LIMIT - (count if carried else 0))
+
+    def wear_cost(index: int, pid: str) -> int:
+        return int(pid not in days[index].suitable)
+
+    def over_cost(index: int) -> int:
+        return _OVER_COST + min(wear_cost(index, p) for p in days[index].pool)
+
+    taken: dict[int, str] = {}  # day index -> the top whose free wear it holds
+    total = 0
+    for new in range(len(days)):
+        # the cheapest path from the new day to a free wear or to going over
+        dist = {p: wear_cost(new, p) for p in days[new].pool}
+        parent = dict.fromkeys(dist, new)
+        best, end, dropped = over_cost(new), None, None
+        queue = deque(dist)
+        while queue and best:
+            pid = queue.popleft()
+            if sum(p == pid for p in taken.values()) < cap[pid]:
+                if dist[pid] < best:
+                    best, end, dropped = dist[pid], pid, None
+                continue
+            for index, held in taken.items():
+                if held != pid:
+                    continue
+                base = dist[pid] - wear_cost(index, pid)
+                if base + over_cost(index) < best:
+                    best, end, dropped = base + over_cost(index), pid, index
+                for other in days[index].pool:
+                    cost = base + wear_cost(index, other)
+                    if other != pid and cost < dist.get(other, best):
+                        dist[other], parent[other] = cost, index
+                        queue.append(other)
+        total += best
+        if end is None:
+            continue
+        if dropped is not None:
+            del taken[dropped]
+        while True:
+            index = parent[end]
+            left = taken.get(index)
+            taken[index] = end
+            if index == new or left is None:
+                break
+            end = left
+    return total
+
+
+def _least_cost(
+    days: Sequence[_TopDay], worn: _Wears, laundry_every: int | None
+) -> int:
+    """A lower bound on what `days` cost after `worn`, exact without laundry:
+    each run of days inside one wash interval is matched on its own."""
+    total = start = 0
+    while start < len(days):
+        end = start + 1
+        while end < len(days) and not _washed(
+            days[start].day, days[end].day, laundry_every
+        ):
+            end += 1
+        total += _window_cost(days[start:end], worn, laundry_every)
+        start = end
+    return total
+
+
+def _search_tops(
+    days: Sequence[_TopDay],
+    laundry_every: int | None,
+    ceiling: int,
+    floor: int,
+) -> list[str] | None:
+    """The first plan in preference order costing at most `ceiling`, then any
+    cheaper one after it until `floor` or `TOP_SEARCH_BUDGET`; None when none
+    was found."""
+    best: list[str] | None = None
+    budget = TOP_SEARCH_BUDGET
+    seen: dict[tuple[int, frozenset[tuple[str, int, date | None]]], int] = {}
+    chosen: list[str] = []
+
+    def search(step: int, worn: _Wears, spent: int) -> None:
+        nonlocal best, budget, ceiling
+        if step == len(days):
+            best = list(chosen)
+            ceiling = spent - 1
+            return
+        day = days[step]
+        for pid in _preferred(day, worn, laundry_every):
+            if budget <= 0 or ceiling < floor:
+                return
+            after, cost = _wear(day, worn, pid, laundry_every)
+            total = spent + cost
+            if total > ceiling:
+                continue
+            rest = days[step + 1 :]
+            # what still matters to the days left: the tops not washed by then
+            state = frozenset(
+                (p, min(count, TOP_WEAR_LIMIT), last if laundry_every else None)
+                for p, (count, last) in after.items()
+                if rest and not _washed(last, rest[0].day, laundry_every)
+            )
+            if seen.get((step, state), total + 1) <= total:
+                continue
+            seen[step, state] = total
+            budget -= 1
+            if total + _least_cost(rest, after, laundry_every) > ceiling:
+                continue
+            chosen.append(pid)
+            search(step + 1, after, total)
+            chosen.pop()
+
+    search(0, {}, 0)
+    return best
+
+
+def _cost(
+    days: Sequence[_TopDay], plan: Sequence[str], laundry_every: int | None
+) -> int:
+    """What a top plan costs: see `_wear`."""
+    worn: _Wears = {}
+    total = 0
+    for day, pid in zip(days, plan, strict=True):
+        worn, cost = _wear(day, worn, pid, laundry_every)
+        total += cost
+    return total
+
+
+def _best_tops(days: Sequence[_TopDay], laundry_every: int | None) -> list[str]:
+    """The cheapest top plan found, the first in preference order among equals."""
+    # day by day first: it is the answer whenever nothing could cost less
+    plan: list[str] = []
+    worn: _Wears = {}
+    for day in days:
+        plan.append(_preferred(day, worn, laundry_every)[0])
+        worn, _ = _wear(day, worn, plan[-1], laundry_every)
+    spent = _cost(days, plan, laundry_every)
+    floor = _least_cost(days, {}, laundry_every) if spent else 0
+    if spent == floor:
+        return plan
+    better = _search_tops(days, laundry_every, floor, floor) or _search_tops(
+        days, laundry_every, spent - 1, floor
+    )
+    plan = better or plan
+    if laundry_every is None or _cost(days, plan, laundry_every) == floor:
+        return plan
+    # A plan made for no wash still holds with one, and that search is exact:
+    # it covers an early choice too far back for the bounded search to reach.
+    unwashed = _best_tops(days, None)
+    cost = _cost(days, unwashed, laundry_every)
+    if cost >= _cost(days, plan, laundry_every):
+        return plan
+    return _search_tops(days, laundry_every, cost, floor) or unwashed
+
+
 def _varied_tops(
     days: Sequence[_Day], laundry_every: int | None
 ) -> dict[int, Piece | None]:
-    """The top worn each day, by day index; None where no top fits. A suitable
-    top (in season for the day, not graphic) goes before any other: washed and
-    packed, then not yet packed, then packed with a wear left, least recently
-    worn. Only when no suitable top can be worn are the rest tried the same
-    way. With every top at `TOP_WEAR_LIMIT`, a suitable one, least recently
-    worn."""
-    last_use: dict[str, date] = {}
-    wears: dict[str, int] = {}  # since the last wash
-    chosen: dict[int, Piece | None] = {}
-    for i, day in enumerate(days):
-        today = day.trip.day
-        pool = [item.piece for item in day.ranked.get("top", [])]
-        if not pool:
-            chosen[i] = None
-            continue
-        washed = {
-            pid
-            for pid, used in last_use.items()
-            if laundry_every is not None and (today - used).days >= laundry_every
-        }
-        suitable = [
-            p
-            for p in pool
-            if p.graphic is not True and closet.in_season(p, today.month)
-        ]
-        other = [p for p in pool if p not in suitable]
-        pick: Piece | None = None
-        for group in (suitable, other):
-            held = sorted(
-                (p for p in group if p.id in last_use), key=lambda p: last_use[p.id]
-            )  # stable: rank breaks ties
-            pick = next(
-                (p for p in group if p.id in washed),
-                next(
-                    (p for p in group if p.id not in last_use),
-                    next((p for p in held if wears[p.id] < TOP_WEAR_LIMIT), None),
-                ),
-            )
-            if pick is not None:
-                break
-        if pick is None:
-            pick = min(suitable or pool, key=lambda p: last_use[p.id])
-        wears[pick.id] = 1 if pick.id in washed else wears.get(pick.id, 0) + 1
-        last_use[pick.id] = today
-        chosen[i] = pick
+    """The top worn each day, by day index; None where no top fits. Over the
+    whole trip: the fewest wears past `TOP_WEAR_LIMIT`, then the fewest of an
+    unsuitable top (graphic, or out of season for the day), and among equal
+    plans the first in day-by-day preference order (`_preferred`). Exact when no
+    wash falls inside the trip; with washes the search is bounded by
+    `TOP_SEARCH_BUDGET` and keeps the best plan it finds."""
+    pieces = {s.piece.id: s.piece for d in days for s in d.ranked.get("top", [])}
+    dressed = [i for i, d in enumerate(days) if d.ranked.get("top")]
+    plan = _best_tops([_top_day(days[i]) for i in dressed], laundry_every)
+    chosen: dict[int, Piece | None] = dict.fromkeys(range(len(days)))
+    chosen.update({i: pieces[pid] for i, pid in zip(dressed, plan, strict=True)})
     return chosen
 
 
