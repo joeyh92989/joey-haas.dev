@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1324
 issue: 1301
 epic: 1287
 kind: feature
@@ -92,4 +93,4 @@ data access (no findings) and a re-review of the fix commits (sound).
 ## Second opinion
 
 Final review: `Second opinion: skipped (quota five_hour, resets 2026-12-23T21:16:10Z)`. `gemini-4-neon-high` was
-not called. Owed: Gemini final review on this story's PR (risk: migration).
+not called. Owed: Gemini final review on PR #1324.
