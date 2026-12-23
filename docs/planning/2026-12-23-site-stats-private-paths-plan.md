@@ -35,7 +35,7 @@ the rollup, the stored rows and the view totals do not change. No migration.
 
 Rows stored before the `/spine` to `/shelf` rename are no longer accepted by the beacon but can still be in the
 data: `/spine/<id or slug>` follows the item rule (unchanged), and `/spine`, `/spine/next`, `/spine/how`,
-`/spine/year/<y>`, `/spine/journal/<m>` stay listed. Anything else is left out of the page list.
+`/spine/year`, `/spine/year/<y>`, `/spine/journal/<m>` stay listed. Anything else is left out of the page list.
 
 ### Kitchen is a build setting
 
