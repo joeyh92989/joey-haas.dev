@@ -31,7 +31,7 @@ import http.server, os, sys
 
 d = os.environ["STUB_DIR"]
 STATUS = b'{"listings":1,"platforms":2,"refreshed_at":"2026-01-01T00:00:00Z","stores_watched":3,"titles":4}'
-COMICS = b'{"series":[],"reads":[]}'
+COMICS = b'{"series":[],"reads":[],"undated_issues_read":0}'
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -161,12 +161,14 @@ rm -f "$tmp/queue.body"
 comics_api="public comics (API) exposes no private fields"
 comics_snap="public comics (snapshot) exposes no private fields"
 comics_reads="GET /api/public/comics has its reads"
+comics_undated="GET /api/public/comics counts its undated reads"
 
 # No snapshot deployed: a warning, not a pass.
 run_smoke comicsabsent
 expect comicsabsent "$comics_api" PASS
 expect comicsabsent "$comics_snap" WARN
 expect comicsabsent "$comics_reads" PASS
+expect comicsabsent "$comics_undated" PASS
 
 # The backend's own fixture body must pass.
 cp "$here/../frontend/e2e/fixtures/snapshot/comics.json" "$tmp/comics.body"
@@ -175,6 +177,7 @@ run_smoke comicsfixture
 expect comicsfixture "$comics_api" PASS
 expect comicsfixture "$comics_snap" PASS
 expect comicsfixture "$comics_reads" PASS
+expect comicsfixture "$comics_undated" PASS
 
 # An older snapshot has no reads; only the API body must.
 echo '{"series":[]}' >"$tmp/comics.snap"
@@ -204,6 +207,41 @@ for body in '{"series":[]}' '{"series":[],"reads":{}}'; do
   run_smoke comicsreads
   expect comicsreads "$comics_reads" FAIL
 done
+# The failure names what .reads is, not the start of the body.
+if grep -F "$comics_reads" "$tmp/out.comicsreads" | grep -q '\.reads is object$'; then
+  echo "ok    comicsreads: the failure names the type of .reads"
+else
+  echo "FAIL  comicsreads: the failure does not name the type of .reads"
+  failures=$((failures + 1))
+fi
+
+# The API body must count its undated reads in whole numbers, from 0 up.
+for value in -1 1.5 '"1"' null; do
+  echo "{\"series\":[],\"reads\":[],\"undated_issues_read\":$value}" >"$tmp/comics.body"
+  run_smoke comicsundated
+  expect comicsundated "$comics_undated" FAIL
+done
+echo '{"series":[],"reads":[]}' >"$tmp/comics.body"
+run_smoke comicsundated
+expect comicsundated "$comics_undated" FAIL
+
+# A forbidden key early in a large multi-line body: grep stops reading there,
+# which must not turn the match into a pass.
+{
+  printf '{"series":[],\n"notes":1,\n"reads":[\n'
+  for _ in $(seq 1 20000); do echo '"0123456789",'; done
+  echo '"end"],"undated_issues_read":0}'
+} >"$tmp/comics.body"
+cp "$tmp/comics.body" "$tmp/comics.snap"
+run_smoke comicslarge
+expect comicslarge "$comics_api" FAIL
+expect comicslarge "$comics_snap" FAIL
+
+# A JSON snapshot that is not the comics body is not a privacy pass.
+rm -f "$tmp/comics.body"
+echo '{"detail":"x"}' >"$tmp/comics.snap"
+run_smoke comicssnapother
+expect comicssnapother "$comics_snap" FAIL
 
 # Something other than the comics body is not a privacy pass.
 for body in '<!doctype html>' '{"detail":"Internal Server Error"}'; do
