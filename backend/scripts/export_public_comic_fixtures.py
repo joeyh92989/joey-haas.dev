@@ -109,11 +109,12 @@ BOOKS = {
 LOOSE = {"run": 6, "book_line": 0, "single_book": 0, "both": 4}
 # The shelf body's reads: each title's read-to marker, the (number, date) of its
 # read issues, and its dated books by slug with the issues each one collects.
-# Paper Moons' issues row has a gap (1 and 3); Harbor Lights' first book takes
-# issue 1, and issue 2 has no date.
+# Every issue up to a title's marker is read. Paper Moons also has 4 read, so its
+# issues row has a gap (1, 2 and 4); Harbor Lights' first book takes issue 1, and
+# issue 2 has no date.
 READ_TO = {"run": 2, "both": 2}
 READ_ISSUES = {
-    "run": [(1, date(2026, 11, 1)), (3, date(2026, 11, 1))],
+    "run": [(n, date(2026, 11, 1)) for n in (1, 2, 4)],
     "both": [(1, date(2026, 10, 28)), (2, None)],
 }
 BOOK_DATES = {

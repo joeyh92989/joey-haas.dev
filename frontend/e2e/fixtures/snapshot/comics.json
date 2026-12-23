@@ -106,7 +106,7 @@
       "caught_up": false,
       "rating": null,
       "read_to": 2,
-      "read": 2,
+      "read": 3,
       "read_next": 3,
       "next_issue": null,
       "tags": [],
@@ -219,7 +219,7 @@
     ],
     "books_owned": 7,
     "volumes_missing": 1,
-    "issues_read": 4
+    "issues_read": 5
   },
   "this_week": {
     "weeks": [
@@ -252,7 +252,7 @@
       "item_id": "22222222-bbbb-4bbb-8bbb-000000000002",
       "item_slug": null,
       "title": "Paper Moons",
-      "numbers": [1, 3],
+      "numbers": [1, 2, 4],
       "volume_slug": null,
       "label": null,
       "cover_url": null,
