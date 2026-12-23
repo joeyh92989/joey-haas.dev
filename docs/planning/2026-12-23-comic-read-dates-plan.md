@@ -1,6 +1,6 @@
 ---
 type: plan
-status: in-progress
+status: active
 issue: 1301
 epic: 1287
 kind: feature
@@ -37,6 +37,11 @@ existing rows satisfy the check, and code before this revision runs against it.
 - `PATCH /api/comics/volumes/{id}`: optional `read_on` (same meaning) and
   `restore: {read_on, issues: [{item_id, number, read_on}]}`. Returns `cleared` in the same shape and
   `dated: {book, issues: [{item_id, number}]}`. Read false to true dates the book; its issues take that date.
+- An exact undo of a book press (found in review): the `PATCH` also returns `newly_read` and `newly_unread`
+  (`{item_id, number}`), and `restore` takes them back as `unread` and `reread`. The marks are then set from
+  those lists, not re-derived from what the book covers.
+- A `PUT` with `read: false` clears the book's date but, as before this story, leaves its issues' marks, so
+  their dates stay with them.
 - `PUT`, move, link, delete, item `PATCH`, intake, imports and re-sync pass neither: no new date.
 
 ## Admin UI
