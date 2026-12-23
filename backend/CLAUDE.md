@@ -1028,7 +1028,23 @@ only while its item is public. Admin routes stay keyed by id.
   the disc run it is, SET NULL). **`watch_log.py` is the only writer.** A finished watch of a
   linked film is a finished run: `apply_status(FINISHED)` the first time, `add_past` on a
   rewatch (moving to the status an item already has writes nothing), never undone as a
-  misclick (`undo_misclick=False`). A stop leaves the item alone; the next finish closes it.
+  misclick (`undo_misclick=False`). A title's `snapshot` is filled from stored data only (the pool's
+  over the disc's TMDB `source_metadata`, over its own; an empty value (a runtime of 0 included) never overwrites, and the
+  disc counts only while `external_id` is still the title's film; never a TMDB call, never public,
+  #1283) on log, rating and link, and for every title by the weekly queue job, committed before the
+  build so no title lock is held into the queue swap. Intake enriches a disc after it links, so the
+  job, a log or a rating is what brings its metadata over.
+  **A want-list film (`owned_format` none) is never linked** (#1277): `link` refuses it, and
+  `PATCH /api/items/{id}` keeps the link in step. A patch whose result is `none` unlinks the film
+  (also when it was already `none`, the repair for an old wrong link). A `none` film that becomes
+  owned (or unset) links through `watch_log.link_owned_item` to its title, made private when new,
+  except when the title already holds a disc, or title and item differ in `is_public` and the title is public
+  or holds a rating or any watch (a fresh or empty private title links). Nothing retries a skipped link on its
+  own (publishing the item later does not): the owner sets the item to the want list and back to owned once the
+  visibilities match, or `POST /api/watching/rate` with a rating links an unlinked owned disc (no visibility
+  check there; the Rate a few page hides titles already rated or watched). So a public disc on a private title with
+  data, patched to the want list and back, ends unlinked on purpose: it keeps its rating and runs, and later log
+  entries do not sync to it until it is linked again. A stop leaves the item alone; the next finish closes it.
   `set_rating` writes the title and the item. `link` pushes a title's rating and finished
   watches onto the item. For a linked film the item routes (`PATCH` rating, `/status`,
   `/playthroughs` add, edit, delete) call `watch_log`'s `set_rating` and `item_*` functions,
@@ -1101,7 +1117,7 @@ only while its item is public. Admin routes stay keyed by id.
   same way (`lock_title_row`). Two concurrent stops serialise: the second moves the first's one
   stopped row on (not a refusal, not a 500). `link` also matches a pending watch to an unlinked
   finished run of the same day (a finish counts once) and gives every other dated finished run a
-  `disc` watch. **A created TMDB film links in `commit_items` through `watch_log.link_new_items`** (#1065, batched in #1230): one ordered `FOR UPDATE` over the batch's titles, one bulk insert of the missing ones, and an in-memory link for a new title and an item with no finished run; any other case calls `link`. A 1,000-film commit is about 1,010 statements (was 13,000); `tests/test_bulk_link_cost.py` pins the extra. Title locks are taken in `tmdb_id` order before the (invisible, uncommitted) new items' locks.
+  `disc` watch. **A created TMDB film, unless it is a want-list row, links in `commit_items` through `watch_log.link_new_items`** (#1065, batched in #1230): one ordered `FOR UPDATE` over the batch's titles, one bulk insert of the missing ones, and an in-memory link for a new title and an item with no finished run; any other case calls `link`. A 1,000-film commit is about 1,010 statements (was 13,000); `tests/test_bulk_link_cost.py` pins the extra. Title locks are taken in `tmdb_id` order before the (invisible, uncommitted) new items' locks.
 - **The disc shelf views** (`watch_disc_routes.py`, #1073, admin only, `install(app)` in `main.py`, no deps, no TMDB call, no migration): `GET /api/watching/discs?view=unwatched|upgrade|on_service` answers the view's `rows` plus `counts` for all three views, `disc_count`, `unlinked_count` and `unlinked` (discs with no TMDB id, which cannot join the pool), `pool_empty` and `pool_built_at` (the pool's newest `last_seen_at`). **A disc** is a movie `Item` with `owned_format` NULL or not `none` (the rule `continuing.py` and `shelf/lists.py` use). *unwatched*: one rule for every disc; watched means `times_completed > 0`, or a finished playthrough on the item (a dateless finished run has no `watches` row), or a linked title with a `watches` row with `minutes_in IS NULL` or `seen_before`. *upgrade*: `disc_format = 'dvd'` (format only, no price claim). *on_service*: the disc's TMDB id (its linked title's, else the item's own `tmdb` external id) has a movie `streaming_pool` row with non-empty `services`; only this view's rows carry `services`. Sorted by title, `ROW_CAP` 500 with `truncated`. Page: `/admin/watching/discs` (`pages/WatchDiscs.jsx`).
 - **Rate a few** (`watch_rate_routes.py`, #1072, admin only, `/api/watching/rate`): `GET ?kind=all|movie|tv|disc&page=`
   lists 24 unrated cards a page (owned TMDB film discs, `owned_format` NULL or not `none`, first, then `streaming_pool` rows by snapshot `popularity`;

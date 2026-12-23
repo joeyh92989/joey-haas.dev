@@ -10,6 +10,8 @@ from datetime import date
 import pytest
 from sqlalchemy import func, select
 
+import watch_log
+import watching_queue
 from models import (
     PUBLIC_REVISION_TABLES,
     Item,
@@ -17,13 +19,15 @@ from models import (
     ItemType,
     OwnedFormat,
     PickEvent,
+    StreamingPool,
     Watch,
     WatchTitle,
 )
 from shelf import picker
-from shelf.picker import PickerItem
+from shelf.picker import PickerItem, build_taste
 from shelf.picker_routes import load_log_items, to_log_picker_item
 from taste import BASE_WEIGHTS, FINISHED_FLOOR, engagement, is_reference, taste_weights
+from watching_queue import candidate_entries
 
 D1, D2, D3 = date(2026, 1, 5), date(2026, 2, 5), date(2026, 3, 5)
 TODAY = date(2026, 11, 9)
@@ -276,6 +280,63 @@ async def test_play_next_reads_log_titles_but_never_picks_them(
     async with sessionmaker_for_test() as session:
         shown = await session.scalar(select(func.count()).select_from(PickEvent))
     assert shown == 1
+
+
+async def _taste_and_order(factory):
+    async with factory() as session:
+        taste = build_taste(await load_log_items(session), TODAY)
+        entries = candidate_entries(
+            await watching_queue.load_pool(session), taste, TODAY, set()
+        )
+    return taste, [entry.tmdb_id for entry in entries]
+
+
+@pytest.mark.asyncio
+async def test_filled_snapshots_give_a_profile_that_reranks_the_pool(
+    sessionmaker_for_test,
+):
+    liked = {"genres": ["Science Fiction"], "keywords": ["desert"]}
+    other = {"genres": ["Romance"], "keywords": ["wedding"]}
+    votes = {"vote_count": 500}
+    async with sessionmaker_for_test() as session:
+        for tmdb_id, rating in ((11, 10), (12, 9), (13, 9)):
+            title = WatchTitle(
+                media_type="movie", tmdb_id=tmdb_id, title=f"Seen {tmdb_id}"
+            )
+            session.add(title)
+            await session.flush()
+            session.add_all(
+                [
+                    Watch(title_id=title.id, watched_on=D1),
+                    StreamingPool(
+                        media_type="movie",
+                        tmdb_id=tmdb_id,
+                        snapshot=liked,
+                        services=["prime"],
+                    ),
+                ]
+            )
+            title.rating = rating
+        for tmdb_id, facets, vote in ((1, other, 7.4), (2, liked, 7.0)):
+            session.add(
+                StreamingPool(
+                    media_type="movie",
+                    tmdb_id=tmdb_id,
+                    snapshot={**facets, **votes, "vote_average": vote},
+                    services=["prime"],
+                )
+            )
+        await session.commit()
+    empty, before = await _taste_and_order(sessionmaker_for_test)
+    assert not empty.profile.weights
+    assert before.index(1) < before.index(2)
+
+    async with sessionmaker_for_test() as session:
+        await watch_log.fill_snapshots(session)
+        await session.commit()
+    taste, after = await _taste_and_order(sessionmaker_for_test)
+    assert taste.profile.weights
+    assert after.index(2) < after.index(1)
 
 
 # --- The public set is unchanged ---------------------------------------------

@@ -639,10 +639,11 @@ async def update_item(
     if any(field in body for field in STATUS_FIELDS):
         raise HTTPException(status_code=422, detail=STATUS_FIELDS_REFUSED)
     # A write that touches what the issue marks derive from takes the row
-    # lock the mark route takes, so it can't interleave with a tap.
-    item = await _load(
-        session, item_id, lock=bool(MARK_FIELDS & body.keys() or "type" in body)
-    )
+    # lock the mark route takes, so it can't interleave with a tap. An
+    # owned_format change takes it too: it can link or unlink a log title, and
+    # the item's lock comes before the title's.
+    locked = MARK_FIELDS | {"type", "owned_format"}
+    item = await _load(session, item_id, lock=bool(locked & body.keys()))
     if "edition_id" in body:
         body["edition_format"] = await _edition_format(
             session, item, body["edition_id"]
@@ -678,8 +679,12 @@ async def update_item(
     )
     # Looked up before the fields are set: a query autoflushes, and a
     # colliding re-link must reach _write_or_conflict as a 409, not a 500.
-    if changes.get("type", item.type) != item.type and item.type == ItemType.MOVIE:
-        # A film retyped away leaves the watch log; its watches stay.
+    retyped = changes.get("type", item.type) != item.type
+    wanted = "owned_format" in changes and changes["owned_format"] == OwnedFormat.NONE
+    was_wanted = item.owned_format == OwnedFormat.NONE
+    if item.type == ItemType.MOVIE and (retyped or wanted):
+        # A film retyped away, or back on the want list (#1277), leaves the
+        # watch log; its watches stay.
         # Private before or after this same patch: its title must not turn
         # public when the link breaks (#1153).
         await watch_log.unlink_item(
@@ -712,6 +717,17 @@ async def update_item(
             for key, value in item.source_metadata.items()
             if key not in ISSUE_SNAPSHOT_KEYS
         }
+    if was_wanted and watch_log.tmdb_movie_id(item) is not None:
+        # A want-list film that is now owned joins the watch log (#1277).
+        # Last, and flushed first: `link` reloads the item from the database.
+        await _write_or_conflict(session, session.flush)
+        try:
+            linked = await watch_log.link_owned_item(session, item)
+        except (watch_log.WatchLogError, playthroughs.PlaythroughError) as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        if linked is not None and "rating" in changes:
+            # `link` wrote the title's rating; this patch's is newer.
+            await watch_log.set_rating(session, linked, changes["rating"])
     await _write_or_conflict(session, session.commit)
     if "is_public" in payload.model_fields_set:
         _visibility_changed(deps)
