@@ -53,11 +53,16 @@ grid         grid[occasion][bike][low][high] -> answer index, null when high < l
 days         days[bike][low][high] -> {sentence, read_from: {slot: degrees}} | null
 answers      [{outfits: [[piece]], slots: {slot: block index}}]      needed slots only
 blocks       [{target, formality: [low, high], formality_target, loosened: [step],
-               ranked: [[piece, score]], out: [[piece, rule]], let_in: [[piece, rule]]}]
+               ranked: [[piece, score]], out: [[piece, rule]], still_out: [[piece, rule]],
+               let_in: [[piece, rule]]}]
 ```
 
-- `let_in`: ranked pieces that are in only because a step was loosened, with the rule each would have failed.
-  It is `failed_rules` with `relaxed` emptied, so the page needs no copy of a rule.
+- `still_out`: pieces in `out` that would still fail, with a different first rule, with every step in
+  `RELAX_STEPS` lifted (`failed_rules` with all of them recorded). `out` itself is unchanged.
+- `let_in`: ranked pieces that are in only because a step was loosened, one row for each rule the piece fails
+  with nothing loosened. It is read from `RULES`, so the page needs no copy of a rule.
+- `formality` is widened whenever the slot recorded any step, even when `loosened` lacks "formality". The page
+  detects widening by comparing it with `constants.occasion_formality`.
 - Tests: regenerate and compare (message names the command); `failed_rules` clears exactly the ranked pieces
   on every combination, with at least one 2-piece slot seen; a top outfit everywhere; no needed slot empty;
   every piece in a top outfit somewhere; under 200 KB raw and 20 KB gzipped; only the listed keys; every

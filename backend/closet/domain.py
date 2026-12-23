@@ -867,7 +867,9 @@ def failed_rules(
     """For each slot of `found` the owner's piece does not fill, each piece
     left out of its pool and the key of the first `RULES` row it fails.
     Lifted are `RELAX_STEPS` up to the last one in `found.relaxed`: a later
-    step was tried and added nothing, so its rule still stands."""
+    step was tried and added nothing, so its rule still stands. It takes no
+    `held` set, so pieces held by later pinned days that are in
+    `request.excluded` are reported as turned_down."""
     fixed = found.fixed
     out: dict[str, dict[str, str]] = {}
     for slot in found.slots:

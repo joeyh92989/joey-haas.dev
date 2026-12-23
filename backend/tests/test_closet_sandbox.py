@@ -99,15 +99,55 @@ def test_failed_rules_clears_exactly_the_ranked_pieces() -> None:
     assert 2 in sizes, "no slot ends with 2 pieces, so the short case is untested"
 
 
+def strict_failures(
+    piece: d.Piece, slot: str, request: d.Request, read: d.WeatherRead
+) -> list[str]:
+    """Every rule the piece fails with nothing loosened, in `RULES` order."""
+    return [
+        key
+        for key, applies, passes in d.RULES
+        if applies(slot, request, read, False)
+        and not passes(piece, request, read, frozenset(), frozenset())
+    ]
+
+
+def rows(
+    doc: dict[str, Any], occasion: str, bike: bool, low: int, high: int, slot: str
+) -> dict[str, set[tuple[str, str]]]:
+    """One block's `out`, `still_out` and `let_in` as (piece id, rule) rows."""
+    temps = doc["inputs"]["temps"]
+    cell = doc["grid"][d.OCCASIONS.index(occasion)][int(bike)]
+    answer = doc["answers"][cell[temps.index(low)][temps.index(high)]]
+    block = doc["blocks"][answer["slots"][slot]]
+    return {
+        key: {(doc["pieces"][p]["id"], doc["rules"][r]) for p, r in block[key]}
+        for key in ("out", "still_out", "let_in")
+    }
+
+
+def test_a_piece_the_bike_keeps_out_anyway_says_so(doc: dict[str, Any]) -> None:
+    for slot, piece in (("shoes", "loafers"), ("outer", "overcoat")):
+        found = rows(doc, "wfh", True, 40, 60, slot)
+        assert (piece, "formality") in found["out"], piece
+        assert (piece, "bike") in found["still_out"], piece
+
+
+def test_a_piece_let_in_by_two_steps_names_both_rules(doc: dict[str, Any]) -> None:
+    found = rows(doc, "event", True, 45, 60, "bottom")
+    assert {("shorts", "season"), ("shorts", "formality")} <= found["let_in"]
+
+
 def test_every_combination_decodes_to_what_the_rules_say(doc: dict[str, Any]) -> None:
     ids = [p["id"] for p in doc["pieces"]]
+    pieces = {p.id: p for p in sandbox.WARDROBE}
     rules = doc["rules"]
     assert rules == [key for key, _, _ in d.RULES]
     for (o, b, i, j), request, read in combinations():
         found = d.candidates(sandbox.WARDROBE, request, read)
         failed = d.failed_rules(sandbox.WARDROBE, request, read, found)
-        strict_rules = d.failed_rules(
-            sandbox.WARDROBE, request, read, replace(found, relaxed={})
+        every_step = dict.fromkeys(found.slots, d.RELAX_STEPS)
+        unloosenable = d.failed_rules(
+            sandbox.WARDROBE, request, read, replace(found, relaxed=every_step)
         )
         answer = doc["answers"][doc["grid"][o][b][i][j]]
         day = doc["days"][b][i][j]
@@ -130,20 +170,32 @@ def test_every_combination_decodes_to_what_the_rules_say(doc: dict[str, Any]) ->
                 block["formality_target"] == (d.OCCASION_FORMALITY[request.occasion][2])
             )
 
-            # The range quoted is the one the picker used.
-            low, high = block["formality"]
-            for p, _ in block["ranked"]:
-                formality = doc["pieces"][p]["formality"]
-                assert formality is None or low <= formality <= high
-            for p, r in block["out"]:
-                if rules[r] == "formality":
-                    assert not low <= doc["pieces"][p]["formality"] <= high
+            # The range quoted is the one the picker used: widened exactly
+            # when the slot recorded a step, "formality" among them or not.
+            widen = 1 if found.relaxed.get(slot) else 0
+            assert block["formality"] == list(d.formality_band(request.occasion, widen))
 
-            # Let in: ranked, and not in the pool with nothing loosened.
+            # Still out: another rule takes over with every step lifted.
+            still_out = {ids[p]: rules[r] for p, r in block["still_out"]}
+            assert len(still_out) == len(block["still_out"])
+            assert still_out == {
+                p: rule
+                for p, rule in unloosenable[slot].items()
+                if p in failed[slot] and failed[slot][p] != rule
+            }
+
+            # Let in: ranked, not in the pool with nothing loosened, one row
+            # per rule it fails there.
             strict, _ = d.slot_pool(sandbox.WARDROBE, slot, request, read, min_pool=0)
-            let_in = {ids[p]: rules[r] for p, r in block["let_in"]}
-            assert set(let_in) == {p for p, _ in ranked} - {p.id for p in strict}
-            assert all(strict_rules[slot][p] == rule for p, rule in let_in.items())
+            let_in = [(ids[p], rules[r]) for p, r in block["let_in"]]
+            assert {p for p, _ in let_in} == {p for p, _ in ranked} - {
+                p.id for p in strict
+            }
+            assert let_in == [
+                (p, rule)
+                for p, _ in ranked
+                for rule in strict_failures(pieces[p], slot, request, read)
+            ]
 
 
 def test_the_grid_is_null_only_where_the_afternoon_is_colder(
@@ -211,21 +263,6 @@ def test_the_file_holds_only_the_listed_keys(doc: dict[str, Any]) -> None:
             "formality",
             "graphic",
         }
-    constants = doc["constants"]
-    assert set(constants) == {
-        "linen_min_low",
-        "bike_chill",
-        "under_coat",
-        "layer_below",
-        "swing_layer",
-        "warmth_bands",
-        "coldest_warmth",
-        "min_pool",
-        "graphic_penalty",
-        "graphic_occasion",
-        "occasion_formality",
-    }
-    assert set(constants["occasion_formality"]) == set(d.OCCASIONS)
     assert set(doc["inputs"]) == {"temps", "occasions", "bike"}
     for by_low in doc["days"]:
         for row in by_low:
@@ -243,8 +280,51 @@ def test_the_file_holds_only_the_listed_keys(doc: dict[str, Any]) -> None:
             "loosened",
             "ranked",
             "out",
+            "still_out",
             "let_in",
         }
+
+
+def domain_constants() -> dict[str, Any]:
+    """What `constants` must hold, each value read from its domain name."""
+    return {
+        "linen_min_low": d.LINEN_MIN_LOW_F,
+        "bike_chill": d.BIKE_CHILL,
+        "under_coat": d.UNDER_COAT_DEGREES,
+        "layer_below": [[deg, list(slots)] for deg, slots in d.LAYER_RULES],
+        "swing_layer": d.SWING_LAYER,
+        "warmth_bands": [list(band) for band in d.WARMTH_BANDS],
+        "coldest_warmth": d.COLDEST_WARMTH,
+        "min_pool": d.MIN_POOL,
+        "graphic_penalty": d.WEIGHTS["graphic"],
+        "graphic_occasion": d.GRAPHIC_OCCASION,
+        "occasion_formality": {
+            occasion: list(d.OCCASION_FORMALITY[occasion]) for occasion in d.OCCASIONS
+        },
+    }
+
+
+def test_the_constants_are_the_domain_values(doc: dict[str, Any]) -> None:
+    assert doc["constants"] == domain_constants()
+
+
+def test_each_constant_is_read_from_its_own_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Some real values are equal (two are 5), so give each name its own.
+    for n, name in enumerate(
+        (
+            "LINEN_MIN_LOW_F",
+            "BIKE_CHILL",
+            "UNDER_COAT_DEGREES",
+            "SWING_LAYER",
+            "COLDEST_WARMTH",
+            "MIN_POOL",
+        )
+    ):
+        monkeypatch.setattr(d, name, 901 + n)
+    monkeypatch.setitem(d.WEIGHTS, "graphic", 911.0)
+    assert sandbox.build()["constants"] == domain_constants()
 
 
 def test_whole_degrees_are_written_as_integers(doc: dict[str, Any]) -> None:

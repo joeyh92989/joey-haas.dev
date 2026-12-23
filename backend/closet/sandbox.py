@@ -15,9 +15,14 @@ answers are stored once each and shared:
   `days[bike][low][high]` holds the weather sentence and the temperature each
   needed slot is read from; both are null when high < low.
 - `answers[i]` is `{outfits, slots: {slot: block index}}`, needed slots only.
-- `blocks[i]` is one slot's `ranked` pieces with scores, the rule each piece
-  in `out` fails, and `let_in`: ranked pieces that are in only because a step
-  was loosened, with the rule each would have failed.
+- `blocks[i]` is one slot's `ranked` pieces with scores and `out`, the first
+  rule each other piece fails. `still_out` lists the pieces in `out` that would
+  still fail, with a different first rule, with every `RELAX_STEPS` step
+  lifted. `let_in` lists the ranked pieces that are in only because a step was
+  loosened, one row for each rule the piece fails with nothing loosened.
+- The page detects a widened formality range by comparing a block's `formality`
+  with `constants.occasion_formality`, not by looking in `loosened`: the
+  formality step can widen the range and add nothing while a later step does.
 """
 
 from __future__ import annotations
@@ -183,19 +188,24 @@ def _constants() -> dict[str, Any]:
 def _block(
     slot: str,
     request: d.Request,
+    read: d.WeatherRead,
     found: d.Candidates,
     failed: dict[str, str],
-    strict: dict[str, str],
+    unloosenable: dict[str, str],
     pieces: dict[str, int],
     rules: dict[str, int],
 ) -> dict[str, Any]:
     """One needed slot of one answer. `failed` is what the picker's pool left
-    out, `strict` what would be left out with nothing loosened."""
+    out, `unloosenable` what would be left out with every step lifted."""
     loosened = found.relaxed.get(slot, ())
     # "formality" is the first of `RELAX_STEPS`, so any recorded step means
-    # the band was widened (the tests hold the range to the ranked pieces).
+    # the band was widened.
     widen = 1 if loosened else 0
-    ranked = {s.piece.id for s in found.by_slot[slot]}
+    strict_rules = [
+        (key, passes)
+        for key, applies, passes in d.RULES
+        if applies(slot, request, read, False)
+    ]
     return {
         "target": found.targets[slot],
         "formality": list(d.formality_band(request.occasion, widen)),
@@ -203,8 +213,16 @@ def _block(
         "loosened": list(loosened),
         "ranked": [[pieces[s.piece.id], s.score] for s in found.by_slot[slot]],
         "out": [[pieces[p], rules[rule]] for p, rule in failed.items()],
+        "still_out": [
+            [pieces[p], rules[rule]]
+            for p, rule in unloosenable.items()
+            if p in failed and failed[p] != rule
+        ],
         "let_in": [
-            [pieces[p], rules[rule]] for p, rule in strict.items() if p in ranked
+            [pieces[s.piece.id], rules[key]]
+            for s in found.by_slot[slot]
+            for key, passes in strict_rules
+            if not passes(s.piece, request, read, frozenset(), frozenset())
         ],
     }
 
@@ -219,7 +237,10 @@ def build() -> dict[str, Any]:
         request = d.Request(DAY, occasion, bike=bike)
         found = d.candidates(WARDROBE, request, read)
         failed = d.failed_rules(WARDROBE, request, read, found)
-        strict = d.failed_rules(WARDROBE, request, read, replace(found, relaxed={}))
+        every_step = dict.fromkeys(found.slots, d.RELAX_STEPS)
+        unloosenable = d.failed_rules(
+            WARDROBE, request, read, replace(found, relaxed=every_step)
+        )
         return answers.add(
             {
                 "outfits": [
@@ -231,9 +252,10 @@ def build() -> dict[str, Any]:
                         _block(
                             slot,
                             request,
+                            read,
                             found,
                             failed[slot],
-                            strict[slot],
+                            unloosenable[slot],
                             pieces,
                             rules,
                         )
