@@ -7,8 +7,8 @@ Create Date: 2026-12-23
 Additive (#1301, docs/planning/2026-12-23-comic-read-dates-plan.md). One
 ADD COLUMN each on `comic_issues` and `comic_volumes`: `read_on`, the day it
 was read, NULL when unknown, with a check that only a read row has one. No
-data statement: existing rows read NULL and satisfy the check, so code before
-this revision runs against it.
+data statement: existing rows read NULL and satisfy the check. Code from before
+this revision is safe only until a date is saved; see Rollback in that plan.
 
 Downgrade drops the checks and the columns; any recorded dates are lost.
 """

@@ -17,7 +17,7 @@ there). The issue's acceptance criteria are the contract.
 
 Migration `0052` (after `0051`; no open PR adds one): nullable `read_on date` on `comic_issues` and
 `comic_volumes`, each with a check `read OR read_on IS NULL`. Additive: no data statement, no backfill,
-existing rows satisfy the check, and code before this revision runs against it.
+existing rows satisfy the check. Code before this revision is safe only until a date is saved (see Rollback).
 
 ## Rules
 
@@ -75,6 +75,28 @@ public changes yet).
 
 Targeted pytest (comics, marks, intake, bulk, clock, migrations), vitest, ruff, pyright, prettier, eslint,
 typecheck, build, docs index. Screenshots of the admin line at 400 and 1280 px, light and dark.
+
+## Rollback
+
+Code from before `0052` runs against this schema only until a date is saved. After that it fails with a check violation when it un-reads or disowns a dated row, or deletes a book whose issues are dated, because it sets `read` to false and leaves `read_on`. To roll back, first run on the direct connection:
+
+```sql
+ALTER TABLE comic_issues DROP CONSTRAINT comic_issues_read_on;
+ALTER TABLE comic_volumes DROP CONSTRAINT comic_volumes_read_on;
+```
+
+The dates are kept. Then redeploy the old commit (Actions, Deploy API, Run workflow with `commit`). Do not run `alembic downgrade`: it drops the dates.
+
+To roll forward, deploy the new code first (the database is still marked `0052`, so the deploy does not add the checks back), then run:
+
+```sql
+BEGIN;
+UPDATE comic_issues SET read_on = NULL WHERE NOT read AND read_on IS NOT NULL;
+UPDATE comic_volumes SET read_on = NULL WHERE NOT read AND read_on IS NOT NULL;
+ALTER TABLE comic_issues ADD CONSTRAINT comic_issues_read_on CHECK (read OR read_on IS NULL);
+ALTER TABLE comic_volumes ADD CONSTRAINT comic_volumes_read_on CHECK (read OR read_on IS NULL);
+COMMIT;
+```
 
 ## Review
 
