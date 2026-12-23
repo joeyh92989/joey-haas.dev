@@ -5,6 +5,8 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
+| 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
+| 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
 | 2026-12-22 | [Shelf & Closet backlog: seven candidate epics](2026-12-22-shelf-closet-backlog-brief.md) | brief | planned | #1287, #1288, #1289, #1295, #1296, #848 | - |
 | 2026-12-21 | [Closet Trips: outfits worth packing (brief)](2026-12-21-closet-trips-brief.md) | brief | planned | #1290, #1291, #848 | #814 |
 | 2026-12-19 | [Replace the About photo (#1263)](2026-12-19-about-photo-design.md) | design | active | #1263 | #366 |
