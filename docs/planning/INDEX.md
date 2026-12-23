@@ -6,7 +6,6 @@
 |---|---|---|---|---|---|
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
-| 2026-12-23 | [Closet cutouts: keep JOB_TOKEN out of the pip install step (#1279)](2026-12-23-nightly-token-scope-plan.md) | plan | planned | #1279 | #816 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
 | 2026-12-22 | [Shelf & Closet backlog: seven candidate epics](2026-12-22-shelf-closet-backlog-brief.md) | brief | planned | #1287, #1288, #1289, #1295, #1296, #848 | - |
 | 2026-12-21 | [Closet Trips: outfits worth packing (brief)](2026-12-21-closet-trips-brief.md) | brief | planned | #1290, #1291, #848 | #814 |
@@ -153,6 +152,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-23 | [Closet cutouts: keep JOB_TOKEN out of the pip install step (#1279)](2026-12-23-nightly-token-scope-plan.md) | plan | done | #1279 | #816 |
 | 2026-12-17 | [Spike card: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-card.md) | spike-card | done | #849 | #816 |
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
 | 2026-12-17 | [Closet cutouts: the nightly cutout job (#851)](2026-12-17-cutout-nightly-job-design.md) | plan | done | #851 | #816 |
