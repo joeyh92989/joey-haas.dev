@@ -1183,16 +1183,30 @@ describe('AdminComicVolume: read dates (#1301)', () => {
 
   it('Undo of turning Read off restores the book’s date and the issues’', async () => {
     const issues = [{ item_id: ID, number: 7, read_on: '2026-01-03' }]
-    const { writes, user } = await press('Owned', [
-      { cleared: { read_on: '2026-01-02', issues } },
-    ])
+    const newly_read = [{ item_id: ID, number: 8 }]
+    const newly_unread = [{ item_id: ID, number: 7 }]
+    const { writes, user } = await press(
+      'Read',
+      [
+        {
+          cleared: { read_on: '2026-01-02', issues },
+          newly_read,
+          newly_unread,
+        },
+      ],
+      { ...view, read: true },
+    )
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(writes).toHaveLength(2))
-    expect(writes[1][2].restore).toEqual({
-      read_on: '2026-01-02',
-      issues,
-      unread: [],
-      reread: [],
+    expect(writes[1][2]).toEqual({
+      read: true,
+      read_on: null,
+      restore: {
+        read_on: '2026-01-02',
+        issues,
+        unread: newly_read,
+        reread: newly_unread,
+      },
     })
   })
 })
