@@ -224,7 +224,7 @@ def read_sentence(read: WeatherRead, bike: bool, month: str = "") -> str:
     start, end = ("ride in", "ride home") if bike else ("morning", "afternoon")
     low, high = _feel(read.low), _feel(read.high)
     text = f"{low.capitalize()} {start}, {high} {end}"
-    if read.swing >= 15:
+    if read.swing >= 15 and layer_slots(read, bike):
         text += f" — layer for a {read.swing}° swing"
     if read.snow:
         text += "; snow in the forecast"
