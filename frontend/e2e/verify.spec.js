@@ -39,6 +39,7 @@ test.describe('tap targets at 400px (#276)', () => {
     '/shelf/games',
     '/shelf/comics',
     '/shelf/how',
+    '/shelf/closet',
     '/projects',
     ...(kitchen.enabled ? ['/kitchen', sampleRecipe().path] : []),
   ]
@@ -53,7 +54,7 @@ test.describe('tap targets at 400px (#276)', () => {
       if (path === '/shelf/games')
         await expect(page.locator('.chip').first()).toBeVisible()
       // Lazy pages: measure the page, not RootLayout's loading line.
-      if (path.startsWith('/kitchen')) {
+      if (path.startsWith('/kitchen') || path === '/shelf/closet') {
         await expect(page.locator('h1').first()).toBeVisible()
         await expect(page.locator('[data-route-loading]')).toHaveCount(0)
       }
@@ -225,7 +226,14 @@ test.describe('hero actions in the first viewport (#287)', () => {
 
 test.describe('Report-Only CSP (#263)', () => {
   const csp = reportOnlyCsp()
-  for (const path of ['/', '/about', '/projects', '/shelf/how', '/stats']) {
+  for (const path of [
+    '/',
+    '/about',
+    '/projects',
+    '/shelf/how',
+    '/shelf/closet',
+    '/stats',
+  ]) {
     test(`${path}: no securitypolicyviolation under the shipped policy`, async ({
       page,
       openRoute,

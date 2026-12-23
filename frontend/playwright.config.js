@@ -51,6 +51,7 @@ export default defineConfig({
     'admin-watch-queue.spec.js',
     'followups-598.spec.js',
     'admin-toolbars.spec.js',
+    'closet-sandbox.spec.js',
   ],
   forbidOnly: !!process.env.CI,
   // E2E_WORKERS sets the worker count (CI sets it on the 4-vCPU runner);
