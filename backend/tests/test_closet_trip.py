@@ -640,7 +640,7 @@ def test_missed_limits_does_not_reset_the_day_limit_at_a_wash():
     assert missed_limits({"bottom": [days]}, 1) == [("bottom", 2)]
 
 
-def _within_limit(pools: list[list[str]]) -> list[tuple[str, ...]]:
+def _within_limit(pools: list[list[str | None]]) -> list[tuple[str | None, ...]]:
     return [
         choice
         for choice in itertools.product(*pools)
