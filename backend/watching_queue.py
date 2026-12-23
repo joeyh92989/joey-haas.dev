@@ -193,21 +193,25 @@ def _stored_snapshot(title: str, year: int | None, poster: str | None) -> dict:
 
 
 def classify(
-    titles: Sequence[LogTitle], services: Mapping[Key, tuple[str, ...]]
+    titles: Sequence[LogTitle],
+    services: Mapping[Key, tuple[str, ...]],
+    pool_snapshots: Mapping[Key, Mapping] | None = None,
 ) -> tuple[list[Entry], set[Key]]:
     """The carry-overs in order (stopped films, then shows being watched, each
     latest watch first) and the keys no new pick may take: every title the log
     has finished, marked seen before, dropped or linked to a disc, plus the
-    carry-overs themselves. A show with no next episode is skipped."""
+    carry-overs themselves. A show with no next episode is skipped. Runtime and
+    season counts come from the title's snapshot over the pool's."""
     carries: list[tuple[int, float, str, Entry]] = []
     excluded: set[Key] = set()
     for title in titles:
         key = (title.media_type, title.tmdb_id)
         logged = [w for w in title.watches if w.season and w.episode]
         entry: Entry | None = None
+        snapshot = {**(pool_snapshots or {}).get(key, {}), **title.snapshot}
         if title.media_type == "movie":
             stopped = [w for w in title.watches if w.minutes_in is not None]
-            runtime = _runtime("movie", title.snapshot)
+            runtime = _runtime("movie", snapshot)
             if stopped:
                 watch = max(stopped, key=lambda w: w.watched_on)
                 minutes_in = watch.minutes_in or 0
@@ -227,8 +231,8 @@ def classify(
                     ),
                 )
         elif title.state == "watching":
-            counts = season_counts(title.snapshot)
-            runtime = _runtime("tv", title.snapshot)
+            counts = season_counts(snapshot)
+            runtime = _runtime("tv", snapshot)
             upcoming = plan_episodes(
                 next_episode(
                     [(w.season or 0, w.episode or 0) for w in logged], counts or None
@@ -481,7 +485,8 @@ def plan(
 ) -> Plan:
     """The whole pure build: classify the log, score the pool, pack."""
     services = {(p.media_type, p.tmdb_id): p.services for p in pool}
-    carries, excluded = classify(titles, services)
+    snapshots = {(p.media_type, p.tmdb_id): p.snapshot for p in pool}
+    carries, excluded = classify(titles, services, snapshots)
     entries = pack(carries, candidate_entries(pool, taste, today, excluded))
     carried = sum(1 for e in entries if e.kind == "carry")
     return Plan(entries, carried, len(entries) - carried)

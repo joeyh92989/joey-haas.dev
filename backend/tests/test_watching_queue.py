@@ -16,7 +16,15 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 import watching_queue
-from models import StreamingPool, Watch, WatchQueueSlot, WatchTitle
+from models import (
+    Item,
+    ItemStatus,
+    ItemType,
+    StreamingPool,
+    Watch,
+    WatchQueueSlot,
+    WatchTitle,
+)
 from shelf.picker import build_taste
 from watching_queue import (
     Entry,
@@ -434,3 +442,121 @@ async def test_a_failed_build_is_a_502_and_keeps_last_weeks_queue(
         response = await client.post("/api/watching/jobs/queue")
     assert response.status_code == 502
     assert [r.tmdb_id for r in await _queue(sessionmaker_for_test)] == [1]
+
+
+# --- the title's snapshot and the pool's (#1283) --------------------------------
+
+
+def test_a_stopped_film_takes_its_runtime_from_the_pool_snapshot():
+    film = _log("movie", 10, [_stopped(30)])
+    (carry,), _ = classify([film], {}, {("movie", 10): {"runtime_minutes": 180}})
+    assert (carry.minutes, carry.slots_used) == (150, 3)
+
+
+def test_the_titles_own_snapshot_wins_over_the_pools():
+    film = _log("movie", 10, [_stopped(30)], {"runtime_minutes": 90})
+    (carry,), _ = classify([film], {}, {("movie", 10): {"runtime_minutes": 180}})
+    assert carry.minutes == 60
+
+
+def test_a_show_rolls_into_the_next_season_on_the_pools_counts():
+    show = _log("tv", 20, [_ep(1, 3)], state="watching")
+    pooled = {
+        "episode_runtime_minutes": 50,
+        "seasons": [
+            {"season_number": 1, "episode_count": 3},
+            {"season_number": 2, "episode_count": 6},
+        ],
+    }
+    (carry,), _ = classify([show], {}, {("tv", 20): pooled})
+    assert (carry.season, carry.episode, carry.minutes) == (2, 1, 50)
+
+
+def test_plan_hands_classify_the_pool_snapshots():
+    film = _log("movie", 10, [_stopped(30)])
+    pool = [_pool("movie", 10, runtime_minutes=180)]
+    built = watching_queue.plan([film], pool, EMPTY_TASTE, TODAY)
+    assert [(e.kind, e.minutes) for e in built.entries] == [("carry", 150)]
+
+
+async def _logged_without_snapshot(factory):
+    """Titles logged before #1283: a pool film, a disc film and one in neither."""
+    async with factory() as session:
+        item = Item(
+            type=ItemType.MOVIE,
+            title="On Disc",
+            status=ItemStatus.BACKLOG,
+            external_source="tmdb",
+            external_id="2",
+            source_metadata={"runtime_minutes": 111},
+        )
+        session.add(item)
+        await session.flush()
+        session.add_all(
+            [
+                WatchTitle(media_type="movie", tmdb_id=1, title="Streamed"),
+                WatchTitle(
+                    media_type="movie", tmdb_id=2, title="On Disc", item_id=item.id
+                ),
+                WatchTitle(media_type="movie", tmdb_id=3, title="Nowhere"),
+            ]
+        )
+        await session.commit()
+
+
+async def _snapshots(factory) -> dict[int, dict]:
+    async with factory() as session:
+        return {
+            row.tmdb_id: row.snapshot
+            for row in await session.scalars(select(WatchTitle))
+        }
+
+
+@pytest.mark.asyncio
+async def test_the_job_fills_the_snapshots_of_titles_logged_earlier(
+    sessionmaker_for_test,
+):
+    await _logged_without_snapshot(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        session.add(
+            StreamingPool(
+                media_type="movie",
+                tmdb_id=1,
+                snapshot={"genres": ["Drama"]},
+                services=["prime"],
+            )
+        )
+        await session.commit()
+    async with _client(sessionmaker_for_test) as client:
+        response = await client.post("/api/watching/jobs/queue")
+    assert response.status_code == 200, response.text
+    assert await _snapshots(sessionmaker_for_test) == {
+        1: {"genres": ["Drama"]},
+        2: {"runtime_minutes": 111},
+        3: {},
+    }
+
+
+@pytest.mark.asyncio
+async def test_an_empty_pool_still_fills_from_the_discs(sessionmaker_for_test):
+    await _logged_without_snapshot(sessionmaker_for_test)
+    async with _client(sessionmaker_for_test) as client:
+        response = await client.post("/api/watching/jobs/queue")
+    assert response.json() == {"ok": True, "skipped": "pool empty"}
+    assert (await _snapshots(sessionmaker_for_test))[2] == {"runtime_minutes": 111}
+
+
+@pytest.mark.asyncio
+async def test_a_failed_build_keeps_the_filled_snapshots(
+    sessionmaker_for_test, monkeypatch
+):
+    await _logged_without_snapshot(sessionmaker_for_test)
+
+    async def broken(*_args, **_kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(watching_queue, "build", broken)
+    async with _client(sessionmaker_for_test) as client:
+        response = await client.post("/api/watching/jobs/queue")
+    assert response.status_code == 502
+    assert (await _snapshots(sessionmaker_for_test))[2] == {"runtime_minutes": 111}

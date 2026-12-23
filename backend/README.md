@@ -107,7 +107,12 @@ are marked down, never left out. `POST /api/watching/jobs/queue` is a job route 
 that nightly.yml calls on Mondays right after the pool job. It reads Postgres only (no TMDB, no model
 call) and swaps the table in one transaction, so a failed run (502) keeps last week's queue; an empty
 pool is 200 `skipped: "pool empty"` and changes nothing; a second call while one runs is a 409. The
-queue is admin only: its `services` are never public. The pure steps (`classify`,
+queue is admin only: its `services` are never public. Before it builds, the job fills every log
+title's `snapshot` from stored data (the pool's, over the disc item's TMDB metadata, over what it
+holds; no key removed) and commits that on its own (`watch_log.fill_snapshots`, #1283), even when
+the build is then skipped or fails. `watch_log` does the same for one title when it is logged,
+rated or linked. A title in neither the pool nor on a disc stays empty. Title snapshots are never
+public. The pure steps (`classify`,
 `candidate_entries`, `pack`) are tested without a database. Plan:
 `docs/planning/2026-12-17-watching-queue-build-design.md`.
 

@@ -1028,7 +1028,10 @@ only while its item is public. Admin routes stay keyed by id.
   the disc run it is, SET NULL). **`watch_log.py` is the only writer.** A finished watch of a
   linked film is a finished run: `apply_status(FINISHED)` the first time, `add_past` on a
   rewatch (moving to the status an item already has writes nothing), never undone as a
-  misclick (`undo_misclick=False`). A stop leaves the item alone; the next finish closes it.
+  misclick (`undo_misclick=False`). A title's `snapshot` is filled from stored data only (the pool's
+  over the disc's TMDB `source_metadata`, over its own; never a TMDB call, never public, #1283) on
+  log, rating and link, and for every title by the weekly queue job, committed before the build so
+  no title lock is held into the queue swap. A stop leaves the item alone; the next finish closes it.
   `set_rating` writes the title and the item. `link` pushes a title's rating and finished
   watches onto the item. For a linked film the item routes (`PATCH` rating, `/status`,
   `/playthroughs` add, edit, delete) call `watch_log`'s `set_rating` and `item_*` functions,

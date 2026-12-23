@@ -453,9 +453,9 @@ async def test_a_title_not_created_by_this_call_never_takes_the_fast_path(
     linked: list[int] = []
     real_link = wl.link
 
-    async def spy(session, title, item, *, today=None):
+    async def spy(session, title, item, **kwargs):
         linked.append(title.tmdb_id)
-        return await real_link(session, title, item, today=today)
+        return await real_link(session, title, item, **kwargs)
 
     monkeypatch.setattr(wl, "link", spy)
     await _bulk(
