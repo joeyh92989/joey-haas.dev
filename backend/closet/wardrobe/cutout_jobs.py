@@ -5,8 +5,10 @@ the garments still waiting (`pending`), fetches each stored photo, and posts bac
 either the cut-out WebP (`result=ready`) or a rejection (with the WebP when
 the cutout only failed the gate, so it can be previewed). A result carries the md5
 of the photo it was made from; if the photo was replaced meanwhile the answer is
-a 409 and the runner skips it. A rejected photo stays rejected until it is
-replaced (#850 resets it to `none`), so one bad photo never takes a slot twice.
+a 409 and the runner skips it. The photo route answers only while the cutout is
+undecided (`none`), else 409, which the runner also skips. A rejected photo stays
+rejected until it is replaced (#850 resets it to `none`), so one bad photo never
+takes a slot twice.
 The cutout bytes are only ever served by `GET /garments/{id}/image?variant=cutout`
 (ready only) and `?variant=preview` (any state that holds them).
 """
@@ -177,12 +179,19 @@ async def _backfill_luma(session: AsyncSession) -> int:
 async def cutout_source_photo(
     garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
 ) -> Response:
-    """The stored photo, WebP bytes."""
+    """The stored photo, WebP bytes, only while no cutout decision exists
+    (409 otherwise): all the job token may read. Never cached."""
     await found_garment(session, garment_id)
     image = await session.get(GarmentImage, garment_id)
     if image is None:
         raise HTTPException(status_code=404, detail="That garment has no photo")
-    return Response(content=image.webp, media_type="image/webp")
+    if image.cutout_state != "none":
+        raise HTTPException(status_code=409, detail="That garment is already decided")
+    return Response(
+        content=image.webp,
+        media_type="image/webp",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _validated(body: bytes, width: int, height: int) -> float | None:

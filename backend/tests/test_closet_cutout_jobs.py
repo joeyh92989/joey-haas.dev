@@ -93,7 +93,19 @@ async def test_the_photo_route_serves_the_stored_bytes(sessionmaker_for_test):
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/webp"
     assert response.content == (await _image(sessionmaker_for_test, gid)).webp
+    assert response.headers["cache-control"] == "no-store"
     assert missing.status_code == 404
+
+
+@pytest.mark.parametrize("state", ["ready", "off", "rejected"])
+async def test_the_photo_route_refuses_a_decided_garment(sessionmaker_for_test, state):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _set_cutout(sessionmaker_for_test, gid, state=state)
+        response = await client.get(f"{JOBS}/{gid}/photo")
+    assert response.status_code == 409
+    assert response.headers["content-type"] == "application/json"
+    assert (await _image(sessionmaker_for_test, gid)).webp not in response.content
 
 
 async def test_a_ready_cutout_is_stored_and_moves_the_etag(sessionmaker_for_test):
