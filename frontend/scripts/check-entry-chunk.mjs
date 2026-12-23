@@ -103,8 +103,8 @@ export const SANDBOX_MARKERS = [
 
 /**
  * The problems with where the sandbox answers were built (#1299): the entry
- * chunk carrying a marker, itself or through a static import, or a marker no
- * chunk carries (a blind guard). `files` are the built chunk names,
+ * chunk or another public route chunk carrying a marker, itself or through a
+ * static import, or a marker no chunk carries (a blind guard). `files` are the built chunk names,
  * `read(file)` a chunk's text (null when absent). Empty when all is well.
  */
 export function sandboxProblems(entry, files, read) {
@@ -112,6 +112,18 @@ export function sandboxProblems(entry, files, read) {
     ({ marker, file }) =>
       `the entry chunk carries the closet sandbox answers ("${marker}" in ${file}): only the lazy ClosetSandbox page may import content/closet-sandbox.json (#1299)`,
   )
+  for (const file of files) {
+    const name = chunkName(file)
+    if (name === 'ClosetSandbox' || !PUBLIC_CHUNKS.includes(name)) continue
+    // The entry's own leak is reported above, once.
+    const leak = markerLeaks(file, read, SANDBOX_MARKERS).find(
+      (l) => l.file !== entry,
+    )
+    if (leak)
+      problems.push(
+        `${file} carries the closet sandbox answers ("${leak.marker}" in ${leak.file}): only the ClosetSandbox chunk may (#1299)`,
+      )
+  }
   for (const marker of SANDBOX_MARKERS)
     if (!files.some((file) => read(file)?.includes(marker)))
       problems.push(
@@ -327,7 +339,7 @@ function checkSandbox(dist, entryPath) {
     console.error(problems.join('\n'))
     process.exit(1)
   }
-  console.log('closet sandbox answers: outside the entry chunk')
+  console.log('closet sandbox answers: in no other public chunk')
 }
 
 function checkPublicChunks(dist, entryPath) {
