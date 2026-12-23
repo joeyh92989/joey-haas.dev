@@ -1,0 +1,61 @@
+---
+type: plan
+status: active
+issue: [1277, 1283]
+epic: 933
+kind: bug fix (backend)
+mode: auto
+---
+
+# Watching: want-list links and empty title snapshots (#1277, #1283)
+
+No migration, no new dependency, no new external call, no frontend change.
+
+## #1277: a want-list movie is not a disc
+
+A movie with `owned_format = none` is never linked to a watch title, so it cannot claim the title's
+`item_id` or inherit a public title's visibility. NULL still counts as owned.
+
+- `watch_log.tmdb_movie_id` returns None for `none`. Callers: `link_new_items` (the bug) and
+  `watch_rate_routes._disc_cards` (already filtered in SQL, unchanged in effect).
+- `watch_rate_routes._unlinked_disc` picks a disc to link without that helper and has the same gap:
+  it gets the same filter.
+
+**A want-list item that later becomes owned** is not linked by that edit. Nothing links on an item
+update today, and linking there would decide visibility on an edit, which is a product choice and not
+part of this fix. It links only if the film is later rated through rate-a-few (`POST
+/api/watching/rate`). Until then the disc and its log title stay separate: watches do not move the
+item. Reported as an open follow-up.
+
+Rows already linked wrongly are left as they are (no data rewrite).
+
+## #1283: `WatchTitle.snapshot` is never written
+
+Data used, all already stored: the title's `streaming_pool` snapshot and the disc's
+`source_metadata` (from the TMDB fetch at intake). Pool keys win over disc keys, and both are merged
+over what the title holds, so no key is ever removed.
+
+- `watch_log` fills the snapshot when it writes a title: log a watch, set a rating, link a disc.
+  `link_new_items` creates a title with the disc's metadata.
+- `classify` reads `{pool snapshot, then the title's own}` for runtime and season counts; the build
+  and the swap route pass the pool snapshots in.
+- **Titles already logged:** the weekly queue job (`POST /api/watching/jobs/queue`) fills and refreshes
+  every title's snapshot from the pool and its disc before it builds. Idempotent, additive, no
+  migration. It also keeps show season counts current.
+- **Gap:** a title that is neither in the pool nor linked to a disc stays empty. Filling it would need a
+  new TMDB call; not done here.
+
+## Tasks
+
+1. **#1277** (test first): `backend/watch_log.py` (`tmdb_movie_id`), `backend/watch_rate_routes.py`
+   (`_unlinked_disc`), tests in `backend/tests/test_watch_link_intake.py` and
+   `backend/tests/test_watch_rate_routes.py`.
+2. **#1283** (test first): `backend/watch_log.py`, `backend/watching_queue.py`,
+   `backend/watching_queue_routes.py`, `backend/watching_queue_admin_routes.py`, tests in
+   `backend/tests/test_watching_queue.py`, `backend/tests/test_watch_log.py` and
+   `backend/tests/test_watch_taste.py` (a non-empty taste profile), plus `backend/README.md` or
+   `backend/CLAUDE.md` where they describe this.
+
+## Second opinion
+
+Final review: to be recorded (high-risk: #1277 changes what public routes can return).
