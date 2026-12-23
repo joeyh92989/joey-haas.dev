@@ -47,6 +47,10 @@ describe('snapshotSchema', () => {
     for (const reads of [{}, null, 'x', 0]) {
       expect(isComicsBody({ ...older, reads })).toBe(false)
     }
+    expect(isComicsBody({ ...older, undated_issues_read: 3 })).toBe(true)
+    for (const undated_issues_read of [-1, 1.5, '1', null, {}]) {
+      expect(isComicsBody({ ...older, undated_issues_read })).toBe(false)
+    }
   })
 
   it('holds comic-issues rows to an id, a title and issues; volumes optional', () => {
