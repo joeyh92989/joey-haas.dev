@@ -209,6 +209,8 @@ async def sync_marks(
     # Stubs this call inserted: they were neither owned nor read before it.
     new_read: set[int] = set()
     new_owned: set[int] = set()
+    # Read before this write and not after it, deleted stubs included.
+    new_unread: set[int] = set()
     if plan:
         # In chunks: one multi-row INSERT of a big range (a hand-typed
         # #1-9999) would pass asyncpg's 32767 bind-parameter limit.
@@ -252,6 +254,8 @@ async def sync_marks(
             # Our own stub with nothing left to mark: never a Comic Vine row.
             if row.read_on is not None:
                 cleared[row.number] = row.read_on
+            if row.read:
+                new_unread.add(row.number)
             await session.delete(row)
             removed += 1
             continue
@@ -264,6 +268,8 @@ async def sync_marks(
             new_owned.add(row.number)
         if want.read and not row.read:
             new_read.add(row.number)
+        if row.read and not want.read:
+            new_unread.add(row.number)
         before = row.read_on
         after = before
         if not want.read:
@@ -296,6 +302,7 @@ async def sync_marks(
         dated=tuple(sorted(dated)),
         newly_read=tuple(sorted(new_read)),
         newly_owned=tuple(sorted(new_owned)),
+        newly_unread=tuple(sorted(new_unread)),
     )
 
 

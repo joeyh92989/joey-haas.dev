@@ -1278,8 +1278,8 @@ async def mark_volume(
     takes them back, unless another read volume still covers them).
 
     A book that becomes read is dated, and its issues take that date; a book
-    already read keeps its own. The answer names what was dated and cleared,
-    for `restore` to put back."""
+    already read keeps its own. The answer names what was dated, cleared and
+    newly read or unread, for `restore` to put back."""
     changes = body.model_dump(exclude_none=True, include={"owned", "read"})
     if not changes:
         raise HTTPException(status_code=422, detail="Send owned or read")
@@ -1288,6 +1288,9 @@ async def mark_volume(
     restore = body.restore
     restores_book = restore is not None and "read_on" in restore.model_fields_set
     restore_issues = restore.issues if restore else []
+    unread = restore.unread if restore else None
+    reread = restore.reread if restore else None
+    exact = unread is not None or reread is not None
     _refuse_future(
         today,
         [
@@ -1320,6 +1323,8 @@ async def mark_volume(
     await session.flush()
     cleared: list[dict] = []
     dated: list[dict] = []
+    newly_read: list[dict] = []
+    newly_unread: list[dict] = []
     # Numbers are per title, so what each sync did is collected per title.
     for item in sorted(items, key=lambda i: str(i.id)):
         dates: dict[str, Any] = {
@@ -1329,10 +1334,13 @@ async def mark_volume(
         }
         if sent:
             dates["new_read_on"] = body.read_on
+        elif volume.read and not was_read:
+            # This book's date, never another read book's.
+            dates["new_read_on"] = volume.read_on
         holds = await load_holds(session, item.id)
         mine = next((h for h in holds if h.volume_id == volume.id), None)
-        if read_changed and mine is not None:
-            covered = expand(mine.ranges)
+        covered = expand(mine.ranges) if mine else set[int]()
+        if exact or (read_changed and mine is not None):
             reads = set(
                 await session.scalars(
                     select(ComicIssue.number).where(
@@ -1341,7 +1349,11 @@ async def mark_volume(
                     )
                 )
             )
-            if volume.read and volume.owned:
+            if exact:
+                # An undo names the marks itself; nothing is derived.
+                reads -= {r.number for r in unread or [] if r.item_id == item.id}
+                reads |= {r.number for r in reread or [] if r.item_id == item.id}
+            elif volume.read and volume.owned:
                 reads |= covered
             elif not volume.read:
                 # Only what nothing else still reads: a single of its own,
@@ -1357,6 +1369,12 @@ async def mark_volume(
             for n, on in sorted(result.cleared.items())
         ]
         dated += [{"item_id": str(item.id), "number": n} for n in result.dated]
+        newly_read += [
+            {"item_id": str(item.id), "number": n} for n in result.newly_read
+        ]
+        newly_unread += [
+            {"item_id": str(item.id), "number": n} for n in result.newly_unread
+        ]
     own = next((i for i in items if i.id == volume.item_id), None)
     run = None
     if own is not None:
@@ -1383,6 +1401,8 @@ async def mark_volume(
             "book": date_before is None and volume.read_on is not None,
             "issues": dated,
         },
+        "newly_read": newly_read,
+        "newly_unread": newly_unread,
     }
 
 

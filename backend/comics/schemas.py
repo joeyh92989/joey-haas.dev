@@ -120,8 +120,21 @@ class MarkOut(ComicStateOut):
     unskipped: list[int]
 
 
+class VolumeIssueIn(BaseModel):
+    """One issue of one title, as a book mark names it in `newly_read`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: uuid.UUID
+    number: Annotated[int, Field(ge=1, le=MAX_ISSUE)]
+
+
 class VolumeRestoreIn(BaseModel):
-    """The dates a book mark cleared; a `read_on` left out restores none."""
+    """What an earlier book mark did, to put back: the dates it cleared (a
+    `read_on` left out restores none), and for an exact undo of the marks
+    `unread` (its `newly_read`) and `reread` (its `newly_unread`). With either
+    sent, each title's read marks are what they are now, less `unread`, plus
+    `reread`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -129,6 +142,8 @@ class VolumeRestoreIn(BaseModel):
     issues: list[VolumeIssueDateIn] = Field(
         default_factory=list[VolumeIssueDateIn], max_length=MAX_ISSUE
     )
+    unread: list[VolumeIssueIn] | None = Field(default=None, max_length=MAX_ISSUE)
+    reread: list[VolumeIssueIn] | None = Field(default=None, max_length=MAX_ISSUE)
 
 
 class VolumeMarkIn(BaseModel):
@@ -181,6 +196,8 @@ class VolumeStateOut(BaseModel):
     read_on: date | None
     cleared: VolumeClearedOut
     dated: VolumeDatedOut
+    newly_read: list[IssueRefOut]
+    newly_unread: list[IssueRefOut]
 
 
 class VolumeHitOut(BaseModel):

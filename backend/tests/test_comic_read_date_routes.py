@@ -286,6 +286,88 @@ async def test_a_singles_earlier_date_survives_under_a_book(sessionmaker_for_tes
     assert await dates(factory, item_id) == {2: BEFORE}
 
 
+# --- the exact undo ------------------------------------------------------------
+
+
+def undo_body(field, was, press):
+    """What `undoMarks` (frontend lib/volumeEdits.js) builds from a press."""
+    cleared = press["cleared"]
+    book_on = {"read_on": cleared["read_on"]} if cleared["read_on"] else {}
+    return {
+        field: was,
+        "read_on": None,
+        "restore": {
+            **book_on,
+            "issues": cleared["issues"],
+            "unread": press.get("newly_read", []),
+            "reread": press.get("newly_unread", []),
+        },
+    }
+
+
+def refs(item_id, *numbers):
+    return [{"item_id": str(item_id), "number": n} for n in numbers]
+
+
+async def test_undo_of_read_unmarks_a_loose_single_the_press_read(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    item_id = await make(factory, issues_owned="2")
+    volume_id = await book(factory, item_id)
+    async with admin(factory) as client:
+        press = await patch(client, volume_id, read=True)
+        assert press["newly_read"] == refs(item_id, 1, 2, 3)
+        assert press["newly_unread"] == []
+        undone = await patch(client, volume_id, **undo_body("read", False, press))
+    assert undone["newly_unread"] == refs(item_id, 1, 2, 3)
+    assert await dates(factory, item_id) == {}
+
+
+async def test_undo_of_read_keeps_an_issue_read_before_the_press(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    item_id = await make(factory)
+    volume_id = await book(factory, item_id)
+    async with admin(factory) as client:
+        await tap(client, item_id, 1, read_on=BEFORE)
+        press = await patch(client, volume_id, read=True)
+        assert press["newly_read"] == refs(item_id, 2, 3)
+        await patch(client, volume_id, **undo_body("read", False, press))
+    assert await dates(factory, item_id) == {1: BEFORE}
+    assert await book_date(factory, volume_id) is None
+
+
+async def test_undo_of_owned_off_brings_back_an_issue_read_and_dated(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    item_id = await make(factory)
+    volume_id = await book(factory, item_id)
+    async with admin(factory) as client:
+        await tap(client, item_id, 1, read_on=BEFORE)
+        press = await patch(client, volume_id, owned=False)
+        assert press["newly_unread"] == refs(item_id, 1)
+        undone = await patch(client, volume_id, **undo_body("owned", True, press))
+    assert undone["newly_read"] == refs(item_id, 1)
+    assert await dates(factory, item_id) == {1: BEFORE}
+
+
+async def test_a_book_read_today_never_takes_another_books_date(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    item_id = await make(factory)
+    first = await book(factory, item_id, 1, 1)
+    second = await book(factory, item_id, 1, 1, slug="vol-2")
+    async with admin(factory) as client:
+        await patch(client, first, read=True, read_on="2020-01-01")
+        await tap(client, item_id, 1, "owned")
+        await patch(client, second, read=True)
+    assert await dates(factory, item_id) == {1: DAY}
+
+
 # --- the other writes ----------------------------------------------------------
 
 
@@ -314,9 +396,15 @@ async def test_put_clears_on_unread_and_dates_nothing_on_read(sessionmaker_for_t
         await put(client, volume_id, replace_body(item_id))  # turns read on
         assert await book_date(factory, volume_id) is None
         assert await dates(factory, item_id) == {1: None, 2: None, 3: None}
-        await patch(client, volume_id, read=True, restore={"read_on": BEFORE})
+        issues = [{"item_id": str(item_id), "number": n} for n in (1, 2, 3)]
+        dated = [issue | {"read_on": BEFORE} for issue in issues]
+        restore = {"read_on": BEFORE, "issues": dated}
+        await patch(client, volume_id, read=True, restore=restore)
         await put(client, volume_id, replace_body(item_id, read=False))
         assert await book_date(factory, volume_id) is None
+    # Current behaviour, from before read dates: PUT read=false leaves the
+    # issues' marks (and so their dates) alone.
+    assert await dates(factory, item_id) == {1: BEFORE, 2: BEFORE, 3: BEFORE}
 
 
 async def test_put_disown_and_delete_clear_issue_dates(sessionmaker_for_test):

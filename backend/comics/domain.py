@@ -581,8 +581,9 @@ def mark_plan(
 class MarksResult:
     """What one `sync_marks` did: rows now carrying a mark, stub rows it
     inserted, and existing rows whose marks it changed. By issue number: the
-    read dates it removed, the numbers that gained one, and those that became
-    read or owned (what an exact undo needs). Numbers are per title, so a sum
+    read dates it removed, the numbers that gained one, those that became
+    read or owned, and those that stopped being read (what an exact undo
+    needs). Numbers are per title, so a sum
     across titles only says that something happened to a number."""
 
     rows_marked: int = 0
@@ -593,6 +594,7 @@ class MarksResult:
     dated: tuple[int, ...] = ()
     newly_read: tuple[int, ...] = ()
     newly_owned: tuple[int, ...] = ()
+    newly_unread: tuple[int, ...] = ()
 
     def __add__(self, other: MarksResult) -> MarksResult:
         return MarksResult(
@@ -604,6 +606,7 @@ class MarksResult:
             tuple(sorted({*self.dated, *other.dated})),
             tuple(sorted({*self.newly_read, *other.newly_read})),
             tuple(sorted({*self.newly_owned, *other.newly_owned})),
+            tuple(sorted({*self.newly_unread, *other.newly_unread})),
         )
 
 
