@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import data from '../content/closet-sandbox.json'
 import { CLOSET_SANDBOX as copy } from '../content/closetSandbox.js'
-import { spine } from '../content/spine.js'
+import { spineMeta as spine } from '../content/spineMeta.js'
 import { START_DAY, stepTemp, viewDay } from '../lib/sandbox.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
