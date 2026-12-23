@@ -52,3 +52,24 @@ One implementer (sonnet), test-first, one commit per issue.
 3. Docs beside each: `backend/CLAUDE.md`, `backend/scripts/README.md`, the `closet/wardrobe` docstring and README.
 
 No migration, no new route, no frontend change.
+
+## Second opinion
+
+Gate: final review. Model: `gemini-4-neon-high`. Conversation: `78770007-ed1b-46e8-85a2-1a3c8e96e8f6`.
+Verdict: fix first. Each claim was checked against the code. Fixes are in `e7249bd1`.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Backfill row not re-filtered; transaction open across the decode | Important | Accepted: the row is re-filtered and the transaction released. Rejected: an md5 guard and a rowcount return (needs a second job run inside a millisecond window; the count is unused) |
+| A 409 from the photo route still loaded the photo bytes | Important | Accepted: one statement that yields the bytes only for `none` |
+| Sentinel missing from the column comment; frontend would draw `-1` as dark | Important | Accepted: comment, and the rollback reason reworded. Rejected: a frontend guard, since no payload carries a negative value |
+| Result route stores NULL for no opaque pixel; a bomb error is a 500 | Important | Accepted: the bomb is a 422. Rejected: storing the sentinel at write time (the backfill measures such a row once) |
+| A very large image is decoded before its size is checked; `ValueError`/`EOFError` retried | Important | Accepted: the result route checks the header first, and both errors are unmeasurable. Rejected: a pixel cap on stored bytes, which already must match the photo's size |
+| One-row-raising test did not cover a later rollback | Important | Accepted: three rows |
+| A dropped connection mid-backfill could turn the summary into a 500 | Minor | Noted |
+| `closet/wardrobe` README and docstring stale | Minor | Accepted |
+| Test gaps: photo replaced after a decision, sentinel in every payload | Minor | Accepted: the replaced-photo test. Noted: every payload reads through `cutout_luma_of`, which is covered |
+
+Claude reviews: the whole-branch review (opus) found five Minor items (test gaps, column comment, README, the
+bomb error), all fixed. The bug hunt and the security review found no new defect. A re-review of `e7249bd1`
+found no bug; noted: the backfill `UPDATE` guards, older than this branch, have no test of their own.
