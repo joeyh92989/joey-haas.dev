@@ -46,21 +46,65 @@ async function patch(id, changes) {
  * @param {number} n
  * @param {'missing'|'owned'|'read'} state
  * @param {number} [to]
- * @returns {Promise<object>} The series' comic state after the write.
+ * @param {{read_on?: string|null,
+ *   restore?: {number: number, read_on: string|null}[]}} [dates] - Left out,
+ *   an issue that becomes read is dated today.
+ * @returns {Promise<object>} The series' comic state after the write, with
+ *   what it did: `cleared`, `dated`, `newly_read`, `newly_owned`,
+ *   `unskipped`.
  */
-export async function setMark(id, n, state, to) {
+export async function setMark(id, n, state, to, dates) {
   const response = await apiFetch(
     `/api/comics/${encodeURIComponent(id)}/issues/${n}/mark`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(to ? { state, to } : { state }),
+      body: JSON.stringify({ state, ...(to ? { to } : {}), ...dates }),
     },
   )
   // A 409 here is the route's own (an edition-held book can't go missing).
   if (!response.ok)
     throw new Error(await errorMessage(response, { ownConflicts: true }))
   return response.json()
+}
+
+/**
+ * The date fields of an Undo: never today, and every date the mark cleared
+ * handed back.
+ *
+ * @param {{number: number, read_on: string}[]} [cleared]
+ */
+export const undoDates = (cleared = []) => ({
+  read_on: null,
+  restore: cleared,
+})
+
+/**
+ * The date fields of "Read earlier": takes away exactly the dates a mark
+ * saved.
+ *
+ * @param {number[]} dated
+ */
+export const earlierDates = (dated) => ({
+  read_on: null,
+  restore: dated.map((number) => ({ number, read_on: null })),
+})
+
+/**
+ * Numbers as `[from, to]` runs of neighbours, for one mark call each.
+ *
+ * @param {number[]} numbers
+ * @returns {[number, number][]}
+ */
+export function numberRuns(numbers) {
+  /** @type {[number, number][]} */
+  const runs = []
+  for (const n of [...numbers].sort((a, b) => a - b)) {
+    const last = runs.at(-1)
+    if (last && n === last[1] + 1) last[1] = n
+    else runs.push([n, n])
+  }
+  return runs
 }
 
 /**

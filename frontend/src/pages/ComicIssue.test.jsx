@@ -12,7 +12,8 @@ import single from '../../e2e/fixtures/api/issue-single.json'
 import volumes from '../../e2e/fixtures/api/issue-volumes.json'
 import ComicIssue from './ComicIssue.jsx'
 
-vi.mock('../lib/comicEdits.js', () => ({
+vi.mock('../lib/comicEdits.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   setMark: vi.fn(async () => ({})),
   restoreSeries: vi.fn(async () => {}),
   toggleSkip: vi.fn(async () => {}),
@@ -474,7 +475,16 @@ describe('ComicIssue, signed in', () => {
     expect(status).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() =>
-      expect(edits.setMark).toHaveBeenLastCalledWith(ID, 58, 'missing'),
+      expect(edits.setMark).toHaveBeenLastCalledWith(
+        ID,
+        58,
+        'missing',
+        undefined,
+        {
+          read_on: null,
+          restore: [],
+        },
+      ),
     )
   })
 
@@ -542,7 +552,16 @@ describe('ComicIssue, Undo', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() =>
-      expect(edits.setMark).toHaveBeenLastCalledWith(ID, 58, 'missing'),
+      expect(edits.setMark).toHaveBeenLastCalledWith(
+        ID,
+        58,
+        'missing',
+        undefined,
+        {
+          read_on: null,
+          restore: [],
+        },
+      ),
     )
     expect(edits.toggleSkip).toHaveBeenCalledWith(ID, 58)
     await waitFor(() =>
@@ -620,5 +639,52 @@ describe('ComicIssue, owner action then refresh', () => {
     release()
     expect(await screen.findByText(SAVED_NOT_REFRESHED)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+})
+
+describe('ComicIssue, read dates (#1301)', () => {
+  const unread = () =>
+    stubApi({
+      page: { state: 'owned' },
+      stored: { ...STORED, issues_owned: '1–60' },
+    })
+  const markRead = async () => {
+    renderIssue({ signedIn: true })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'I’ve read this' }),
+    )
+  }
+
+  it('Read earlier removes the date, leaves Undo and focuses it', async () => {
+    vi.mocked(edits.setMark).mockResolvedValue({ dated: [58], cleared: [] })
+    unread()
+    await markRead()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Read earlier' }),
+    )
+    expect(edits.setMark).toHaveBeenLastCalledWith(ID, 58, 'read', undefined, {
+      read_on: null,
+      restore: [{ number: 58, read_on: null }],
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus(),
+    )
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+    expect(screen.getByText('Marked read.')).toBeVisible()
+  })
+
+  it('offers no Read earlier when no date was saved, and Undo restores cleared dates', async () => {
+    const cleared = [{ number: 58, read_on: '2026-01-02' }]
+    vi.mocked(edits.setMark).mockResolvedValue({ dated: [], cleared })
+    stubApi({ page: { state: 'read' } })
+    renderIssue({ signedIn: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Read ✓' }))
+    await screen.findByRole('button', { name: 'Undo' })
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(edits.setMark).toHaveBeenLastCalledWith(ID, 58, 'read', undefined, {
+      read_on: null,
+      restore: cleared,
+    })
   })
 })

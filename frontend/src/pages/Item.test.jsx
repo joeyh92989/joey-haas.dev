@@ -1371,7 +1371,11 @@ describe('Item cover wall', () => {
 
   describe('tapping a cover, signed in', () => {
     /** The API: the public reads follow the marks the POSTs have written. */
-    function stubMarks({ fail = false, wallDownAfterPost = false } = {}) {
+    function stubMarks({
+      fail = false,
+      wallDownAfterPost = false,
+      answer = {},
+    } = {}) {
       const state = { marks: {}, posts: [] }
       const fetch = vi.fn(async (url, options = {}) => {
         const text = String(url)
@@ -1388,7 +1392,7 @@ describe('Item cover wall', () => {
             }
           }
           state.marks[Number(text.match(/issues\/(\d+)\/mark/)[1])] = body.state
-          return { ok: true, status: 200, json: async () => ({}) }
+          return { ok: true, status: 200, json: async () => answer }
         }
         let body
         if (text.endsWith('/issues')) {
@@ -1485,8 +1489,31 @@ describe('Item cover wall', () => {
         within(status).getByRole('button', { name: 'Undo' }),
       )
       await waitFor(() => expect(state.posts).toHaveLength(2))
-      expect(state.posts[1][1]).toEqual({ state: 'missing' })
+      expect(state.posts[1][1]).toEqual({
+        state: 'missing',
+        read_on: null,
+        restore: [],
+      })
       await waitFor(() => expect(status).not.toHaveTextContent('Undo'))
+    })
+
+    it('Read earlier re-posts the tap with no date (#1301)', async () => {
+      const state = stubMarks({ answer: { dated: [5] } })
+      await renderSaga({ signedIn: true })
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Saga #5, Missing. Mark owned',
+        }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Read earlier' }),
+      )
+      await waitFor(() => expect(state.posts).toHaveLength(2))
+      expect(state.posts[1][1]).toEqual({
+        state: 'owned',
+        read_on: null,
+        restore: [{ number: 5, read_on: null }],
+      })
     })
 
     it('shows the server’s refusal in the status line and keeps the cover', async () => {

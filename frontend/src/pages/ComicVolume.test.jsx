@@ -8,8 +8,11 @@ import { axeViolations } from '../lib/axe.test-util.js'
 import * as edits from '../lib/comicEdits.js'
 import ComicVolume from './ComicVolume.jsx'
 
-vi.mock('../lib/comicEdits.js', () => ({
+vi.mock('../lib/comicEdits.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   setMark: vi.fn(async () => ({})),
+  restoreSeries: vi.fn(async () => {}),
+  toggleSkip: vi.fn(async () => {}),
 }))
 
 const ID = '11111111-1111-1111-1111-111111111111'
@@ -442,5 +445,103 @@ describe('ComicVolume', () => {
     const { container } = renderVolume({ signedIn: true })
     await screen.findByRole('heading', { level: 1 })
     expect(await axeViolations(container)).toEqual([])
+  })
+})
+
+describe('ComicVolume, read to the end line (#1301)', () => {
+  const RESULT = {
+    previous: { status: 'wishlist' },
+    cleared: [],
+    dated: [7, 8, 9, 11],
+    newly_read: [7, 8, 9, 11],
+    newly_owned: [8, 9],
+    unskipped: [9],
+  }
+
+  async function readToEnd(result = RESULT) {
+    vi.mocked(edits.setMark).mockResolvedValue(result)
+    stubApi()
+    const user = userEvent.setup()
+    renderVolume({ signedIn: true })
+    await user.click(
+      await screen.findByRole('button', { name: 'Read to the end' }),
+    )
+    await screen.findByRole('button', { name: 'Undo' })
+    return user
+  }
+
+  it('says Marked read. and keeps the line after the page reloads', async () => {
+    vi.mocked(edits.setMark).mockResolvedValue(RESULT)
+    let reads = 0
+    let release
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        reads += 1
+        if (reads > 1) {
+          await new Promise((resolve) => {
+            release = resolve
+          })
+        }
+        const label = reads > 1 ? 'Volume Two again' : 'Volume Two'
+        return {
+          ok: true,
+          status: 200,
+          json: async () => body({ volume: { label } }),
+        }
+      }),
+    )
+    renderVolume({ signedIn: true })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Read to the end' }),
+    )
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    release()
+    await screen.findByRole('heading', { level: 1, name: 'Volume Two again' })
+    const status = screen.getByRole('status')
+    await waitFor(() => expect(status).toHaveTextContent('Marked read.'))
+    expect(within(status).getByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(
+      within(status).getByRole('button', { name: 'Read earlier' }),
+    ).toBeEnabled()
+  })
+
+  it('Read earlier re-posts the range with no date and focuses Undo', async () => {
+    const user = await readToEnd()
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    expect(edits.setMark).toHaveBeenLastCalledWith(ID, 7, 'read', 12, {
+      read_on: null,
+      restore: [7, 8, 9, 11].map((number) => ({ number, read_on: null })),
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus(),
+    )
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  it('Undo puts each issue back where it was, then the skip and the series', async () => {
+    const user = await readToEnd()
+    vi.mocked(edits.setMark).mockClear()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(edits.restoreSeries).toHaveBeenCalledWith(ID, {
+        status: 'wishlist',
+      }),
+    )
+    const none = { read_on: null, restore: [] }
+    expect(vi.mocked(edits.setMark).mock.calls).toEqual([
+      [ID, 8, 'missing', 9, none],
+      [ID, 7, 'owned', undefined, none],
+      [ID, 11, 'owned', undefined, none],
+    ])
+    expect(edits.toggleSkip).toHaveBeenCalledWith(ID, 9)
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+    )
+  })
+
+  it('offers no Read earlier when nothing was dated', async () => {
+    await readToEnd({ ...RESULT, dated: [] })
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
   })
 })

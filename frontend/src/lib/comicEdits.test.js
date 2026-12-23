@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setMark, toggleSkip } from './comicEdits.js'
+import {
+  earlierDates,
+  numberRuns,
+  setMark,
+  toggleSkip,
+  undoDates,
+} from './comicEdits.js'
 
 const ID = '11111111-1111-1111-1111-111111111111'
 
@@ -95,5 +101,46 @@ describe('toggleSkip', () => {
     const patches = stubApi({ issues_skipped: '3–4' })
     await toggleSkip(ID, 3)
     expect(patches).toEqual([{ issues_skipped: '4' }])
+  })
+})
+
+describe('read dates (#1301)', () => {
+  it('sends the date fields beside the state', async () => {
+    const bodies = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options) => {
+        bodies.push(JSON.parse(options.body))
+        return { ok: true, status: 200, json: async () => ({}) }
+      }),
+    )
+    await setMark(ID, 5, 'owned', undefined, undoDates())
+    await setMark(ID, 3, 'read', 4, earlierDates([3, 4]))
+    expect(bodies).toEqual([
+      { state: 'owned', read_on: null, restore: [] },
+      {
+        state: 'read',
+        to: 4,
+        read_on: null,
+        restore: [
+          { number: 3, read_on: null },
+          { number: 4, read_on: null },
+        ],
+      },
+    ])
+  })
+
+  it('an undo restores the cleared dates and stamps none', () => {
+    const cleared = [{ number: 2, read_on: '2026-01-02' }]
+    expect(undoDates(cleared)).toEqual({ read_on: null, restore: cleared })
+  })
+
+  it('groups numbers into runs of neighbours', () => {
+    expect(numberRuns([9, 1, 2, 3, 7])).toEqual([
+      [1, 3],
+      [7, 7],
+      [9, 9],
+    ])
+    expect(numberRuns([])).toEqual([])
   })
 })

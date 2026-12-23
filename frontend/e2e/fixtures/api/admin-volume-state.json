@@ -7,5 +7,8 @@
   "owned": true,
   "read": true,
   "comic_run": null,
-  "touched": ["11111111-1111-1111-1111-111111111111"]
+  "touched": ["11111111-1111-1111-1111-111111111111"],
+  "read_on": "2026-03-02",
+  "cleared": { "read_on": null, "issues": [] },
+  "dated": { "book": false, "issues": [] }
 }

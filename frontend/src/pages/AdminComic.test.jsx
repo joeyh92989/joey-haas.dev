@@ -61,7 +61,7 @@ const WALL = {
 }
 
 /** The API: reads answer, writes are recorded and answer ok. */
-function stubApi({ item = COMIC, wall = WALL, fail = {} } = {}) {
+function stubApi({ item = COMIC, wall = WALL, fail = {}, mark = {} } = {}) {
   const writes = []
   const fetch = vi.fn(async (url, options = {}) => {
     const path = String(url)
@@ -100,7 +100,11 @@ function stubApi({ item = COMIC, wall = WALL, fail = {} } = {}) {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ ...item, ...JSON.parse(options.body ?? '{}') }),
+      json: async () => ({
+        ...item,
+        ...(path.endsWith('/mark') ? mark : {}),
+        ...JSON.parse(options.body ?? '{}'),
+      }),
     }
   })
   vi.stubGlobal('fetch', fetch)
@@ -206,6 +210,31 @@ describe('AdminComic', () => {
       expect.stringContaining('/api/comics/abc/issues/5/mark'),
       { state: 'owned' },
     ])
+  })
+
+  it('Read earlier and Undo post the dates they mean (#1301)', async () => {
+    const cleared = [{ number: 5, read_on: '2026-01-02' }]
+    const { writes } = stubApi({ mark: { dated: [5], cleared } })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Missing/ }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Read earlier' }),
+    )
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1][2]).toEqual({
+      state: 'owned',
+      read_on: null,
+      restore: [{ number: 5, read_on: null }],
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(writes).toHaveLength(3))
+    expect(writes[2][2]).toEqual({
+      state: 'missing',
+      read_on: null,
+      restore: cleared,
+    })
   })
 
   it('shows the owner’s skip on the wall', async () => {

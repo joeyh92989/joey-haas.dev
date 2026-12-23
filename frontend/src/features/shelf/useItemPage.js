@@ -128,7 +128,7 @@ export function useItemPage(id) {
    */
   const markIssue = useCallback(
     async (n, state, undo = {}) => {
-      const result = await setMark(itemId, n, state)
+      const result = await setMark(itemId, n, state, undefined, undo.dates)
       // Undo puts back what the first tap moved, and a skip the tap cleared.
       if (undo.skip) await toggleSkip(itemId, n)
       if (undo.restore) await restoreSeries(itemId, undo.restore)

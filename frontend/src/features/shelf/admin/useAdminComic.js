@@ -118,7 +118,7 @@ export function useAdminComic() {
   const markIssue = useCallback(
     async (n, next, undo = {}) => {
       try {
-        const result = await setMark(id, n, next)
+        const result = await setMark(id, n, next, undefined, undo.dates)
         if (undo.skip) await toggleSkip(id, n)
         if (undo.restore) await restoreSeries(id, undo.restore)
         await reread()
