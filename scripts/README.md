@@ -16,6 +16,7 @@ header.
 | `wait-for-ci.test.sh` | tests for `wait-for-ci.sh` against a fake `gh` |
 | `ci-changes.sh` | read changed file names on stdin, print `heavy=true` or `heavy=false` (used by `ci.yml`'s `changes` job) |
 | `ci-changes.test.sh` | tests for `ci-changes.sh` |
+| `nightly-workflow.test.sh` | checks that no package-installing step in `nightly.yml` is given a secret, and runs the two cutout steps' shell against stub `pip` and `python` (`NIGHTLY_YML` overrides the file under test) |
 | `install-chromium.sh` | `playwright install --with-deps chromium` with a time cap and retries (used by the browser shards in `ci.yml`) |
 | `install-chromium.test.sh` | tests for `install-chromium.sh` against a fake `npx` |
 | `docs-index.py` | check planning-doc frontmatter and ADR numbering, or (re)write `docs/planning/INDEX.md` (`check` / `write`; used by `ci.yml`'s `docs` job). Vendored from `~/.claude/skills/sdlc/scripts/`, whose README holds the schema; change it there and copy it back |
