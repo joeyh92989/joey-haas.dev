@@ -1,0 +1,70 @@
+---
+type: plan
+status: active
+issue: 1280
+epic: 366
+kind: fix
+mode: auto
+---
+
+# Public site stats never name a private list or a hidden Kitchen page (#1280)
+
+## Problem
+
+`public_path_filter` (`backend/analytics/routes.py`) drops a path only when `ITEM_PATH` matches it and the item
+is not public. Every other stored path is kept, so `/shelf/lists/<slug>` of a private or unknown list, and
+`/kitchen` and `/kitchen/<slug>` while Kitchen is hidden, can be named by `GET /api/public/site-stats`.
+
+## Design
+
+The public filter becomes an allowlist: a path is listed only when a rule accepts it, so a path shape added
+later stays unnamed until someone decides otherwise. The rule is a pure function in `analytics/domain.py`;
+`analytics/routes.py` only loads the public item keys and public list slugs for it. The beacon, the admin read,
+the rollup, the stored rows and the view totals do not change. No migration.
+
+| What `normalise_path` accepts | Public read |
+|---|---|
+| `_EXACT_PATHS` except `/kitchen` | Listed: fixed page names from the code, no caller text |
+| `/kitchen` | Listed only while Kitchen is shown |
+| `/shelf/<id or slug>` | Listed only while the item is public (unchanged) |
+| `/shelf/<id or slug>/<part>` | Same, through the item (unchanged). The part is digits, `ed-<n>-<n>[-<n>]` or `vol-<n>`: numbers only |
+| `/shelf/lists/<slug>` | Listed only while a list with that slug exists and is public |
+| `/kitchen/<slug>` | Listed only while Kitchen is shown and the slug is a recipe |
+| `/shelf/year/<4 digits>` | Listed: digits only, names nothing |
+| `/shelf/journal/<4 digits>-<2 digits>` | Listed: digits only, names nothing |
+
+Rows stored before the `/spine` to `/shelf` rename are no longer accepted by the beacon but can still be in the
+data: `/spine/<id or slug>` follows the item rule (unchanged), and `/spine`, `/spine/next`, `/spine/how`,
+`/spine/year/<y>`, `/spine/journal/<m>` stay listed. Anything else is left out of the page list.
+
+### Kitchen is a build setting
+
+Its visibility is `kitchen.enabled` in `frontend/src/content/kitchen.js`, and the recipes are JSON files under
+`frontend/src/content/recipes/`. The API service has `rootDir: backend`, so it cannot read them at runtime. The
+backend keeps two constants (`KITCHEN_ENABLED`, `KITCHEN_RECIPES`), and a test compares them with the frontend
+files, as `tests/test_analytics.py` already does with `App.jsx`. Flipping the flag or adding a recipe without
+the backend constant fails CI. A change to it ships as a deploy, which restarts the API and empties the cache.
+
+### Cache
+
+`shelf/lists.py` gains `ListsDeps(on_visibility_change)` and `install(app, deps)` (ADR 0012), as
+`shelf/items_routes.py` has. It runs after a commit that changes a list's `is_public` or `slug`, or deletes a
+list. `main.py` passes `summary_cache.clear` and installs at the same line, so the route order is unchanged.
+
+No changelog entry: a fix with nothing new to see.
+
+## Tasks
+
+One Sonnet implementer at a time, test-first.
+
+1. **Filter.** `backend/analytics/domain.py` (the rule and constants), `backend/analytics/routes.py`
+   (`public_path_filter`), `backend/analytics/README.md`, `frontend/src/content/kitchen.js` (re-enable steps
+   name the backend constant; comment only), `backend/tests/test_analytics.py`,
+   `backend/tests/test_analytics_routes.py`, `backend/tests/test_item_slugs.py` only if it needs it.
+2. **Cache.** `backend/shelf/lists.py`, `backend/main.py`, `backend/shelf/README.md`,
+   `backend/tests/test_analytics_routes.py`, `backend/tests/test_shelf_lists.py`.
+
+## Known limit
+
+The static site keeps `/snapshot/site-stats.json` from its last build, so a page hidden since then stays in that
+file until the next build, as item pages do.
