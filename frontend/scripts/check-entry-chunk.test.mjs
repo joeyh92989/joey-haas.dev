@@ -21,6 +21,8 @@ import {
   markerLeaks,
   queryBudgetProblems,
   queryChunkSizes,
+  SANDBOX_MARKERS,
+  sandboxProblems,
   staticImports,
 } from './check-entry-chunk.mjs'
 
@@ -294,7 +296,7 @@ describe('check-entry-chunk', () => {
    * the entry and a lazy page both import into the entry chunk itself, so no
    * chunk of that module's name exists to find. The source graph can.
    */
-  function sourceLeaks(root) {
+  function sourceLeaks(root, why_ = adminOnlySource) {
     const src = fileURLToPath(new URL('../src', import.meta.url))
     const resolve = (from, specWithQuery) => {
       const spec = specWithQuery.replace(/\?.*$/, '')
@@ -334,7 +336,7 @@ describe('check-entry-chunk', () => {
         found.push(`@tanstack query client package <- ${file}`)
       for (const spec of specs) {
         const rel = resolve(file, spec)
-        const why = adminOnlySource(rel)
+        const why = why_(rel)
         if (why) found.push(`${rel} (${why}) <- ${file}`)
         else if (/\.jsx?$/.test(rel) && !seen.has(rel)) {
           seen.add(rel)
@@ -353,6 +355,98 @@ describe('check-entry-chunk', () => {
     ]
     const leaks = roots.flatMap((root) => sourceLeaks(root))
     expect([...new Set(leaks)]).toEqual([])
+  })
+
+  /** Why the public closet sandbox must not reach a source file, or null (#1299). */
+  function sandboxForbidden(rel) {
+    if (rel === 'lib/api.js') return 'API client'
+    if (/^lib\/closet[^/]*\.js$/.test(rel)) return 'signed-in closet code'
+    if (rel === 'content/adminCopy.js') return 'admin copy'
+    return adminOnlySource(rel)
+  }
+
+  const answers = (rel) =>
+    rel === 'content/closet-sandbox.json' ? 'sandbox answers' : null
+
+  it('names the sources the closet sandbox must not reach (#1299)', () => {
+    expect(sandboxForbidden('lib/api.js')).toBe('API client')
+    expect(sandboxForbidden('lib/closet.js')).toBe('signed-in closet code')
+    expect(sandboxForbidden('lib/closetTrips.js')).toBe('signed-in closet code')
+    expect(sandboxForbidden('content/adminCopy.js')).toBe('admin copy')
+    expect(sandboxForbidden('components/closetClasses.js')).toBe(
+      'admin class module',
+    )
+    expect(sandboxForbidden('lib/sandbox.js')).toBeNull()
+    expect(sandboxForbidden('content/closetSandbox.js')).toBeNull()
+  })
+
+  it('keeps the closet sandbox away from the API, the closet code and the admin half (#1299)', () => {
+    expect(sourceLeaks('pages/ClosetSandbox.jsx', sandboxForbidden)).toEqual([])
+    // The walk does see the page's own answers, so it is not passing blind.
+    expect(sourceLeaks('pages/ClosetSandbox.jsx', answers)).toEqual([
+      'content/closet-sandbox.json (sandbox answers) <- pages/ClosetSandbox.jsx',
+    ])
+  })
+
+  it('keeps the sandbox answers out of site search (#1299)', () => {
+    expect(sourceLeaks('components/SearchDialog.jsx', answers)).toEqual([])
+  })
+
+  it('keeps each sandbox marker in the answers file and nowhere else (#1299)', () => {
+    const src = fileURLToPath(new URL('../src', import.meta.url))
+    const carriers = (marker) =>
+      readdirSync(src, { recursive: true })
+        .map(String)
+        .filter((f) => /\.(jsx?|json|css)$/.test(f) && !/\.test\./.test(f))
+        .filter((f) => readFileSync(join(src, f), 'utf8').includes(marker))
+    expect(SANDBOX_MARKERS.length).toBeGreaterThan(1)
+    for (const marker of SANDBOX_MARKERS)
+      expect(carriers(marker)).toEqual(['content/closet-sandbox.json'])
+  })
+
+  it('fails when the sandbox answers reach the entry chunk, direct or through another (#1299)', () => {
+    const lazy = SANDBOX_MARKERS.join(';')
+    const files = {
+      'index-entry000.js': 'import"./shared-bbbbbbbb.js"',
+      'shared-bbbbbbbb.js': `x="${SANDBOX_MARKERS[0]}"`,
+      'ClosetSandbox-aaaaaaaa.js': lazy,
+    }
+    const read = (f) => files[f] ?? null
+    const problems = sandboxProblems(
+      'index-entry000.js',
+      Object.keys(files),
+      read,
+    )
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('shared-bbbbbbbb.js')
+    expect(problems[0]).toContain(SANDBOX_MARKERS[0])
+  })
+
+  it('passes the sandbox answers in their own chunk (#1299)', () => {
+    const files = {
+      'index-entry000.js': 'import("./ClosetSandbox-aaaaaaaa.js")',
+      'ClosetSandbox-aaaaaaaa.js': SANDBOX_MARKERS.join(';'),
+    }
+    const read = (f) => files[f] ?? null
+    expect(
+      sandboxProblems('index-entry000.js', Object.keys(files), read),
+    ).toEqual([])
+  })
+
+  it('fails when a sandbox marker is in no chunk, rather than passing blind (#1299)', () => {
+    const files = {
+      'index-entry000.js': 'export{}',
+      'ClosetSandbox-aaaaaaaa.js': SANDBOX_MARKERS.slice(1).join(';'),
+    }
+    const read = (f) => files[f] ?? null
+    const problems = sandboxProblems(
+      'index-entry000.js',
+      Object.keys(files),
+      read,
+    )
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('blind')
+    expect(problems[0]).toContain(SANDBOX_MARKERS[0])
   })
 
   /**
