@@ -2,6 +2,7 @@
   "series": [
     {
       "item_id": "55555555-bbbb-4bbb-8bbb-000000000005",
+      "item_slug": null,
       "title": "Harbor Lights",
       "publisher": "Fixture Press",
       "year": 2020,
@@ -31,9 +32,9 @@
       "status": "active",
       "caught_up": false,
       "rating": null,
-      "read_to": 2,
-      "read": 2,
-      "read_next": 3,
+      "read_to": null,
+      "read": 0,
+      "read_next": 1,
       "next_issue": null,
       "tags": [],
       "created_at": "2026-01-01T00:00:00Z",
@@ -44,6 +45,7 @@
     },
     {
       "item_id": "33333333-bbbb-4bbb-8bbb-000000000003",
+      "item_slug": null,
       "title": "Lantern Tales",
       "publisher": "Fixture Press",
       "year": 2020,
@@ -73,6 +75,7 @@
     },
     {
       "item_id": "22222222-bbbb-4bbb-8bbb-000000000002",
+      "item_slug": null,
       "title": "Paper Moons",
       "publisher": "Fixture Press",
       "year": 2020,
@@ -102,9 +105,9 @@
       "status": "active",
       "caught_up": false,
       "rating": null,
-      "read_to": 2,
-      "read": 2,
-      "read_next": 3,
+      "read_to": 4,
+      "read": 4,
+      "read_next": 5,
       "next_issue": null,
       "tags": [],
       "created_at": "2026-01-01T00:00:00Z",
@@ -115,6 +118,7 @@
     },
     {
       "item_id": "44444444-bbbb-4bbb-8bbb-000000000004",
+      "item_slug": null,
       "title": "Salt Road",
       "publisher": "Fixture Press",
       "year": 2020,
@@ -241,5 +245,30 @@
       }
     ],
     "later": []
-  }
+  },
+  "reads": [
+    {
+      "kind": "issues",
+      "item_id": "22222222-bbbb-4bbb-8bbb-000000000002",
+      "item_slug": null,
+      "title": "Paper Moons",
+      "numbers": [1, 2, 4],
+      "volume_slug": null,
+      "label": null,
+      "cover_url": null,
+      "read_on": "2026-11-01"
+    },
+    {
+      "kind": "book",
+      "item_id": "33333333-bbbb-4bbb-8bbb-000000000003",
+      "item_slug": null,
+      "title": "Lantern Tales",
+      "numbers": [],
+      "volume_slug": "vol-1",
+      "label": "Lantern Tales, Book One",
+      "cover_url": null,
+      "read_on": "2026-10-20"
+    }
+  ],
+  "undated_issues_read": 1
 }
