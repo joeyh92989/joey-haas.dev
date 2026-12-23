@@ -92,13 +92,11 @@ default; an edited trip shows its stored value.
 **Trip page.** Below the stale notice, one plain line per missed limit, in the same text style. Hidden
 when `missed` is empty or absent.
 
-- `mid`: `A mid layer is worn on more than 2 days. Not enough of them fit this trip.`
-- `top`: `A top is worn more than 2 times without a wash. Not enough of them fit this trip.` with a
-  laundry interval, and `A top is worn on more than 2 days. Not enough of them fit this trip.` without.
-- `bottom`: `A bottom is worn on more than 2 days. Not enough of them fit this trip.`
+- `mid`: `A mid layer is worn on more than 2 days.`
+- `top`: `A top is worn more than 2 times without a wash.`
+- `bottom`: `A bottom is worn on more than 2 days.`
 
-The number comes from `limit`. A swap can also cause one of these, so when a swap is the cause the
-second sentence is still shown; it is accepted as close enough for an owner-only page.
+The number comes from `limit`. No cause is stated, because a swap can be it.
 
 ## Tasks
 

@@ -671,17 +671,12 @@ export const adminCopy = {
       loadFailed: 'Could not load this trip. Try again.',
       planFailed: 'Could not plan this trip. Try again.',
       tickFailed: 'Could not save that check. It was put back.',
-      // A wear limit the plan could not keep, by slot. `laundry` is whether
-      // the trip has a wash.
+      // A wear limit the trip goes over, by slot.
       missed: {
-        mid: (limit) =>
-          `A mid layer is worn on more than ${limit} days. Not enough of them fit this trip.`,
-        top: (limit, laundry) =>
-          laundry
-            ? `A top is worn more than ${limit} times without a wash. Not enough of them fit this trip.`
-            : `A top is worn on more than ${limit} days. Not enough of them fit this trip.`,
-        bottom: (limit) =>
-          `A bottom is worn on more than ${limit} days. Not enough of them fit this trip.`,
+        mid: (limit) => `A mid layer is worn on more than ${limit} days.`,
+        top: (limit) =>
+          `A top is worn more than ${limit} times without a wash.`,
+        bottom: (limit) => `A bottom is worn on more than ${limit} days.`,
       },
       swapFailed: 'Could not save the swap. Try again.',
       noSuchTrip: 'No such trip',

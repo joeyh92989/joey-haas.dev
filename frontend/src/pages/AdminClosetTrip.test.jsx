@@ -202,30 +202,17 @@ describe('AdminClosetTrip', () => {
     { slot: 'top', limit: 2 },
     { slot: 'bottom', limit: 2 },
   ]
-  const rest = 'Not enough of them fit this trip.'
+  const worn = /is worn (on )?more than/
 
-  it('says each missed limit, in order, with no laundry', async () => {
+  it('says each missed limit, in order, with no cause', async () => {
     stub({ [`GET /trips/${ID}`]: () => json(trip({ missed: ALL_MISSED })) })
     renderAt()
     await screen.findByRole('tab', { name: copy.packingTab })
-    expect(screen.getAllByText(/Not enough of them/).map(text)).toEqual([
-      `A mid layer is worn on more than 2 days. ${rest}`,
-      `A top is worn on more than 2 days. ${rest}`,
-      `A bottom is worn on more than 2 days. ${rest}`,
+    expect(screen.getAllByText(worn).map(text)).toEqual([
+      'A mid layer is worn on more than 2 days.',
+      'A top is worn more than 2 times without a wash.',
+      'A bottom is worn on more than 2 days.',
     ])
-  })
-
-  it('counts top wears since a wash when there is laundry', async () => {
-    stub({
-      [`GET /trips/${ID}`]: () =>
-        json(trip({ laundry_every: 3, missed: [{ slot: 'top', limit: 2 }] })),
-    })
-    renderAt()
-    expect(
-      await screen.findByText(
-        `A top is worn more than 2 times without a wash. ${rest}`,
-      ),
-    ).toBeInTheDocument()
   })
 
   it.each([
@@ -235,7 +222,7 @@ describe('AdminClosetTrip', () => {
     stub({ [`GET /trips/${ID}`]: () => json(trip(extra)) })
     renderAt()
     await screen.findByRole('tab', { name: copy.packingTab })
-    expect(screen.queryByText(/Not enough of them/)).toBeNull()
+    expect(screen.queryByText(worn)).toBeNull()
   })
 
   it('an unplanned trip prompts to plan, with no tabs, and plans', async () => {
