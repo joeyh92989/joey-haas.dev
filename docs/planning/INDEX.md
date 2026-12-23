@@ -152,6 +152,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-23 | [Closet cutouts: the job token's photo read, and the luma backfill (#1278, #1286)](2026-12-23-cutout-photo-and-luma-plan.md) | plan | done | #1278, #1286 | #816 |
 | 2026-12-17 | [Spike card: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-card.md) | spike-card | done | #849 | #816 |
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
 | 2026-12-17 | [Closet cutouts: the nightly cutout job (#851)](2026-12-17-cutout-nightly-job-design.md) | plan | done | #851 | #816 |

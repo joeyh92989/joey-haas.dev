@@ -518,7 +518,9 @@ WebP body for `ready`; for `rejected` the gate-failed cutout's WebP, or empty
 when the photo was undecodable), then one
 `POST /api/closet/jobs/cutouts/summary` with `ready`, `rejected`, `skipped`,
 `failed`, `cap` and `remaining`. The API answers 409 when the photo was
-replaced meanwhile; the job counts it `skipped`, not failed.
+replaced meanwhile; the job counts it `skipped`, not failed. The photo
+fetch answers 409 once the garment has a cutout decision; that is `skipped`
+too (nothing posted, the run goes on).
 
 **The gate** (D3, Joey's verdict) runs on the cutout's alpha downsampled to
 200 px on the long edge; foreground is alpha above 50%. A cutout is

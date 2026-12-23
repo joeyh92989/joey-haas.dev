@@ -249,7 +249,9 @@ class GarmentImage(Base):
         String(16), nullable=False, server_default="none"
     )
     # Migration 0051 (#1253): mean luma (0..1) of the cutout's opaque pixels,
-    # computed by the API; NULL until stored or backfilled.
+    # computed by the API; NULL until stored or backfilled. -1
+    # (`UNMEASURABLE_LUMA`) marks a cutout that cannot be measured: filter with
+    # >= 0 or read it through `cutout_luma_of`.
     cutout_luma: Mapped[float | None] = mapped_column(REAL, nullable=True)
     created_at: Mapped[datetime] = _now_column()
 

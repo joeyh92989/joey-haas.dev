@@ -354,6 +354,38 @@ async def test_a_409_means_the_photo_changed_and_is_skipped_not_failed():
     assert b'"skipped":1' in api.summary_text()
 
 
+def _photo_answers(api, status):
+    """Garment 7's photo fetch answers `status`; everything else is as usual."""
+    original = api.handler
+
+    def handler(request):
+        if request.url.path.endswith("/7/photo"):
+            return httpx2.Response(status, json={})
+        return original(request)
+
+    api.handler = handler
+
+
+@pytest.mark.asyncio
+async def test_a_409_on_the_photo_is_skipped_and_the_run_goes_on():
+    api = FakeApi([garment(7), garment(8)])
+    _photo_answers(api, 409)
+    assert await run(api, good_cutter) == 0
+    assert [p[0] for p in api.posts] == ["8"]
+    summary = api.summary_text()
+    assert b'"skipped":1' in summary and b'"failed":0' in summary
+    assert b'"ready":1' in summary
+
+
+@pytest.mark.asyncio
+async def test_any_other_bad_photo_answer_is_failed():
+    api = FakeApi([garment(7)])
+    _photo_answers(api, 500)
+    assert await run(api, good_cutter) == 1
+    assert api.posts == []
+    assert b'"failed":1' in api.summary_text()
+
+
 @pytest.mark.asyncio
 async def test_a_refused_post_fails_the_run():
     api = FakeApi([garment(7)], post_status=422)

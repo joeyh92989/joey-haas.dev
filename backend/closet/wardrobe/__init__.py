@@ -67,12 +67,15 @@ the whole feature, unchanged by the split.
 - **Cutouts are made on the runner** (#851). `cutout_jobs.py` holds the four job
   routes under `/api/closet/jobs/cutouts` (all in `JOB_ROUTES`): `pending` (garments
   with a photo and `cutout_state = none`, oldest first, each with the photo's md5),
-  `{id}/photo` (the stored bytes), `POST {id}?photo=<md5>&result=ready|rejected` and
+  `{id}/photo` (the stored bytes, `no-store`, only while `none`, else 409),
+  `POST {id}?photo=<md5>&result=ready|rejected` and
   `summary` (`closet_settings["cutout.last_run"]`, read by `/status`). A `ready`
   body must be a WebP with alpha, the photo's width and height, at most 2 MB, with
   the state still `none` and the md5 current (else 409 or 422); it moves
-  `updated_at`. `rejected` stores no bytes and stays rejected until the photo is
-  replaced. Nothing here serves a cutout: only `?variant=cutout` does.
+  `updated_at`. `rejected` stays rejected until the photo is replaced; it keeps
+  the cutout when the result carries one (it only failed the gate). Nothing here
+  serves a cutout: `?variant=cutout` (ready only) and `?variant=preview` (any
+  state that holds one) do.
 
 Admin only, at the router. The check is a router dependency, which FastAPI
 solves after it has parsed a multipart body, so a signed-out upload is
