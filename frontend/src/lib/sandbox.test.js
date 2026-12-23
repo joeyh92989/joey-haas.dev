@@ -96,7 +96,12 @@ describe('the starting day', () => {
       'unneeded',
       'unneeded',
     ])
-    expect(view.layers).toEqual({ kind: 'coat', below: 50, swing: 20 })
+    expect(view.layers).toEqual({
+      kind: 'coat',
+      below: 50,
+      swing: 20,
+      bike: false,
+    })
   })
 
   it('counts the mid warmer under a coat', () => {
@@ -133,6 +138,7 @@ describe('why there is or is not a layer', () => {
       kind,
       below,
       swing: 20,
+      bike: false,
     })
   })
 })
@@ -314,4 +320,43 @@ describe('drawing colours', () => {
       }
     },
   )
+})
+
+describe('the layer sentence', () => {
+  const key = {
+    coat_and_mid: 'coatAndMid',
+    coat: 'coat',
+    mid: 'mid',
+    swing: 'swing',
+    none: 'none',
+  }
+  const say = (changes) => {
+    const { layers } = viewDay(data, day(changes))
+    return words.layers[key[layers.kind]](layers)
+  }
+
+  it('speaks of the ride in on a bike day', () => {
+    expect(say({ low: 50, bike: true })).toBe(
+      'The ride in is under 50°, so the day gets a coat.',
+    )
+    expect(say({ low: 65, high: 65, bike: true })).toBe(
+      'The ride in is under 62°, so the day gets a mid layer and no coat.',
+    )
+  })
+
+  it('names a temperature that is what it says, on every day', () => {
+    const wrong = everyDay().filter((changes) => {
+      const found = say(changes).match(
+        /^The (morning|ride in) is (under (\d+)°|(\d+)° or warmer)/,
+      )
+      const chill = changes.bike ? data.constants.bike_chill : 0
+      const temp = changes.low - chill
+      return !(
+        found &&
+        found[1] === (changes.bike ? 'ride in' : 'morning') &&
+        (found[3] ? temp < Number(found[3]) : temp >= Number(found[4]))
+      )
+    })
+    expect(wrong.slice(0, 3)).toEqual([])
+  })
 })
