@@ -73,8 +73,8 @@ export const CLOSET_SANDBOX = {
     ariaLabel: 'Picked outfit',
     today: 'Today’s pick',
   },
-  announcement: ({ clampNote = '', sentence, names }) =>
-    `${clampNote ? `${clampNote} ` : ''}${sentence} Picked: ${names.join(', ')}.`,
+  announcement: ({ clampNote = '', day, sentence, names }) =>
+    `${clampNote ? `${clampNote} ` : ''}${CLOSET_SANDBOX.dock.summary(day)}. ${sentence} Picked: ${names.join(', ')}.`,
   slots: {
     outer: { plural: 'Outer layers', singular: 'outer layer' },
     mid: { plural: 'Mid layers', singular: 'mid layer' },

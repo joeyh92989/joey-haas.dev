@@ -283,9 +283,9 @@ test('every control works by keyboard, and each change says one line', async ({
   await tabTo(page, warmer(page, controls.morning))
   await page.keyboard.press('Enter')
   await expect(day(page)).toContainText(copy.temperature(45))
-  await oneLine(/./)
+  await oneLine(/^45° to 60° · Office\. /)
   await page.keyboard.press('Space')
-  await oneLine(/./)
+  await oneLine(/^50° to 60° · Office\. /)
 
   await tabTo(page, occasion(page, 'office'))
   await page.keyboard.press('ArrowRight')

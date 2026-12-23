@@ -27,6 +27,7 @@ function announce(day, note) {
   const view = viewDay(data, day)
   return copy.announcement({
     clampNote: note,
+    day,
     sentence: view.sentence,
     names: view.outfits[0].map((piece) => piece.name),
   })

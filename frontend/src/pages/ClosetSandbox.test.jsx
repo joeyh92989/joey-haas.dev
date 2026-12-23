@@ -18,6 +18,7 @@ const said = (day, clampNote = '') => {
   const view = at(day)
   return copy.announcement({
     clampNote,
+    day: { ...START_DAY, ...day },
     sentence: view.sentence,
     names: view.outfits[0].map((p) => p.name),
   })
@@ -86,6 +87,7 @@ describe('/shelf/closet', () => {
     await press(warmer)
     expect(screen.getAllByRole('status')).toHaveLength(1)
     expect(screen.getByRole('status')).toHaveTextContent(said({ low: 45 }))
+    expect(screen.getByRole('status')).toHaveTextContent('45° to 60° · Office.')
     await userEvent.click(
       screen.getByRole('radio', { name: copy.occasions.event }),
     )

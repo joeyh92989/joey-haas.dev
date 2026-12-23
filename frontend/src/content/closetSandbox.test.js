@@ -49,15 +49,20 @@ describe('closet sandbox words', () => {
     expect(
       words.announcement({
         clampNote: words.clamp.afternoonRaised(65),
+        day: { low: 65, high: 65, occasion: 'office', bike: false },
         sentence: 'Mild.',
         names: ['Plain tee', 'Straight jeans'],
       }),
     ).toBe(
-      'Afternoon raised to 65° so it isn’t colder than the morning. Mild. Picked: Plain tee, Straight jeans.',
+      'Afternoon raised to 65° so it isn’t colder than the morning. 65° to 65° · Office. Mild. Picked: Plain tee, Straight jeans.',
     )
     expect(
-      words.announcement({ sentence: 'Mild.', names: ['Plain tee'] }),
-    ).toBe('Mild. Picked: Plain tee.')
+      words.announcement({
+        day: { low: 45, high: 60, occasion: 'wfh', bike: true },
+        sentence: 'Mild.',
+        names: ['Plain tee'],
+      }),
+    ).toBe('45° to 60° · WFH · by bike. Mild. Picked: Plain tee.')
   })
 
   it('writes steps, scores and temperatures below zero', () => {
