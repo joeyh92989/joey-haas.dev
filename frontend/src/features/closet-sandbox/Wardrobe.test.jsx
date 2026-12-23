@@ -1,0 +1,45 @@
+import '@testing-library/jest-dom'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import data from '../../content/closet-sandbox.json'
+import { CLOSET_SANDBOX as copy } from '../../content/closetSandbox.js'
+import { START_DAY, viewDay } from '../../lib/sandbox.js'
+import Wardrobe from './Wardrobe.jsx'
+
+const draw = (more) => {
+  const day = { ...START_DAY, ...more }
+  const view = viewDay(data, day)
+  render(<Wardrobe view={view} day={day} constants={data.constants} />)
+  return view
+}
+
+describe('Wardrobe', () => {
+  it('heads each slot, and says why a layer is not needed', () => {
+    const view = draw({ low: 70, high: 75 })
+    for (const { slot } of view.slots)
+      expect(
+        screen.getByRole('region', { name: copy.slots[slot].plural }),
+      ).toBeInTheDocument()
+    const outer = screen.getByRole('region', { name: copy.slots.outer.plural })
+    expect(outer).toHaveTextContent(copy.slotNotNeeded)
+    expect(outer).toHaveTextContent(copy.layers.none(view.layers))
+  })
+
+  it('says what was loosened, with the file’s numbers', () => {
+    // The first day in the file that loosens a rule.
+    const { temps, occasions } = data.inputs
+    let found
+    for (const occasion of occasions)
+      for (const low of temps) {
+        const view = viewDay(data, { ...START_DAY, occasion, low, high: 100 })
+        const slot = view.slots.find((s) => s.loosened.length)
+        if (slot) found ??= { day: { occasion, low, high: 100 }, slot }
+      }
+    draw(found.day)
+    expect(
+      screen.getByRole('region', {
+        name: copy.slots[found.slot.slot].plural,
+      }),
+    ).toHaveTextContent(copy.loosened.heading)
+  })
+})
