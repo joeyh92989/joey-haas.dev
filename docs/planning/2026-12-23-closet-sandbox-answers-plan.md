@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1314
 issue: 1298
 epic: 1289
 kind: feature (generated static data from pure rules)
