@@ -424,9 +424,7 @@ async def _swap(session: AsyncSession, slot_id: uuid.UUID) -> EntryOut:
         for row in await session.scalars(select(WatchQueueSlot))
     }
     _, excluded = watching_queue.classify(
-        titles,
-        {(p.media_type, p.tmdb_id): p.services for p in pool},
-        {(p.media_type, p.tmdb_id): p.snapshot for p in pool},
+        titles, {(p.media_type, p.tmdb_id): p.services for p in pool}
     )
     candidates = watching_queue.candidate_entries(pool, taste, today, excluded)
     pick = watching_queue.pick_swap(candidates, slot.slots_used, queued)

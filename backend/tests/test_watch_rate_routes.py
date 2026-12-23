@@ -227,10 +227,11 @@ async def test_rate_a_show(sessionmaker_for_test):
         assert title is not None and title.media_type == "tv"
 
 
+@pytest.mark.parametrize("owned_format", [OwnedFormat.PHYSICAL, None])
 async def test_rate_an_unlinked_disc_links_it_and_rates_the_item(
-    sessionmaker_for_test,
+    sessionmaker_for_test, owned_format
 ):
-    item_id = await _disc(sessionmaker_for_test)
+    item_id = await _disc(sessionmaker_for_test, owned_format=owned_format)
     body = {"media_type": "movie", "tmdb_id": 603, "title": "The Matrix", "rating": 10}
     async with client_for(sessionmaker_for_test) as client:
         res = await client.post("/api/watching/rate", json=body)

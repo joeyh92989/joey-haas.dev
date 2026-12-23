@@ -453,9 +453,15 @@ def test_a_stopped_film_takes_its_runtime_from_the_pool_snapshot():
     assert (carry.minutes, carry.slots_used) == (150, 3)
 
 
-def test_the_titles_own_snapshot_wins_over_the_pools():
+def test_the_pools_snapshot_wins_over_the_titles_own():
     film = _log("movie", 10, [_stopped(30)], {"runtime_minutes": 90})
     (carry,), _ = classify([film], {}, {("movie", 10): {"runtime_minutes": 180}})
+    assert carry.minutes == 150
+
+
+def test_an_empty_pool_value_does_not_hide_the_titles_own():
+    film = _log("movie", 10, [_stopped(30)], {"runtime_minutes": 90})
+    (carry,), _ = classify([film], {}, {("movie", 10): {"runtime_minutes": None}})
     assert carry.minutes == 60
 
 

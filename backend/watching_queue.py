@@ -32,7 +32,7 @@ from shelf.facets import snapshot_tags
 from shelf.picker import PickerItem, Taste, build_taste, score_pool
 from shelf.picker_routes import load_log_items
 from strategies import STRATEGIES, Strategy
-from watch_log import next_episode
+from watch_log import next_episode, stored_values
 
 SLOT_MINUTES = 60
 CAPACITY = 3
@@ -201,14 +201,16 @@ def classify(
     latest watch first) and the keys no new pick may take: every title the log
     has finished, marked seen before, dropped or linked to a disc, plus the
     carry-overs themselves. A show with no next episode is skipped. Runtime and
-    season counts come from the title's snapshot over the pool's."""
+    season counts come from the pool's snapshot over the title's, as
+    `watch_log` merges them (an empty pool value hides nothing)."""
     carries: list[tuple[int, float, str, Entry]] = []
     excluded: set[Key] = set()
     for title in titles:
         key = (title.media_type, title.tmdb_id)
         logged = [w for w in title.watches if w.season and w.episode]
         entry: Entry | None = None
-        snapshot = {**(pool_snapshots or {}).get(key, {}), **title.snapshot}
+        pooled = stored_values((pool_snapshots or {}).get(key))
+        snapshot = {**title.snapshot, **pooled}
         if title.media_type == "movie":
             stopped = [w for w in title.watches if w.minutes_in is not None]
             runtime = _runtime("movie", snapshot)

@@ -12,6 +12,7 @@ from shelf.schemas import ItemIn
 from tests.test_intake_add import client_for as intake_client
 from tests.test_items_bulk import _item
 from tests.test_items_bulk import client_for as bulk_client
+from tests.test_watch_log_routes import client_for as items_client
 
 pytestmark = pytest.mark.asyncio
 
@@ -528,3 +529,194 @@ async def test_a_movie_with_no_owned_format_still_links(sessionmaker_for_test):
     )
     (title,) = await _titles(sessionmaker_for_test)
     assert str(title.item_id) == body["ids"][0]
+
+
+# --- PATCH keeps the link in step with owned_format (#1277). ----------------
+
+
+async def _owned_row(
+    factory,
+    *,
+    owned_format=OwnedFormat.NONE,
+    public=False,
+    title_public: bool | None = None,
+    linked=False,
+    item_type=ItemType.MOVIE,
+    source="tmdb",
+    rating=None,
+    title_rating=None,
+):
+    """A film row, and a title for it unless `title_public` is None."""
+    async with factory() as session:
+        item = Item(
+            type=item_type,
+            title="Dune",
+            status=ItemStatus.BACKLOG,
+            owned_format=owned_format,
+            external_source=source,
+            external_id="438631",
+            is_public=public,
+            rating=rating,
+        )
+        session.add(item)
+        await session.flush()
+        if title_public is not None:
+            session.add(
+                WatchTitle(
+                    media_type="movie",
+                    tmdb_id=438631,
+                    title="Dune",
+                    is_public=title_public,
+                    item_id=item.id if linked else None,
+                    rating=title_rating,
+                )
+            )
+        await session.commit()
+        return item.id
+
+
+async def _patch(factory, item_id, **body):
+    async with items_client(factory) as client:
+        return await client.patch(f"/api/items/{item_id}", json=body)
+
+
+@pytest.mark.parametrize("current", [OwnedFormat.PHYSICAL, OwnedFormat.NONE])
+@pytest.mark.parametrize("public", [False, True])
+async def test_patching_a_linked_film_to_want_unlinks_it(
+    sessionmaker_for_test, current, public
+):
+    item_id = await _owned_row(
+        sessionmaker_for_test,
+        owned_format=current,
+        public=public,
+        title_public=True,
+        linked=True,
+    )
+    response = await _patch(sessionmaker_for_test, item_id, owned_format="none")
+    assert response.status_code == 200, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (None, public)
+
+
+async def test_want_and_private_in_one_patch_makes_the_title_private(
+    sessionmaker_for_test,
+):
+    item_id = await _owned_row(
+        sessionmaker_for_test,
+        owned_format=OwnedFormat.PHYSICAL,
+        public=True,
+        title_public=True,
+        linked=True,
+    )
+    response = await _patch(
+        sessionmaker_for_test, item_id, owned_format="none", is_public=False
+    )
+    assert response.status_code == 200, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (None, False)
+
+
+@pytest.mark.parametrize("owned_format", ["physical", None])
+async def test_a_want_row_that_becomes_owned_links_to_a_new_private_title(
+    sessionmaker_for_test, owned_format
+):
+    item_id = await _owned_row(sessionmaker_for_test, public=True)
+    response = await _patch(sessionmaker_for_test, item_id, owned_format=owned_format)
+    assert response.status_code == 200, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (item_id, False)
+
+
+async def test_a_private_title_stays_private_when_its_disc_arrives(
+    sessionmaker_for_test,
+):
+    item_id = await _owned_row(sessionmaker_for_test, public=True, title_public=False)
+    await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (item_id, False)
+
+
+@pytest.mark.parametrize(
+    ("public", "patched", "linked"),
+    [(False, {}, False), (True, {"is_public": False}, False),
+     (False, {"is_public": True}, True), (True, {}, True)],
+)  # fmt: skip
+async def test_linking_on_patch_never_changes_what_is_public(
+    sessionmaker_for_test, public, patched, linked
+):
+    item_id = await _owned_row(sessionmaker_for_test, public=public, title_public=True)
+    response = await _patch(
+        sessionmaker_for_test, item_id, owned_format="physical", **patched
+    )
+    assert response.status_code == 200, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (item_id if linked else None, True)
+
+
+async def test_patching_to_owned_leaves_a_title_with_a_disc_alone(
+    sessionmaker_for_test,
+):
+    other = await _owned_row(
+        sessionmaker_for_test,
+        owned_format=OwnedFormat.PHYSICAL,
+        source="other",
+        title_public=False,
+        linked=True,
+    )
+    item_id = await _owned_row(sessionmaker_for_test)
+    response = await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    assert response.status_code == 200, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id == other
+
+
+async def test_retype_and_owned_in_one_patch_links(sessionmaker_for_test):
+    item_id = await _owned_row(sessionmaker_for_test, item_type=ItemType.GAME)
+    response = await _patch(
+        sessionmaker_for_test, item_id, type="movie", owned_format="physical"
+    )
+    assert response.status_code == 200, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id == item_id
+
+
+async def test_a_patched_rating_wins_over_the_titles_when_linking(
+    sessionmaker_for_test,
+):
+    item_id = await _owned_row(
+        sessionmaker_for_test, title_public=False, title_rating=4
+    )
+    response = await _patch(
+        sessionmaker_for_test, item_id, owned_format="physical", rating=9
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["rating"] == 9
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.rating) == (item_id, 9)
+
+
+async def test_a_refused_link_on_patch_is_a_422_and_writes_nothing(
+    sessionmaker_for_test, monkeypatch
+):
+    item_id = await _owned_row(sessionmaker_for_test)
+
+    async def refuse(*_args, **_kwargs):
+        raise wl.WatchLogError("No.")
+
+    monkeypatch.setattr(wl, "link", refuse)
+    response = await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    assert (response.status_code, response.json()["detail"]) == (422, "No.")
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, item_id)
+        assert item is not None and item.owned_format == OwnedFormat.NONE
+    assert await _titles(sessionmaker_for_test) == []
+
+
+async def test_link_refuses_a_want_row(sessionmaker_for_test):
+    item_id = await _owned_row(sessionmaker_for_test, title_public=False)
+    async with sessionmaker_for_test() as session:
+        title = (await session.scalars(select(WatchTitle))).one()
+        item = await session.get(Item, item_id)
+        assert item is not None
+        with pytest.raises(wl.WatchLogError):
+            await wl.link(session, title, item, today=TODAY)

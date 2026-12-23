@@ -21,11 +21,10 @@ A movie with `owned_format = none` is never linked to a watch title, so it canno
 - `watch_rate_routes._unlinked_disc` picks a disc to link without that helper and has the same gap:
   it gets the same filter.
 
-**A want-list item that later becomes owned** is not linked by that edit. Nothing links on an item
-update today, and linking there would decide visibility on an edit, which is a product choice and not
-part of this fix. It links only if the film is later rated through rate-a-few (`POST
-/api/watching/rate`). Until then the disc and its log title stay separate: watches do not move the
-item. Reported as an open follow-up.
+**Editing `owned_format`** (changed after review): `PATCH /api/items/{id}` keeps the link in step. A
+film whose result is `none` is unlinked (also when it already was, which repairs an old wrong link).
+A `none` film that becomes owned links to its title, made private when new, unless the title already
+holds a disc or the link would change what is public. `link` itself refuses a want row.
 
 Rows already linked wrongly are left as they are (no data rewrite).
 
@@ -35,10 +34,12 @@ Data used, all already stored: the title's `streaming_pool` snapshot and the dis
 `source_metadata` (from the TMDB fetch at intake). Pool keys win over disc keys, and both are merged
 over what the title holds, so no key is ever removed.
 
-- `watch_log` fills the snapshot when it writes a title: log a watch, set a rating, link a disc.
-  `link_new_items` creates a title with the disc's metadata.
-- `classify` reads `{pool snapshot, then the title's own}` for runtime and season counts; the build
-  and the swap route pass the pool snapshots in.
+- `watch_log` fills the snapshot when it writes a title: log a watch, set a rating, link a disc,
+  under the title's row lock. Empty values never overwrite, and disc metadata counts only while the
+  item's TMDB id is the title's. Intake enriches a disc after it links, so a new disc's metadata
+  arrives with the job, a log or a rating.
+- `classify` reads runtime and season counts with the same precedence (pool over title); the build
+  passes the pool snapshots in.
 - **Titles already logged:** the weekly queue job (`POST /api/watching/jobs/queue`) fills and refreshes
   every title's snapshot from the pool and its disc before it builds. Idempotent, additive, no
   migration. It also keeps show season counts current.

@@ -683,7 +683,15 @@ async def _pool_row(factory, snapshot=POOL_META, media="movie", tmdb_id=438631):
         await session.commit()
 
 
-async def _disc(factory, *, source="tmdb", linked=True, snapshot=None) -> str:
+async def _disc(
+    factory,
+    *,
+    source="tmdb",
+    linked=True,
+    snapshot=None,
+    external_id="438631",
+    meta=DISC_META,
+) -> str:
     """A disc item with TMDB metadata, and its title when `linked`."""
     async with factory() as session:
         item = Item(
@@ -691,8 +699,8 @@ async def _disc(factory, *, source="tmdb", linked=True, snapshot=None) -> str:
             title="Dune",
             status=ItemStatus.BACKLOG,
             external_source=source,
-            external_id="438631",
-            source_metadata=DISC_META,
+            external_id=external_id,
+            source_metadata=meta,
         )
         session.add(item)
         await session.flush()
@@ -803,3 +811,66 @@ async def test_bulk_linking_a_new_disc_fills_the_title_snapshot(
         await wl.link_new_items(session, [item], today=TODAY)
         await session.commit()
     assert await _snapshot(sessionmaker_for_test) == DISC_META
+
+
+@pytest.mark.asyncio
+async def test_empty_values_never_overwrite_the_snapshot(sessionmaker_for_test):
+    held = {"genres": ["Drama"], "overview": "Sand.", "runtime_minutes": 1}
+    await _disc(
+        sessionmaker_for_test,
+        snapshot=held,
+        meta={"genres": [], "overview": "", "runtime_minutes": 155},
+    )
+    await _pool_row(sessionmaker_for_test, {"runtime_minutes": None, "genres": []})
+    async with sessionmaker_for_test() as session:
+        await wl.fill_snapshots(session)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {**held, "runtime_minutes": 155}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("batch", [False, True])
+async def test_a_disc_relinked_to_another_film_gives_no_snapshot(
+    sessionmaker_for_test, batch
+):
+    await _disc(sessionmaker_for_test, external_id="999")
+    async with sessionmaker_for_test() as session:
+        title = (await session.scalars(select(WatchTitle))).one()
+        if batch:
+            await wl.fill_snapshots(session)
+        else:
+            await wl.fill_snapshot(session, title)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_stale_title_does_not_overwrite_a_newer_snapshot(
+    sessionmaker_for_test,
+):
+    await _pool_row(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        await _title(session)
+        await session.commit()
+    async with sessionmaker_for_test() as session:
+        stale = (await session.scalars(select(WatchTitle))).one()
+        await session.commit()
+        async with sessionmaker_for_test() as other:
+            newer = (await other.scalars(select(WatchTitle))).one()
+            newer.snapshot = {"newer": 1}
+            await other.commit()
+        await wl.fill_snapshot(session, stale)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {"newer": 1, **POOL_META}
+
+
+@pytest.mark.asyncio
+async def test_bulk_linking_fills_a_new_title_from_the_pool(sessionmaker_for_test):
+    item_id = await _disc(sessionmaker_for_test, linked=False, meta={})
+    await _pool_row(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, uuid.UUID(item_id))
+        assert item is not None
+        await wl.link_new_items(session, [item], today=TODAY)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == POOL_META

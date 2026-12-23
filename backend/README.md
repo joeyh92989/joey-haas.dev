@@ -111,8 +111,11 @@ queue is admin only: its `services` are never public. Before it builds, the job 
 title's `snapshot` from stored data (the pool's, over the disc item's TMDB metadata, over what it
 holds; no key removed) and commits that on its own (`watch_log.fill_snapshots`, #1283), even when
 the build is then skipped or fails. `watch_log` does the same for one title when it is logged,
-rated or linked. A title in neither the pool nor on a disc stays empty. Title snapshots are never
-public. The pure steps (`classify`,
+rated or linked. Intake enriches a disc only after it links, so the job, a log or a rating is
+what brings a new disc's metadata over. A title in neither the pool nor on a disc stays empty. Title snapshots are never
+public. A want-list film (`owned_format` none) is never linked to a title:
+`PATCH /api/items/{id}` unlinks a film set to `none`, and links one that becomes owned unless that
+would change what is public or the title already holds a disc (#1277). The pure steps (`classify`,
 `candidate_entries`, `pack`) are tested without a database. Plan:
 `docs/planning/2026-12-17-watching-queue-build-design.md`.
 
