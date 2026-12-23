@@ -22,7 +22,9 @@ item in step in the same transaction, through `playthroughs`:
   never overwrites, and nothing calls TMDB. It is never public.
 - A want-list film (`owned_format` none) is never linked (#1277). The item's
   PATCH unlinks one that becomes a want row and links one that becomes owned
-  (`link_owned_item`), never changing what is public.
+  (`link_owned_item`), never changing what is public and never copying a
+  private title's rating or watches onto a public item. A link it skips is
+  not retried on its own (see `link_owned_item`).
 - The rating is one value: `set_rating` writes the title and the item.
 - Linking a title to an item pushes the title's rating and its unlinked
   finished watches onto the item (`link`).
@@ -41,7 +43,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import Literal, TypeVar
 
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, exists, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -200,13 +202,16 @@ async def linked_item(session: AsyncSession, title: WatchTitle) -> Item | None:
     return await session.get(Item, title.item_id)
 
 
+_RUNTIME_KEYS = frozenset({"runtime_minutes", "episode_runtime_minutes"})
+
+
 def stored_values(snapshot: Mapping | None) -> dict:
-    """`snapshot` without its empty values (None, "" or []), which never
-    overwrite a stored one."""
+    """`snapshot` without its empty values (None, "", [] or a runtime of 0),
+    which never overwrite a stored one. 0 is kept under every other key."""
     return {
         key: value
         for key, value in (snapshot or {}).items()
-        if value not in (None, "", [])
+        if value not in (None, "", []) and not (key in _RUNTIME_KEYS and value == 0)
     }
 
 
@@ -668,23 +673,45 @@ def tmdb_movie_id(item: Item) -> int | None:
 async def link_owned_item(session: AsyncSession, item: Item) -> WatchTitle | None:
     """Links a want-list film that has just become owned to its title, made
     (private) when there is none. The caller holds the item's lock and has
-    flushed it. Answers the title it linked, or None: not a TMDB film, already
-    linked, the title holds another disc, or the title is public and the item
-    private (linking would hide it). Does not commit."""
+    flushed its changes. Does not commit.
+
+    Answers the title it linked, or None: not a TMDB film, already linked, the
+    title holds another disc, or the title and the item differ in `is_public`
+    and the title is public (linking would hide it) or holds a rating or a
+    watch, finished or stopped (linking would copy private data onto a public
+    item). A fresh or empty private title links.
+
+    Nothing retries a skipped link on its own, publishing the item included.
+    The owner retries by setting the item to the want list and back to owned
+    once the two visibilities match; rating the title through
+    `POST /api/watching/rate` also links an unlinked disc, with no such check.
+    """
     tmdb_id = tmdb_movie_id(item)
     if tmdb_id is None or await title_for_item(session, item) is not None:
+        return None
+    # Item lock first, then the title's; both are re-read before deciding.
+    refreshed = await session.get(
+        Item, item.id, with_for_update=True, populate_existing=True
+    )
+    if refreshed is None:
         return None
     title = await lock_title(
         session,
         "movie",
         tmdb_id,
-        title=item.title,
-        year=item.year,
-        poster_url=item.cover_url,
+        title=refreshed.title,
+        year=refreshed.year,
+        poster_url=refreshed.cover_url,
     )
-    if title.item_id is not None or (title.is_public and not item.is_public):
+    if title.item_id is not None:
         return None
-    await link(session, title, item)
+    if title.is_public != refreshed.is_public and (
+        title.is_public
+        or title.rating is not None
+        or await session.scalar(select(exists().where(Watch.title_id == title.id)))
+    ):
+        return None
+    await link(session, title, refreshed)
     return title
 
 

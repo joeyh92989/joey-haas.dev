@@ -1029,7 +1029,7 @@ only while its item is public. Admin routes stay keyed by id.
   linked film is a finished run: `apply_status(FINISHED)` the first time, `add_past` on a
   rewatch (moving to the status an item already has writes nothing), never undone as a
   misclick (`undo_misclick=False`). A title's `snapshot` is filled from stored data only (the pool's
-  over the disc's TMDB `source_metadata`, over its own; an empty value never overwrites, and the
+  over the disc's TMDB `source_metadata`, over its own; an empty value (a runtime of 0 included) never overwrites, and the
   disc counts only while `external_id` is still the title's film; never a TMDB call, never public,
   #1283) on log, rating and link, and for every title by the weekly queue job, committed before the
   build so no title lock is held into the queue swap. Intake enriches a disc after it links, so the
@@ -1038,7 +1038,13 @@ only while its item is public. Admin routes stay keyed by id.
   `PATCH /api/items/{id}` keeps the link in step. A patch whose result is `none` unlinks the film
   (also when it was already `none`, the repair for an old wrong link). A `none` film that becomes
   owned (or unset) links through `watch_log.link_owned_item` to its title, made private when new,
-  except when the title already holds a disc or is public while the item is private. A stop leaves the item alone; the next finish closes it.
+  except when the title already holds a disc, or title and item differ in `is_public` and the title is public
+  or holds a rating or any watch (a fresh or empty private title links). Nothing retries a skipped link on its
+  own (publishing the item later does not): the owner sets the item to the want list and back to owned once the
+  visibilities match, or `POST /api/watching/rate` with a rating links an unlinked owned disc (no visibility
+  check there; the Rate a few page hides titles already rated or watched). So a public disc on a private title with
+  data, patched to the want list and back, ends unlinked on purpose: it keeps its rating and runs, and later log
+  entries do not sync to it until it is linked again. A stop leaves the item alone; the next finish closes it.
   `set_rating` writes the title and the item. `link` pushes a title's rating and finished
   watches onto the item. For a linked film the item routes (`PATCH` rating, `/status`,
   `/playthroughs` add, edit, delete) call `watch_log`'s `set_rating` and `item_*` functions,

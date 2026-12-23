@@ -109,13 +109,17 @@ call) and swaps the table in one transaction, so a failed run (502) keeps last w
 pool is 200 `skipped: "pool empty"` and changes nothing; a second call while one runs is a 409. The
 queue is admin only: its `services` are never public. Before it builds, the job fills every log
 title's `snapshot` from stored data (the pool's, over the disc item's TMDB metadata, over what it
-holds; no key removed) and commits that on its own (`watch_log.fill_snapshots`, #1283), even when
+holds; no key removed, and an empty value or a runtime of 0 never overwrites) and commits that on its own (`watch_log.fill_snapshots`, #1283), even when
 the build is then skipped or fails. `watch_log` does the same for one title when it is logged,
 rated or linked. Intake enriches a disc only after it links, so the job, a log or a rating is
 what brings a new disc's metadata over. A title in neither the pool nor on a disc stays empty. Title snapshots are never
 public. A want-list film (`owned_format` none) is never linked to a title:
-`PATCH /api/items/{id}` unlinks a film set to `none`, and links one that becomes owned unless that
-would change what is public or the title already holds a disc (#1277). The pure steps (`classify`,
+`PATCH /api/items/{id}` unlinks a film set to `none`, and links one that becomes owned unless the
+title already holds a disc, or title and item differ in `is_public` and the title is public or holds
+a rating or any watch (#1277). Nothing retries a skipped link on its own, and publishing the item
+later does not. The owner can retry by setting the item to the want list and back to owned once the
+visibilities match, or `POST /api/watching/rate` with a rating links an unlinked owned disc (that
+route checks no visibility; the Rate a few page hides titles already rated or watched). The pure steps (`classify`,
 `candidate_entries`, `pack`) are tested without a database. Plan:
 `docs/planning/2026-12-17-watching-queue-build-design.md`.
 

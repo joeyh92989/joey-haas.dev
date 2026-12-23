@@ -3,7 +3,7 @@
 from datetime import date
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 import watch_log as wl
 from models import Item, ItemStatus, ItemType, OwnedFormat, Watch, WatchTitle
@@ -720,3 +720,143 @@ async def test_link_refuses_a_want_row(sessionmaker_for_test):
         assert item is not None
         with pytest.raises(wl.WatchLogError):
             await wl.link(session, title, item, today=TODAY)
+
+
+# --- A link must not copy private data onto a public item (#1277). ---------
+
+_WATCHED = {
+    "finished": {"watched_on": D1},
+    "stopped": {"watched_on": D1, "minutes_in": 20},
+}
+
+
+async def _add_watch(factory, kind):
+    async with factory() as session:
+        title = (await session.scalars(select(WatchTitle))).one()
+        session.add(Watch(title_id=title.id, **_WATCHED[kind]))
+        await session.commit()
+
+
+async def _assert_skipped(factory, item_id):
+    """The item took nothing from the title, and the title holds no disc."""
+    async with factory() as session:
+        item = await session.get(Item, item_id)
+        title = (await session.scalars(select(WatchTitle))).one()
+    assert item is not None
+    assert (item.rating, item.status) == (None, ItemStatus.BACKLOG)
+    assert (item.finished_at, item.times_completed) == (None, 0)
+    assert (title.item_id, title.is_public) == (None, False)
+
+
+@pytest.mark.parametrize(
+    ("rating", "watches"),
+    [(8, ["finished"]), (8, []), (None, ["finished"]), (None, ["stopped"])],
+)
+async def test_a_public_disc_takes_nothing_from_a_private_title_with_data(
+    sessionmaker_for_test, rating, watches
+):
+    item_id = await _owned_row(
+        sessionmaker_for_test, public=True, title_public=False, title_rating=rating
+    )
+    for kind in watches:
+        await _add_watch(sessionmaker_for_test, kind)
+    response = await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    assert response.status_code == 200, response.text
+    await _assert_skipped(sessionmaker_for_test, item_id)
+
+
+@pytest.mark.parametrize(
+    ("public", "title_public"), [(False, False), (True, True)]
+)  # fmt: skip
+async def test_a_title_with_data_links_when_visibility_matches(
+    sessionmaker_for_test, public, title_public
+):
+    item_id = await _owned_row(
+        sessionmaker_for_test,
+        public=public,
+        title_public=title_public,
+        title_rating=8,
+    )
+    await _add_watch(sessionmaker_for_test, "finished")
+    response = await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    assert response.status_code == 200, response.text
+    assert (response.json()["rating"], response.json()["times_completed"]) == (8, 1)
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (item_id, title_public)
+
+
+async def test_want_then_owned_retries_a_skipped_link(sessionmaker_for_test):
+    item_id = await _owned_row(
+        sessionmaker_for_test, public=True, title_public=False, title_rating=8
+    )
+    await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    await _assert_skipped(sessionmaker_for_test, item_id)
+
+    # Matching visibility alone retries nothing.
+    await _patch(sessionmaker_for_test, item_id, is_public=False)
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id is None
+
+    await _patch(sessionmaker_for_test, item_id, owned_format="none")
+    response = await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    assert response.status_code == 200, response.text
+    assert response.json()["rating"] == 8
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id == item_id
+
+
+async def test_a_public_disc_on_a_private_title_ends_unlinked_after_a_round_trip(
+    sessionmaker_for_test,
+):
+    """Intended: want and back to owned does not restore a link across
+    visibility. The disc keeps what it had, and nothing turns public."""
+    item_id = await _owned_row(
+        sessionmaker_for_test, title_public=False, title_rating=8
+    )
+    await _add_watch(sessionmaker_for_test, "finished")
+    await _patch(sessionmaker_for_test, item_id, owned_format="physical")
+    await _patch(sessionmaker_for_test, item_id, is_public=True)
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (item_id, False)
+
+    for owned_format in ("none", "physical"):
+        response = await _patch(
+            sessionmaker_for_test, item_id, owned_format=owned_format
+        )
+        assert response.status_code == 200, response.text
+
+    body = response.json()
+    assert (body["rating"], body["times_completed"]) == (8, 1)
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public, title.rating) == (None, False, 8)
+
+
+@pytest.mark.parametrize(
+    ("current", "target"),
+    [(OwnedFormat.NONE, "physical"), (OwnedFormat.PHYSICAL, "none")],
+)
+async def test_an_owned_format_patch_locks_the_item_before_it_writes(
+    sessionmaker_for_test, current, target
+):
+    """The item's lock comes first: its first read is FOR UPDATE, so the choice
+    to link or unlink is made on a row no other writer can move."""
+    item_id = await _owned_row(
+        sessionmaker_for_test,
+        owned_format=current,
+        title_public=False,
+        linked=current != OwnedFormat.NONE,
+    )
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(" ".join(statement.split()))
+
+    engine = sessionmaker_for_test.kw["bind"].sync_engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        response = await _patch(sessionmaker_for_test, item_id, owned_format=target)
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert response.status_code == 200, response.text
+    reads = [s for s in statements if s.startswith("SELECT") and "FROM items" in s]
+    assert reads[0].endswith("FOR UPDATE"), reads[0]

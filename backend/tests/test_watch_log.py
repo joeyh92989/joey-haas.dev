@@ -874,3 +874,8 @@ async def test_bulk_linking_fills_a_new_title_from_the_pool(sessionmaker_for_tes
         await wl.link_new_items(session, [item], today=TODAY)
         await session.commit()
     assert await _snapshot(sessionmaker_for_test) == POOL_META
+
+
+@pytest.mark.parametrize("key", ["runtime_minutes", "episode_runtime_minutes"])
+def test_a_zero_runtime_is_empty(key):
+    assert wl.stored_values({key: 0, "vote_count": 0}) == {"vote_count": 0}
