@@ -36,6 +36,7 @@ PURE_MODULES = sorted(
         "closet.rank",
         "closet.opinion",
         "closet.colors",
+        "closet.sandbox",
         "comics.contents",
     }
 )
@@ -53,6 +54,7 @@ TOP_LEVEL = {
     "closet.rank",
     "closet.opinion",
     "closet.colors",
+    "closet.sandbox",
     "comics.contents",
 }
 
