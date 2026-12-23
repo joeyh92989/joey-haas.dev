@@ -1,6 +1,7 @@
 ---
 type: plan
-status: planned
+status: done
+pr: 1319
 issue: 1290
 epic: 814
 kind: feature (pure solver, admin routes, admin page), no migration
