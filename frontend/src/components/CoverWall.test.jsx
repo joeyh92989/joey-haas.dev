@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -433,5 +433,88 @@ describe('CoverWall read dates (#1301)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'A read date cannot be after today',
     )
+  })
+})
+
+describe('CoverWall failed writes and races (#1301)', () => {
+  const rows = issuesTo(4).map((row) => ({
+    ...row,
+    owned: false,
+    read: false,
+  }))
+  const cover = (n) =>
+    screen.getByRole('button', { name: new RegExp(`^Saga #${n},`) })
+
+  function owner(onMark) {
+    show(
+      { series_title: 'Saga', issues: rows, editions: [] },
+      detail({ owned_text: '', released: 4 }),
+      { onMark, skipped: new Set() },
+    )
+    return userEvent.setup()
+  }
+
+  /** `onMark` that answers only when the test says so, in any order. */
+  function held() {
+    const calls = []
+    const onMark = vi.fn(
+      () =>
+        new Promise((resolve, reject) => {
+          calls.push({ resolve, reject })
+        }),
+    )
+    const answer = (i, body = {}) => act(async () => calls[i].resolve(body))
+    return { onMark, answer }
+  }
+
+  it('ignores a tap on a cover whose own write is still out', async () => {
+    const { onMark, answer } = held()
+    owner(onMark)
+    const button = cover(2)
+    button.focus()
+    // Twice in one tick: no render in between.
+    act(() => {
+      fireEvent.click(button)
+      fireEvent.click(button)
+    })
+    expect(onMark).toHaveBeenCalledTimes(1)
+    expect(cover(2)).toHaveAttribute('aria-disabled', 'true')
+    expect(cover(2)).toBeEnabled()
+    expect(cover(2)).toHaveFocus()
+    fireEvent.click(cover(2))
+    expect(onMark).toHaveBeenCalledTimes(1)
+    // Another cover is still live.
+    expect(cover(3)).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(cover(3))
+    expect(onMark).toHaveBeenCalledTimes(2)
+    await answer(0)
+    expect(cover(2)).not.toHaveAttribute('aria-disabled')
+    expect(cover(3)).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('ignores a tap on a cover while its Read earlier is out', async () => {
+    const { onMark, answer } = held()
+    const user = owner(onMark)
+    await user.click(cover(2))
+    await answer(0, { dated: [2] })
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    await user.click(cover(2))
+    expect(onMark).toHaveBeenCalledTimes(2)
+    await answer(1)
+    await user.click(cover(2))
+    expect(onMark).toHaveBeenCalledTimes(3)
+  })
+
+  it('lets only the newest write set the line', async () => {
+    const { onMark, answer } = held()
+    const user = owner(onMark)
+    await user.click(cover(2))
+    await user.click(cover(3))
+    await answer(1)
+    await answer(0, { dated: [2] })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saga #3 marked owned.',
+    )
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
   })
 })
