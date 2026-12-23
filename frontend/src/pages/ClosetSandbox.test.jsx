@@ -169,6 +169,67 @@ describe('the phone dock', () => {
     spy.mockRestore()
   })
 
+  const slotHeight = () => screen.getByTestId('day-slot').style.minHeight
+  const toggle = () =>
+    screen.getByRole('button', { name: new RegExp(copy.dock.change) })
+  const office = () =>
+    screen.getByRole('radio', { name: copy.occasions.office })
+
+  it('hands focus to the card when a scroll takes the dock away', async () => {
+    media.narrow = true
+    render(<ClosetSandbox />)
+    const radio = office()
+    const focus = vi.spyOn(radio, 'focus')
+    scrollPast(-1)
+    toggle().focus()
+    scrollPast(200)
+    expect(radio).toHaveFocus()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('starts over after the screen widens and narrows again', async () => {
+    media.narrow = true
+    const { rerender } = render(<ClosetSandbox />)
+    scrollPast(-1)
+    await press(copy.dock.change)
+    media.narrow = false
+    rerender(<ClosetSandbox />)
+    // Focus was on the dock's button, which is gone.
+    expect(office()).toHaveFocus()
+    office().blur()
+    media.narrow = true
+    rerender(<ClosetSandbox />)
+    scrollPast(-1)
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('measures the held place again on a resize, keeping the dock as it was', () => {
+    media.narrow = true
+    let natural = 300
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function () {
+        // The place has the card's height only while the card is in it.
+        if (this.dataset.testid !== 'day-slot') return 120
+        const card = this.firstElementChild
+        return card.classList.contains('fixed') ? 0 : natural
+      })
+    render(<ClosetSandbox />)
+    scrollPast(-1)
+    expect(slotHeight()).toBe('300px')
+    toggle().focus()
+    natural = 180
+    fireEvent.resize(window)
+    expect(slotHeight()).toBe('180px')
+    expect(toggle()).toHaveFocus()
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('button', { name: warmer }),
+    ).not.toBeInTheDocument()
+    expect(document.body.style.paddingBottom).toBe('120px')
+    spy.mockRestore()
+  })
+
   it('never docks on a wide screen', () => {
     render(<ClosetSandbox />)
     scrollPast(-1)
