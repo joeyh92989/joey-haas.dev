@@ -192,6 +192,7 @@ describe('publicRoutes', () => {
       '/shelf/how',
       '/shelf/comics',
       '/shelf/intake',
+      '/shelf/closet',
       '/shelf/lists',
       '/shelf/taste',
       '/shelf/watched',
@@ -230,6 +231,9 @@ describe('publicRoutes', () => {
     expect(routeAt(routes, '/shelf/intake').title).toBe(
       'Try the intake · My Shelf',
     )
+    expect(routeAt(routes, '/shelf/closet').title).toBe(
+      'Try the closet · My Shelf',
+    )
     expect(routeAt(routes, `/shelf/${ITEM.id}`).title).toBe(
       'Hades II · My Shelf',
     )
@@ -261,7 +265,7 @@ describe('publicRoutes', () => {
   it('leaves out items without an id', () => {
     const bare = publicRoutes({ items: [{ title: 'No id' }] })
     // One fewer while Kitchen is hidden (#1262).
-    expect(bare).toHaveLength(kitchen.enabled ? 19 : 18)
+    expect(bare).toHaveLength(kitchen.enabled ? 20 : 19)
   })
 })
 
@@ -683,7 +687,7 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route', () => {
     const xml = sitemap(publicRoutes({ items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(kitchen.enabled ? 19 : 18)
+    expect(xml.match(/<url>/g)).toHaveLength(kitchen.enabled ? 20 : 19)
     expect(xml.includes('/kitchen')).toBe(kitchen.enabled)
     expect(xml).toContain('<loc>https://joey-haas.dev/about</loc>')
   })
@@ -892,6 +896,16 @@ describe('render.yaml rewrites', () => {
     })
     expect(rules.findIndex((rule) => rule.source === '/shelf/intake')).toBe(
       rules.findIndex((rule) => rule.source === '/shelf/comics') + 1,
+    )
+  })
+
+  it('rewrites the closet sandbox ahead of the catch-all (#1299)', () => {
+    expect(rules).toContainEqual({
+      source: '/shelf/closet',
+      destination: '/shelf/closet/index.html',
+    })
+    expect(rules.findIndex((rule) => rule.source === '/shelf/closet')).toBe(
+      rules.findIndex((rule) => rule.source === '/shelf/intake') + 1,
     )
   })
 
