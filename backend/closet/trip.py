@@ -1,5 +1,12 @@
-"""Capsule solver for trip packing (#845): the fewest bottoms, shoes and layers
-that dress every trip day, and a top per day (or per laundry interval).
+"""Capsule solver for trip packing (#845, #1290): the pieces that dress every
+trip day and each day's outfit from them.
+
+By default the outfits vary: a mid layer or bottom is worn on at most
+`MID_DAY_LIMIT` / `BOTTOM_DAY_LIMIT` days, a top `TOP_WEAR_LIMIT` times between
+washes, and the same mid and bottom are kept off consecutive days where the
+pools allow. Pack light instead takes the fewest pieces. Shoes and outer layers
+are the fewest either way. A limit never leaves a day undressed; `missed_limits`
+names the ones a plan breaks.
 
 Pure: it imports only the standard library and `closet`, reads no clock and
 writes nothing. Home history (last worn, wears, the hamper) never reaches it.
@@ -7,7 +14,8 @@ writes nothing. Home history (last worn, wears, the hamper) never reaches it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import Counter, deque
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -15,6 +23,16 @@ from closet import domain as closet
 from closet.domain import Candidates, Outfit, Piece, Request, Scored, WeatherRead
 
 COVER_SLOTS = ("bottom", "shoes", "mid", "outer")  # the set-cover order
+MID_DAY_LIMIT = 2  # days of one trip
+BOTTOM_DAY_LIMIT = 2  # days of one trip
+TOP_WEAR_LIMIT = 2  # wears since the last wash
+# The slots with a day limit, in the order the arranging search reads them.
+DAY_LIMITS = {"mid": MID_DAY_LIMIT, "bottom": BOTTOM_DAY_LIMIT}
+# Pieces the arranging search may try before it keeps the best it has found.
+ARRANGE_BUDGET = 4000
+
+_Worn = dict[int, str]  # one slot: day index -> the id of the piece worn
+_Pools = dict[int, list[str]]  # one slot: day index -> the ranked piece ids
 
 
 @dataclass(frozen=True)
@@ -29,8 +47,9 @@ class TripDay:
 
 @dataclass(frozen=True)
 class CapsuleItem:
-    """A packed piece and the days it covers: every trip day whose pool for
-    the slot holds it (for a top, the days it is worn)."""
+    """A packed piece and its days. For a set-cover slot (shoes and outer, and
+    bottom and mid under Pack light): every trip day whose pool for the slot
+    holds it. Otherwise: the days it is worn."""
 
     slot: str
     piece: Piece
@@ -53,7 +72,8 @@ class DayPlan:
 
 @dataclass(frozen=True)
 class TripPlan:
-    """The capsule (in `SLOT_ORDER`, then cover order) and the day plans."""
+    """The capsule and the day plans. The capsule is in `SLOT_ORDER`, then
+    cover order or first day worn."""
 
     capsule: tuple[CapsuleItem, ...]
     days: tuple[DayPlan, ...]
@@ -232,57 +252,294 @@ def _tops(days: Sequence[_Day], laundry_every: int | None) -> dict[int, Piece | 
     return chosen
 
 
+def _augment(
+    worn: _Worn,
+    pools: _Pools,
+    cap: Mapping[str, int],
+    starts: Sequence[int],
+    full: str | None = None,
+    fixed: frozenset[int] = frozenset(),
+) -> bool:
+    """One augmenting path of the day-to-piece matching: move one of the
+    `starts` days on to another piece in its pool, shifting days that are not
+    `fixed` along until a piece with a wear left takes one. `full` is the piece
+    the starts are leaving. Ends on a piece already packed when it can, so the
+    bag stays small. Changes `worn` and answers True, or False for no path."""
+    count = Counter(worn.values())
+    parent: dict[str, int] = {}  # piece -> the day that would move on to it
+    queue = deque(starts)
+    end: str | None = None
+    unpacked: str | None = None
+    while queue and end is None:
+        day = queue.popleft()
+        for pid in pools[day]:
+            if pid == full or pid in parent:
+                continue
+            parent[pid] = day
+            if count[pid] >= cap[pid]:
+                queue.extend(j for j, p in worn.items() if p == pid and j not in fixed)
+            elif count[pid]:
+                end = pid
+                break
+            elif unpacked is None:
+                unpacked = pid
+    pid = end or unpacked
+    if pid is None:
+        return False
+    while True:
+        day = parent[pid]
+        left = worn.get(day)
+        worn[day] = pid
+        if day in starts:
+            return True
+        pid = left
+
+
+def _match(pools: _Pools, limit: int) -> _Worn:
+    """A piece for every day with a pool, at most `limit` days each wherever the
+    pools allow it (a maximum matching, the days with the fewest choices first).
+    A day left over takes the least worn piece of its pool."""
+    cap = {pid: limit for pool in pools.values() for pid in pool}
+    worn: _Worn = {}
+    order = sorted(pools, key=lambda day: (len(pools[day]), day))
+    for day in order:
+        _augment(worn, pools, cap, [day])
+    count = Counter(worn.values())
+    for day in order:
+        if day not in worn:
+            worn[day] = min(pools[day], key=lambda pid: count[pid])  # ties: rank
+            count[worn[day]] += 1
+    return worn
+
+
+def _rewear(
+    worn: _Worn,
+    pools: _Pools,
+    cap: Mapping[str, int],
+    day: int,
+    pid: str,
+    fixed: frozenset[int],
+) -> _Worn | None:
+    """`worn` with `pid` on `day`, moving a day that is not `fixed` off `pid`
+    if that puts it over its cap; None when no day can move."""
+    moved = {**worn, day: pid}
+    others = [j for j, p in moved.items() if p == pid and j != day]
+    if worn[day] == pid or len(others) < cap[pid]:
+        return moved
+    starts = [j for j in others if j not in fixed]
+    if _augment(moved, pools, cap, starts, full=pid, fixed=fixed | {day}):
+        return moved
+    return None
+
+
+def _arrange(worn: dict[str, _Worn], pools: dict[str, _Pools]) -> dict[str, _Worn]:
+    """Rearrange mids and bottoms so the same pair is not worn on consecutive
+    days. A depth-first search over the days that have both, keeping the fewest
+    repeats it finds within `ARRANGE_BUDGET`; it starts from `worn`, tries each
+    day's piece there first, and never takes a piece past its day limit (or
+    past its count in `worn`, when that is already higher)."""
+    slots = tuple(DAY_LIMITS)
+    days = sorted(set.intersection(*(set(worn[slot]) for slot in slots)))
+    both = set(days)
+    cap = {
+        slot: {
+            pid: max(DAY_LIMITS[slot], Counter(worn[slot].values())[pid])
+            for pool in pools[slot].values()
+            for pid in pool
+        }
+        for slot in slots
+    }
+
+    def repeats(state: dict[str, _Worn], day: int) -> bool:
+        return day - 1 in both and all(
+            state[slot][day] == state[slot][day - 1] for slot in slots
+        )
+
+    best = worn
+    fewest = sum(repeats(worn, day) for day in days)
+    budget = ARRANGE_BUDGET
+
+    def search(step: int, state: dict[str, _Worn], found: int) -> None:
+        nonlocal best, fewest, budget
+        if step == len(days) * len(slots):
+            best, fewest = state, found
+            return
+        index, position = divmod(step, len(slots))
+        day, slot = days[index], slots[position]
+        fixed = frozenset(days[:index])
+        current = state[slot][day]
+        packed = set(state[slot].values())
+        for pid in sorted(
+            pools[slot][day], key=lambda p: (p != current, p not in packed)
+        ):
+            if budget <= 0 or fewest == 0:
+                return
+            budget -= 1
+            moved = _rewear(state[slot], pools[slot], cap[slot], day, pid, fixed)
+            if moved is None:
+                continue
+            after = {**state, slot: moved}
+            total = found + (position == len(slots) - 1 and repeats(after, day))
+            if total < fewest:
+                search(step + 1, after, total)
+
+    if fewest:
+        search(0, worn, 0)
+    return best
+
+
+def _limited(days: Sequence[_Day]) -> dict[str, _Worn]:
+    """The mid and bottom worn each day, within their day limits."""
+    pools = {
+        slot: {
+            i: [item.piece.id for item in day.ranked[slot]]
+            for i, day in enumerate(days)
+            if day.ranked.get(slot)
+        }
+        for slot in DAY_LIMITS
+    }
+    worn = {slot: _match(pools[slot], limit) for slot, limit in DAY_LIMITS.items()}
+    return _arrange(worn, pools)
+
+
+def _varied_tops(
+    days: Sequence[_Day], laundry_every: int | None
+) -> dict[int, Piece | None]:
+    """The top worn each day, by day index; None where no top fits. A suitable
+    top (in season for the day, not graphic) goes before any other: washed and
+    packed, then not yet packed, then packed with a wear left, least recently
+    worn. Only when no suitable top can be worn are the rest tried the same
+    way. With every top at `TOP_WEAR_LIMIT`, a suitable one, least recently
+    worn."""
+    last_use: dict[str, date] = {}
+    wears: dict[str, int] = {}  # since the last wash
+    chosen: dict[int, Piece | None] = {}
+    for i, day in enumerate(days):
+        today = day.trip.day
+        pool = [item.piece for item in day.ranked.get("top", [])]
+        if not pool:
+            chosen[i] = None
+            continue
+        washed = {
+            pid
+            for pid, used in last_use.items()
+            if laundry_every is not None and (today - used).days >= laundry_every
+        }
+        suitable = [
+            p
+            for p in pool
+            if p.graphic is not True and closet.in_season(p, today.month)
+        ]
+        other = [p for p in pool if p not in suitable]
+        pick: Piece | None = None
+        for group in (suitable, other):
+            held = sorted(
+                (p for p in group if p.id in last_use), key=lambda p: last_use[p.id]
+            )  # stable: rank breaks ties
+            pick = next(
+                (p for p in group if p.id in washed),
+                next(
+                    (p for p in group if p.id not in last_use),
+                    next((p for p in held if wears[p.id] < TOP_WEAR_LIMIT), None),
+                ),
+            )
+            if pick is not None:
+                break
+        if pick is None:
+            pick = min(suitable or pool, key=lambda p: last_use[p.id])
+        wears[pick.id] = 1 if pick.id in washed else wears.get(pick.id, 0) + 1
+        last_use[pick.id] = today
+        chosen[i] = pick
+    return chosen
+
+
+def missed_limits(
+    worn: Mapping[str, Sequence[Sequence[date]]], laundry_every: int | None
+) -> list[tuple[str, int]]:
+    """The limits a plan breaks, as `(slot, limit)` in the order mid, top,
+    bottom. `worn` maps a slot to one list per piece of the days it is worn;
+    other slots are ignored. A mid or bottom is counted over the whole trip; a
+    top's count starts again when `laundry_every` or more days have passed since
+    its previous wear."""
+
+    def most_wears(days: Sequence[date]) -> int:
+        count = most = 0
+        previous: date | None = None
+        for day in sorted(days):
+            washed = (
+                laundry_every is not None
+                and previous is not None
+                and (day - previous).days >= laundry_every
+            )
+            count = 1 if washed else count + 1
+            most = max(most, count)
+            previous = day
+        return most
+
+    missed: list[tuple[str, int]] = []
+    for slot, limit in (
+        ("mid", MID_DAY_LIMIT),
+        ("top", TOP_WEAR_LIMIT),
+        ("bottom", BOTTOM_DAY_LIMIT),
+    ):
+        count = most_wears if slot == "top" else len
+        if any(count(days) > limit for days in worn.get(slot, ())):
+            missed.append((slot, limit))
+    return missed
+
+
 def plan_trip(
     pieces: Sequence[Piece],
     days: Sequence[TripDay],
     laundry_every: int | None = None,
+    pack_light: bool = False,
 ) -> TripPlan:
     """Plan a trip: the capsule of pieces that dresses every day, and each
     day's outfit from it. Pieces are made neutral (no last worn, no wears,
     not in the hamper) and transient ones dropped; days are taken in date
     order. Each day's pools are strict for the cover slots, relaxed one step
     at a time only when a slot's strict pool is empty, and only until it holds
-    a piece (`DayPlan.relaxed`);
-    tops relax to `closet.domain.MIN_POOL`. Bottoms, shoes, mid and outer layers are
-    chosen by greedy set cover; tops go one per day, reused once
-    `laundry_every` days have passed (None: never reused while a fresh top
-    fits). A day a slot cannot fill is a named gap. Pure and deterministic:
-    it writes nothing."""
+    a piece (`DayPlan.relaxed`); tops relax to `closet.domain.MIN_POOL`.
+
+    Shoes and outer layers are chosen by greedy set cover and may repeat every
+    day. Mids and bottoms are matched to days within their day limits, then
+    arranged so a pair does not repeat on consecutive days; tops follow
+    `_varied_tops`, where `laundry_every` washes a top that many days after it
+    was last worn. With `pack_light`, mids and bottoms are set cover too, and a
+    top is reused only once it is washed or no unworn one is left.
+
+    A day a slot cannot fill is a named gap. Pure and deterministic: it writes
+    nothing."""
     if laundry_every is not None and laundry_every < 1:
         raise ValueError("laundry_every must be at least 1 (or None)")
     neutral = [_neutral(p) for p in pieces if not p.transient]
     built = [_build_day(t, neutral) for t in sorted(days, key=lambda t: t.day)]
+    by_id = {p.id: p for p in neutral}
 
-    covers = {slot: _cover(slot, built) for slot in COVER_SLOTS}
-    tops = _tops(built, laundry_every)
+    # The slots that name one piece per day; the others are set covers.
+    tops = (_tops if pack_light else _varied_tops)(built, laundry_every)
+    worn: dict[str, _Worn] = {} if pack_light else _limited(built)
+    worn["top"] = {i: piece.id for i, piece in tops.items() if piece is not None}
 
-    top_days: dict[str, list[date]] = {}
-    top_pieces: dict[str, Piece] = {}
-    for i, piece in tops.items():
-        if piece is not None:
-            top_days.setdefault(piece.id, []).append(built[i].trip.day)
-            top_pieces[piece.id] = piece
-    covers["top"] = [
-        CapsuleItem("top", top_pieces[pid], tuple(d)) for pid, d in top_days.items()
-    ]
+    covers = {slot: _cover(slot, built) for slot in COVER_SLOTS if slot not in worn}
+    for slot, by_day in worn.items():
+        piece_days: dict[str, list[date]] = {}
+        for i in sorted(by_day):
+            piece_days.setdefault(by_day[i], []).append(built[i].trip.day)
+        covers[slot] = [
+            CapsuleItem(slot, by_id[pid], tuple(d)) for pid, d in piece_days.items()
+        ]
 
     capsule = tuple(item for slot in closet.SLOT_ORDER for item in covers.get(slot, []))
-    packed = {slot: {item.piece.id for item in covers.get(slot, [])} for slot in covers}
+    packed = {slot: {item.piece.id for item in covers[slot]} for slot in covers}
 
     plans: list[DayPlan] = []
     for i, day in enumerate(built):
         by_slot: dict[str, list[Scored]] = {}
         gaps: list[str] = []
         for slot in day.slots:
-            if slot == "top":
-                top = tops[i]
-                by_slot[slot] = [
-                    s for s in day.ranked[slot] if top and s.piece.id == top.id
-                ]
-            else:
-                by_slot[slot] = [
-                    s for s in day.ranked[slot] if s.piece.id in packed[slot]
-                ]
+            wanted = {worn[slot].get(i)} if slot in worn else packed.get(slot, set())
+            by_slot[slot] = [s for s in day.ranked[slot] if s.piece.id in wanted]
             if not by_slot[slot]:
                 gaps.append(slot)
         found = Candidates(
