@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -185,6 +185,9 @@ async def got_issues(
 
 
 class MarkBody(BaseModel):
+    # A misspelt `read_on` would otherwise date the issue today.
+    model_config = ConfigDict(extra="forbid")
+
     state: Literal[*MARK_STATES]  # pyright: ignore[reportInvalidTypeForm]
     # Through this number, for a whole book at once (the edition page's Read
     # to the end): every issue from the path's number to it gets the state.

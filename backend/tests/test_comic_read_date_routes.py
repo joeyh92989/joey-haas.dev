@@ -123,6 +123,20 @@ async def test_a_future_date_is_refused_and_nothing_is_written(sessionmaker_for_
     assert await dates(factory, item_id) == {}
 
 
+async def test_a_misspelt_field_is_refused_and_nothing_is_written(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    item_id = await make(factory, issues_owned="1")
+    async with admin(factory) as client:
+        response = await client.post(
+            f"/api/comics/{item_id}/issues/1/mark",
+            json={"state": "read", "readOn": None},
+        )
+    assert response.status_code == 422, response.text
+    assert await dates(factory, item_id) == {}
+
+
 async def test_a_range_dates_unsynced_issues_and_round_trips(sessionmaker_for_test):
     factory = sessionmaker_for_test
     # No Comic Vine issue rows at all: every mark is a stub.
