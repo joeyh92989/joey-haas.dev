@@ -42,9 +42,12 @@ over what the title holds, so no key is ever removed.
   passes the pool snapshots in.
 - **Titles already logged:** the weekly queue job (`POST /api/watching/jobs/queue`) fills and refreshes
   every title's snapshot from the pool and its disc before it builds. Idempotent, additive, no
-  migration. It also keeps show season counts current.
+  migration. It also keeps season counts current for shows that are in the pool.
 - **Gap:** a title that is neither in the pool nor linked to a disc stays empty. Filling it would need a
   new TMDB call; not done here.
+- **Limitation:** a show that has left the pool keeps its last stored season counts. If you are caught
+  up and a new season airs, it is not queued until it is back in the pool. Fixing it needs a TMDB
+  refetch (`watch_log.snapshot_refresh_due` exists and has no caller).
 
 ## Tasks
 
@@ -59,4 +62,18 @@ over what the title holds, so no key is ever removed.
 
 ## Second opinion
 
-Final review: to be recorded (high-risk: #1277 changes what public routes can return).
+Gate: final review. Model: gemini-4-neon-high. Conversation: 0f6dc762-15e1-49bb-82f3-c61f2bc0db01.
+Verdict: fix first. No denied actions reported. Gemini could not run the tests or read the issues.
+Fixes are in 9dacf1a2; the review was not re-run.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| `link` accepts a want row (race in rate-a-few, other callers) | Important | accepted: `link` refuses it |
+| An owned film moved to the want list stays linked | Important | accepted: PATCH unlinks it |
+| Rows already linked wrongly have no way out | Important | accepted: a PATCH with `owned_format: none` unlinks; check query in the PR body; no data rewrite |
+| Titles made at intake are filled before enrich, and not from the pool | Important | accepted in part: they are now filled from the pool; disc metadata arrives with the job, a log or a rating |
+| PATCH rating can overwrite a fresher snapshot | Important | accepted: the fill locks and re-reads the title |
+| Empty values clobber real ones; `classify` precedence differs from the writer | Important | accepted: both fixed |
+| Disc run controls and `set_state` do not fill | Minor | noted: the weekly job fills |
+| `_swap` passes pool snapshots that change nothing | Minor | accepted: removed |
+| No rate test for a NULL format; repeated fills in one request | Minor | accepted (test); noted (repeat fills) |
