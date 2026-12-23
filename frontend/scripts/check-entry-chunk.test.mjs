@@ -388,6 +388,12 @@ describe('check-entry-chunk', () => {
     ])
   })
 
+  it('takes the shelf’s name from the slim copy, as the intake demo does (#1299)', () => {
+    const fullCopy = (rel) =>
+      rel === 'content/spine.js' ? 'full spine copy' : null
+    expect(sourceLeaks('pages/ClosetSandbox.jsx', fullCopy)).toEqual([])
+  })
+
   it('keeps the sandbox answers out of site search (#1299)', () => {
     expect(sourceLeaks('components/SearchDialog.jsx', answers)).toEqual([])
   })
@@ -419,6 +425,24 @@ describe('check-entry-chunk', () => {
     )
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain('shared-bbbbbbbb.js')
+    expect(problems[0]).toContain(SANDBOX_MARKERS[0])
+  })
+
+  it('fails when another public chunk carries the sandbox answers (#1299)', () => {
+    const files = {
+      'index-entry000.js': 'export{}',
+      'ClosetSandbox-aaaaaaaa.js': SANDBOX_MARKERS.join(';'),
+      'Item-bbbbbbbb.js': 'import"./shared-cccccccc.js"',
+      'shared-cccccccc.js': `x="${SANDBOX_MARKERS[0]}"`,
+    }
+    const read = (f) => files[f] ?? null
+    const problems = sandboxProblems(
+      'index-entry000.js',
+      Object.keys(files),
+      read,
+    )
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('Item-bbbbbbbb.js')
     expect(problems[0]).toContain(SANDBOX_MARKERS[0])
   })
 
