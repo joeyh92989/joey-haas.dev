@@ -47,7 +47,7 @@ export default function TempStepper({ label, value, step, can, onStep }) {
       </span>
       <span className={SANDBOX_STEPPER}>
         {button(-1, colder, copy.controls.colder(label, step), '\u2212')}
-        <span className={SANDBOX_VALUE}>{copy.temperature(value)}</span>
+        <span className={SANDBOX_VALUE}>{copy.controls.reading(value)}</span>
         {button(1, warmer, copy.controls.warmer(label, step), '+')}
       </span>
     </div>

@@ -42,7 +42,7 @@ describe('PieceCard', () => {
     const li = screen.getByRole('listitem')
     for (const words of [
       piece.name,
-      copy.mark.rank(2, 4),
+      '2nd of 4',
       copy.fit.warmthOff(-1),
       copy.fit.formalityOnTarget,
       copy.fit.graphicTee(data.constants.graphic_penalty),
@@ -78,5 +78,20 @@ describe('PieceCard', () => {
       }),
     )
     expect(li).toHaveTextContent(copy.anyway.bike)
+  })
+})
+
+describe('the mark of a lower-ranked piece', () => {
+  it.each([
+    [1, '1st'],
+    [2, '2nd'],
+    [3, '3rd'],
+    [4, '4th'],
+    [11, '11th'],
+    [12, '12th'],
+    [13, '13th'],
+    [21, '21st'],
+  ])('says %i as %s', (rank, ordinal) => {
+    expect(copy.mark.rank(rank, 30)).toBe(`${ordinal} of 30`)
   })
 })

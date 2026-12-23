@@ -24,7 +24,7 @@ describe('TempStepper', () => {
     )
     expect(onStep.mock.calls).toEqual([[-1], [1]])
     expect(screen.getByRole('group', { name: 'Morning' })).toHaveTextContent(
-      '40°',
+      '40°F',
     )
   })
 })

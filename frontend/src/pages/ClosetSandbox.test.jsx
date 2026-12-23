@@ -43,10 +43,10 @@ describe('/shelf/closet', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('group', { name: copy.controls.morning }),
-    ).toHaveTextContent(copy.temperature(40))
+    ).toHaveTextContent('40°F')
     expect(
       screen.getByRole('group', { name: copy.controls.afternoon }),
-    ).toHaveTextContent(copy.temperature(60))
+    ).toHaveTextContent('60°F')
     expect(
       screen.getByRole('radio', { name: copy.occasions.office }),
     ).toBeChecked()

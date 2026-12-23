@@ -19,6 +19,11 @@ const OCCASIONS = {
 const signed = (n) => (n < 0 ? `\u2212${-n}` : `${n}`)
 const degrees = (n) => `${signed(n)}°`
 
+const SUFFIXES = { 1: 'st', 2: 'nd', 3: 'rd' }
+/** 1st, 2nd, 3rd, 4th, and 11th to 13th. */
+const ordinal = (n) =>
+  `${n}${(n % 100 > 10 && n % 100 < 14 ? '' : SUFFIXES[n % 10]) || 'th'}`
+
 const steps = (n) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'step' : 'steps'}`
 
 const morning = ({ t }) => `the morning, ${degrees(t)}`
@@ -40,6 +45,7 @@ export const CLOSET_SANDBOX = {
     heading: 'The day',
     morning: 'Morning',
     afternoon: 'Afternoon',
+    reading: (value) => `${degrees(value)}F`,
     colder: (label, step) => `${label} ${step} degrees colder`,
     warmer: (label, step) => `${label} ${step} degrees warmer`,
     occasion: 'Occasion',
@@ -63,7 +69,6 @@ export const CLOSET_SANDBOX = {
   result: {
     second: 'Second choice',
     third: 'Third choice',
-    notStored: 'Not stored',
     footnote: 'Invented wardrobe. Not stored.',
     ariaLabel: 'Picked outfit',
     today: 'Today’s pick',
@@ -115,10 +120,9 @@ export const CLOSET_SANDBOX = {
     `${color} · warmth ${warmth} · formality ${formality}`,
   mark: {
     picked: 'Picked',
-    rank: (rank, total) => `${rank} of ${total}`,
+    rank: (rank, total) => `${ordinal(rank)} of ${total}`,
     ruledOut: (rule) => `Ruled out: ${rule}`,
     loosened: 'Rule loosened',
-    notNeeded: 'Not needed today',
   },
   // `off` is the piece's value less the target's: above zero is too much.
   fit: {
@@ -159,5 +163,4 @@ export const CLOSET_SANDBOX = {
     season: 'The shorts and linen rule would keep it out anyway',
     bike: 'The bike rule would keep it out anyway',
   },
-  layerNotCalledFor: 'The day doesn’t call for this layer.',
 }
