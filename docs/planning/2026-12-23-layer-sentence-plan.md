@@ -1,6 +1,7 @@
 ---
 type: plan
-status: planned
+status: done
+pr: 1327
 issue: 1316
 epic: 1289
 kind: bug
