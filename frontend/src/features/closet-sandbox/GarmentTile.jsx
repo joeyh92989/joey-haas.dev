@@ -156,8 +156,10 @@ const DRAW = {
  * @param {object} props
  * @param {{id: string, primary_hex: string}} props.piece
  * @param {string} [props.className] - The tile's size and state.
+ * @param {boolean} [props.halo] - Clear tile colour around the outline, for a
+ *   drawing over a hatched tile.
  */
-export default function GarmentTile({ piece, className }) {
+export default function GarmentTile({ piece, className, halo }) {
   const shape = SHAPES[DRAW[piece.id]]
   const { outline, detail } = drawingColors(piece.primary_hex)
   return (
@@ -173,6 +175,9 @@ export default function GarmentTile({ piece, className }) {
           strokeLinejoin="round"
           strokeLinecap="round"
         >
+          {halo && (
+            <path d={shape.body} stroke="var(--cutout-chip)" strokeWidth="8" />
+          )}
           <path d={shape.body} />
           {shape.lines && (
             <g fill="none" stroke={detail} strokeWidth="1.6">

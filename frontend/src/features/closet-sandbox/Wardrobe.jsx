@@ -97,7 +97,7 @@ function Slot({ slot, layers, day, constants }) {
           <ul className={SANDBOX_IDLE}>
             {slot.rows.map(({ piece }) => (
               <li key={piece.id} className={SANDBOX_IDLE_ITEM}>
-                <GarmentTile piece={piece} className={SANDBOX_IDLE_TILE} />
+                <GarmentTile piece={piece} className={SANDBOX_IDLE_TILE} halo />
                 {piece.name}
               </li>
             ))}

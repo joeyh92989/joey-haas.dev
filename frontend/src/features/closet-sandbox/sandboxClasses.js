@@ -111,7 +111,7 @@ export const SANDBOX_PIECE_STATUS = {
   picked:
     'border-foreground pl-3 shadow-[inset_4px_0_0_var(--accent),0_0_0_1px_var(--text)]',
   ranked: '',
-  out: 'border-dashed bg-transparent [&_svg]:opacity-40',
+  out: 'border-dashed bg-transparent [&_svg]:[fill-opacity:0.4] [&_svg_g]:opacity-40',
 }
 
 export const SANDBOX_PIECE_TILE =
@@ -159,5 +159,6 @@ export const SANDBOX_IDLE =
 export const SANDBOX_IDLE_ITEM =
   'flex items-center gap-2 text-(--text-2) text-[0.875rem] [@media(max-width:520px)]:text-[0.8125rem]'
 
+// The hatch lies under the drawing, so it never crosses the outline.
 export const SANDBOX_IDLE_TILE =
-  "size-9 [&_svg]:opacity-40 after:absolute after:inset-0 after:content-[''] after:bg-[repeating-linear-gradient(135deg,var(--highlight-ink)_0_2px,transparent_2px_7px)] after:opacity-35"
+  "size-9 [&_svg]:relative [&_svg]:[fill-opacity:0.4] [&_svg_g]:opacity-40 before:absolute before:inset-0 before:content-[''] before:bg-[repeating-linear-gradient(135deg,var(--highlight-ink)_0_2px,transparent_2px_7px)] before:opacity-35"
