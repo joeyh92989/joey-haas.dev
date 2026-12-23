@@ -118,5 +118,20 @@ data access (no findings) and a re-review of the fix commits (sound).
 
 ## Second opinion
 
-Final review: `Second opinion: skipped (quota five_hour, resets 2026-12-23T21:16:10Z)`. `gemini-4-neon-high` was
-not called. Owed: Gemini final review on PR #1324.
+Final review, `gemini-4-neon-high`, conversation `a1374218-1435-4f07-a716-c55a35930da2`, 2026-12-23, run on the PR
+after the Claude reviews. Verdict: fix first. The fix commits then had their own Opus review.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The re-sync date test wrote nothing, so it proved nothing | Important | Accepted: a public series and real pages; the behaviour was already right |
+| 2 | A failed Undo or "Read earlier" hid both buttons, and a retried Undo could un-skip | Important | Accepted: the line stays beside the error; skips are restored idempotently |
+| 3 | An Owned press on a read book could apply another book's date, and offered "Read earlier" | Important | Accepted: this book's date or none; "Read earlier" follows a Read press only |
+| 4 | Quick taps on the cover wall raced each other | Important | Accepted: one write per cover, and an older answer never replaces a newer one |
+| 5 | Old code is not safe against `0052` once a date is saved | Important | Accepted: claims corrected and Rollback written; both checks stay |
+| 6 | The issue mark route ignored a misspelt field | Minor | Accepted: unknown fields are refused |
+| 7 | `PUT` with `read: false` leaves issues read and dated | Minor | Noted: older behaviour, tested as it is |
+| 8 | The clock guard did not cover a UTC day in the store | Minor | Accepted |
+| 9 | A fixture lacked two fields, and one UI test pressed the wrong chip | Minor | Accepted |
+
+The review of the fixes found that a failed newer tap dropped an older tap's Undo (fixed) and two gaps in
+Rollback (written in).
