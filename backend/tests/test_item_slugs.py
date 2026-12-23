@@ -82,6 +82,12 @@ def test_a_game_called_taste_does_not_take_the_taste_match_route():
     assert slug == f"taste-{item.hex[:6]}"
 
 
+def test_a_game_called_closet_does_not_take_the_closet_sandbox_route():
+    item = uuid.uuid4()
+    slug = item_slugs.unique_slug("Closet", "game", item, lambda c: False)
+    assert slug == f"closet-{item.hex[:6]}"
+
+
 def test_a_title_that_is_a_uuid_never_becomes_a_uuid_shaped_slug():
     item = uuid.uuid4()
     other = str(uuid.uuid4())

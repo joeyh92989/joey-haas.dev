@@ -410,6 +410,13 @@ def test_the_taste_match_page_is_counted_as_its_own_path():
     assert normalise_path("/shelf/taste?picks=a,b,c") == "/shelf/taste"
 
 
+def test_the_closet_sandbox_page_is_counted_as_its_own_path():
+    """`closet` is a reserved slug, so /shelf/closet is a page, not an item key."""
+    assert normalise_path("/shelf/closet") == "/shelf/closet"
+    assert normalise_path("/shelf/closet/") == "/shelf/closet"
+    assert normalise_path("/shelf/closet/3") is None
+
+
 def test_the_dark_3d_shelf_page_is_counted_as_its_own_path():
     """`3d` is a reserved slug, so /shelf/3d is a page, not an item key."""
     assert normalise_path("/shelf/3d") == "/shelf/3d"
