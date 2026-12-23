@@ -12,7 +12,7 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 
-from analytics.domain import MAX_BODY_BYTES
+from analytics.domain import KITCHEN_RECIPES, MAX_BODY_BYTES
 from analytics.routes import (
     AnalyticsDeps,
     SummaryCache,
@@ -21,7 +21,14 @@ from analytics.routes import (
 )
 from analytics.routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
-from models import DailyStat, Item, ItemStatus, ItemType, PageView
+from models import (
+    DailyStat,
+    Item,
+    ItemStatus,
+    ItemType,
+    PageView,
+    ShelfList,
+)
 from request_body import read_capped
 from shelf import items_routes
 
@@ -503,6 +510,57 @@ async def test_site_stats_never_lists_a_private_series_issue_or_edition(
     # The views still count; only the private series' paths are withheld.
     assert public["views"] == 2 * len(parts)
     assert f"/shelf/{hidden_id}/ed-1-6" in {row["value"] for row in admin["pages"]}
+
+
+async def _both_reads(factory, paths):
+    """One view of each path, then the public and the admin reads."""
+    for path in paths:
+        await _view(factory, date(2026, 10, 20), path=path)
+    async with client_for(factory) as client:
+        public = (await client.get("/api/public/site-stats")).json()["thirty"]
+    async with client_for(factory, signed_in=True) as client:
+        admin = (await client.get("/api/analytics?range=30d")).json()
+    return public, admin
+
+
+def _paths(summary) -> set[str]:
+    return {row["value"] for row in summary["pages"]}
+
+
+async def test_site_stats_names_a_list_page_only_while_the_list_is_public(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    async with factory() as session:
+        session.add_all(
+            [
+                ShelfList(slug="open-list", title="Open", is_public=True),
+                ShelfList(slug="closed-list", title="Closed", is_public=False),
+            ]
+        )
+        await session.commit()
+    paths = [f"/shelf/lists/{s}" for s in ("open-list", "closed-list", "no-list")]
+    public, admin = await _both_reads(factory, paths)
+    assert _paths(public) == {"/shelf/lists/open-list"}
+    assert _paths(admin) == set(paths)
+    assert public["views"] == admin["views"] == 3
+
+
+RECIPE = f"/kitchen/{sorted(KITCHEN_RECIPES)[0]}"
+KITCHEN_PATHS = ["/kitchen", RECIPE, "/kitchen/no-such-recipe"]
+
+
+@pytest.mark.parametrize(
+    ("shown", "named"), [(False, set()), (True, {"/kitchen", RECIPE})]
+)
+async def test_site_stats_names_kitchen_pages_only_while_kitchen_is_shown(
+    sessionmaker_for_test, monkeypatch, shown, named
+):
+    monkeypatch.setattr("analytics.domain.KITCHEN_ENABLED", shown)
+    public, admin = await _both_reads(sessionmaker_for_test, KITCHEN_PATHS)
+    assert _paths(public) == named
+    assert _paths(admin) == set(KITCHEN_PATHS)
+    assert public["views"] == admin["views"] == 3
 
 
 async def test_the_public_and_admin_reads_never_share_a_cache_entry(
