@@ -58,7 +58,7 @@ Order for each day:
   them.
 - Days are assigned by bipartite matching with a capacity per piece (augmenting paths), the days with
   the fewest choices first, so the limit is met whenever the pools allow it. A day prefers a piece
-  already packed, then rank order, which keeps the bag as small as the limits allow.
+  already packed, then rank order. The bag is kept small, though not guaranteed smallest.
 - A day that cannot be matched takes the least-worn piece in its pool. No gap comes from a limit.
 - Then an arranging pass removes the same mid and bottom on consecutive days, by exchanging pieces
   between days or moving a day to a piece with a wear left. It never pushes a piece over its limit.
