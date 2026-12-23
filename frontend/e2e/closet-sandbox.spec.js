@@ -74,6 +74,38 @@ test('starts with a picked outfit, and the linen shirt out for a cold morning', 
   expect(errors).toEqual([])
 })
 
+test('a resize while docked keeps the held place at the card’s own height', async ({
+  page,
+  openRoute,
+}) => {
+  await page.setViewportSize(PHONE)
+  await open(page, openRoute)
+  const place = page.getByTestId('day-slot')
+  const height = () => place.evaluate((el) => el.getBoundingClientRect().height)
+  const natural = await height()
+  // The place is held in whole pixels.
+  const held = async () => Math.abs((await height()) - natural)
+  await dockControls(page)
+  expect(await held()).toBeLessThan(1)
+  // A phone's URL bar coming or going changes only the height.
+  // Added after the page's own listener, so it hears the resize after it.
+  await page.evaluate(() => {
+    window.__resized = new Promise((done) =>
+      window.addEventListener(
+        'resize',
+        () => requestAnimationFrame(() => requestAnimationFrame(done)),
+        { once: true },
+      ),
+    )
+  })
+  await page.setViewportSize({ width: PHONE.width, height: 700 })
+  await page.evaluate(() => window.__resized)
+  await expect(
+    day(page).getByRole('button', { name: dock.change }),
+  ).toBeVisible()
+  expect(await held()).toBeLessThan(1)
+})
+
 /** Controls in `scope` under the floor either way; a radio is its label. */
 function smallControls(scope) {
   return scope.evaluate((root, floor) => {
