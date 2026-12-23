@@ -1,6 +1,7 @@
 ---
 type: plan
-status: planned
+status: done
+pr: 1325
 issue: 1299
 epic: 1289
 kind: UI / UX (one public page, static data only)
