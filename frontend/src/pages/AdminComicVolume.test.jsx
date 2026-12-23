@@ -373,7 +373,11 @@ describe('AdminComicVolume: owned and read', () => {
     expect(writes.at(-1)).toEqual([
       'PATCH',
       `/api/comics/volumes/${VOL}`,
-      { read: false, read_on: null, restore: { issues: [] } },
+      {
+        read: false,
+        read_on: null,
+        restore: { issues: [], unread: [], reread: [] },
+      },
     ])
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
@@ -1167,7 +1171,7 @@ describe('AdminComicVolume: read dates (#1301)', () => {
     expect(writes[1][2]).toEqual({
       owned: true,
       read_on: null,
-      restore: { issues: [] },
+      restore: { issues: [], unread: [], reread: [] },
     })
     expect(writes[1][2].restore).not.toHaveProperty('read_on')
   })
@@ -1179,6 +1183,11 @@ describe('AdminComicVolume: read dates (#1301)', () => {
     ])
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(writes).toHaveLength(2))
-    expect(writes[1][2].restore).toEqual({ read_on: '2026-01-02', issues })
+    expect(writes[1][2].restore).toEqual({
+      read_on: '2026-01-02',
+      issues,
+      unread: [],
+      reread: [],
+    })
   })
 })

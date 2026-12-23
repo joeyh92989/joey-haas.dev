@@ -3,6 +3,7 @@ import {
   earlierDates,
   numberRuns,
   setMark,
+  skipIssue,
   toggleSkip,
   undoDates,
 } from './comicEdits.js'
@@ -142,5 +143,14 @@ describe('read dates (#1301)', () => {
       [9, 9],
     ])
     expect(numberRuns([])).toEqual([])
+  })
+})
+
+describe('skipIssue', () => {
+  it('adds the skip once, however often it is asked', async () => {
+    const patches = stubApi({ issues_skipped: '3' })
+    await skipIssue(ID, 5)
+    await skipIssue(ID, 3)
+    expect(patches).toEqual([{ issues_skipped: '3, 5' }])
   })
 })

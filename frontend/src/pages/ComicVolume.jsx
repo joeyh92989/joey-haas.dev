@@ -34,7 +34,7 @@ import {
   numberRuns,
   restoreSeries,
   setMark,
-  toggleSkip,
+  skipIssue,
   undoDates,
 } from '../lib/comicEdits.js'
 import { issuePath, itemPath, volumePath } from '../lib/spinePaths.js'
@@ -60,7 +60,7 @@ const SMALL_BUTTON = cx(
 /**
  * Puts a read-to-the-end back exactly: what the mark made owned goes back to
  * missing, what it only made read goes back to owned, then the skips and the
- * series' own fields return.
+ * series' own fields return. Every step is safe to repeat, for a retry.
  */
 async function undoReadToEnd(id, result) {
   const owned = new Set(result.newly_owned ?? [])
@@ -74,9 +74,16 @@ async function undoReadToEnd(id, result) {
       await setMark(id, from, state, to > from ? to : undefined, dates)
     }
   }
-  for (const n of result.unskipped ?? []) await toggleSkip(id, n)
+  for (const n of result.unskipped ?? []) await skipIssue(id, n)
   if (result.previous) await restoreSeries(id, result.previous)
 }
+
+/** Whether a mark's answer moved anything an Undo would have to put back. */
+const changedSomething = (result) =>
+  Boolean(result.previous) ||
+  ['newly_read', 'newly_owned', 'unskipped', 'dated'].some(
+    (key) => result[key]?.length,
+  )
 
 /**
  * The owner's buttons: Read to the end (when the book has a linked range on
@@ -100,13 +107,19 @@ function OwnerBox({ id, slug, range, read, onChanged }) {
     }
   })
 
-  /** One write and the page read again, with the API's words on a refusal. */
+  /**
+   * One write and the page read again, with the API's words on a refusal. The
+   * page is read after a failure too: some of the writes may have landed.
+   */
   async function run(action) {
     setBusy(true)
     setError(null)
     try {
-      await action()
-      await onChanged()
+      try {
+        await action()
+      } finally {
+        await onChanged()
+      }
     } catch (failure) {
       setError(failure?.message || ISSUE.owner.failed)
     } finally {
@@ -116,7 +129,16 @@ function OwnerBox({ id, slug, range, read, onChanged }) {
 
   const readToEnd = () =>
     run(async () => {
-      setLast(await setMark(id, range.from_number, 'read', range.to_number))
+      const result = await setMark(
+        id,
+        range.from_number,
+        'read',
+        range.to_number,
+      )
+      // A repeat press changes nothing: Undo still means the one that did.
+      setLast((previous) =>
+        changedSomething(result) ? result : (previous ?? result),
+      )
     })
 
   const undo = () =>
@@ -166,11 +188,12 @@ function OwnerBox({ id, slug, range, read, onChanged }) {
         className="comic-issue-saved mt-2 mb-0 min-h-[1.4rem] text-[0.8125rem] text-muted-foreground"
         role="status"
       >
-        {error ? (
+        {error && (
           <span className="admin-error" role="alert">
-            {error}
+            {error}{' '}
           </span>
-        ) : last ? (
+        )}
+        {last && (
           <>
             {ISSUE.owner.marked.read}{' '}
             <button
@@ -196,7 +219,7 @@ function OwnerBox({ id, slug, range, read, onChanged }) {
               </>
             )}
           </>
-        ) : null}
+        )}
       </p>
     </div>
   )

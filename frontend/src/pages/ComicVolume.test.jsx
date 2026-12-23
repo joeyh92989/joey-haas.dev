@@ -13,6 +13,7 @@ vi.mock('../lib/comicEdits.js', async (importOriginal) => ({
   setMark: vi.fn(async () => ({})),
   restoreSeries: vi.fn(async () => {}),
   toggleSkip: vi.fn(async () => {}),
+  skipIssue: vi.fn(async () => {}),
 }))
 
 const ID = '11111111-1111-1111-1111-111111111111'
@@ -534,7 +535,8 @@ describe('ComicVolume, read to the end line (#1301)', () => {
       [ID, 7, 'owned', undefined, none],
       [ID, 11, 'owned', undefined, none],
     ])
-    expect(edits.toggleSkip).toHaveBeenCalledWith(ID, 9)
+    expect(edits.skipIssue).toHaveBeenCalledWith(ID, 9)
+    expect(edits.toggleSkip).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
     )
@@ -544,4 +546,56 @@ describe('ComicVolume, read to the end line (#1301)', () => {
     await readToEnd({ ...RESULT, dated: [] })
     expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
   })
+
+  it('a second press that changes nothing keeps what Undo undoes', async () => {
+    const user = await readToEnd()
+    vi.mocked(edits.setMark).mockResolvedValue({
+      previous: null,
+      cleared: [],
+      dated: [],
+      newly_read: [],
+      newly_owned: [],
+      unskipped: [],
+    })
+    const again = screen.getByRole('button', { name: 'Read to the end' })
+    await waitFor(() => expect(again).toBeEnabled())
+    await user.click(again)
+    await waitFor(() => expect(again).toBeEnabled())
+    vi.mocked(edits.setMark).mockClear()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(edits.restoreSeries).toHaveBeenCalledWith(ID, {
+        status: 'wishlist',
+      }),
+    )
+    expect(vi.mocked(edits.setMark).mock.calls[0].slice(0, 4)).toEqual([
+      ID,
+      8,
+      'missing',
+      9,
+    ])
+  })
+
+  it.each(['Undo', 'Read earlier'])(
+    'a failed %s re-reads the page and keeps the line for a retry',
+    async (name) => {
+      const user = await readToEnd()
+      const reads = vi.mocked(globalThis.fetch).mock.calls.length
+      vi.mocked(edits.setMark).mockRejectedValueOnce(new Error('No luck'))
+      await user.click(screen.getByRole('button', { name }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('No luck')
+      await waitFor(() =>
+        expect(vi.mocked(globalThis.fetch).mock.calls.length).toBeGreaterThan(
+          reads,
+        ),
+      )
+      const retry = screen.getByRole('button', { name })
+      await waitFor(() => expect(retry).toBeEnabled())
+      await user.click(retry)
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name })).toBeNull(),
+      )
+      expect(screen.queryByRole('alert')).toBeNull()
+    },
+  )
 })

@@ -132,3 +132,12 @@ export async function toggleSkip(id, n) {
   else numbers.add(n)
   await patch(id, { issues_skipped: compactRanges(numbers) })
 }
+
+/** Skips one issue, leaving a skip already there: safe to send again. */
+export async function skipIssue(id, n) {
+  const row = await stored(id)
+  const numbers = new Set(expandRanges(row.issues_skipped))
+  if (numbers.has(n)) return
+  numbers.add(n)
+  await patch(id, { issues_skipped: compactRanges(numbers) })
+}

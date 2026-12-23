@@ -136,20 +136,26 @@ export const findMetronContents = (volumeId) =>
   )
 
 /**
- * The PATCH that undoes an Owned or Read press: no new date, and the cleared
- * ones restored. The book's own date is sent only when the press cleared it;
- * a null there would clear the date of a book that stays read.
+ * The PATCH that undoes an Owned or Read press: no new date, the cleared ones
+ * restored, and the marks put back by name (what it newly read is unread, what
+ * it newly unread is read again). The book's own date is sent only when the
+ * press cleared it; a null there would clear the date of a book that stays
+ * read.
  *
  * @param {'owned'|'read'} field
  * @param {boolean} was
- * @param {{read_on: string|null, issues: object[]}} [cleared]
+ * @param {{cleared?: {read_on: string|null, issues: object[]},
+ *   newly_read?: object[], newly_unread?: object[]}} press - The press's
+ *   answer.
  */
-export const undoMarks = (field, was, cleared) => ({
+export const undoMarks = (field, was, press) => ({
   [field]: was,
   read_on: null,
   restore: {
-    ...(cleared?.read_on ? { read_on: cleared.read_on } : {}),
-    issues: cleared?.issues ?? [],
+    ...(press.cleared?.read_on ? { read_on: press.cleared.read_on } : {}),
+    issues: press.cleared?.issues ?? [],
+    unread: press.newly_read ?? [],
+    reread: press.newly_unread ?? [],
   },
 })
 

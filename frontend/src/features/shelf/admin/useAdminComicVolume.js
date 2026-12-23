@@ -143,7 +143,7 @@ export function useAdminComicVolume() {
         text: COPY.status.marked(volume.label, what, !was),
         undo: () =>
           write('shelf', async () => {
-            await markVolume(volume.id, undoMarks(field, was, result.cleared))
+            await markVolume(volume.id, undoMarks(field, was, result))
             apply(was)
             setLine(null)
           }),
