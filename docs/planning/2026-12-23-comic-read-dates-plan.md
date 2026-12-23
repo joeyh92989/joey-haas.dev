@@ -74,3 +74,22 @@ public changes yet).
 
 Targeted pytest (comics, marks, intake, bulk, clock, migrations), vitest, ruff, pyright, prettier, eslint,
 typecheck, build, docs index. Screenshots of the admin line at 400 and 1280 px, light and dark.
+
+## Review
+
+Claude reviews, 2026-12-23: a whole-branch review (Opus), a bug hunt (`/code-review high`), a security review of
+data access (no findings) and a re-review of the fix commits (sound).
+
+| Finding | Disposition |
+|---|---|
+| Undo of a book press was not exact: it could leave today's date on a loose single, or lose an earlier date | Fixed |
+| A book read now could give an issue another book's older date | Fixed |
+| A second "Read to the end" press replaced the Undo with an empty one | Fixed |
+| A failed Undo of "Read to the end" left the page stale with no retry | Fixed |
+| This doc had a status the docs check rejects | Fixed |
+| `PUT` with `read: false` leaves the issues' marks and dates (older behaviour) | Noted, tested as it is |
+
+## Second opinion
+
+Final review: `Second opinion: skipped (quota five_hour, resets 2026-12-23T21:16:10Z)`. `gemini-4-neon-high` was
+not called. Owed: Gemini final review on this story's PR (risk: migration).
