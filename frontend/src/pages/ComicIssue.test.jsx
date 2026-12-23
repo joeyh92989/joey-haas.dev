@@ -17,6 +17,7 @@ vi.mock('../lib/comicEdits.js', async (importOriginal) => ({
   setMark: vi.fn(async () => ({})),
   restoreSeries: vi.fn(async () => {}),
   toggleSkip: vi.fn(async () => {}),
+  skipIssue: vi.fn(async () => {}),
 }))
 
 const ID = '11111111-1111-1111-1111-111111111111'
@@ -563,7 +564,8 @@ describe('ComicIssue, Undo', () => {
         },
       ),
     )
-    expect(edits.toggleSkip).toHaveBeenCalledWith(ID, 58)
+    expect(edits.skipIssue).toHaveBeenCalledWith(ID, 58)
+    expect(edits.toggleSkip).not.toHaveBeenCalled()
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'I own this' })).toHaveFocus(),
     )
@@ -686,5 +688,53 @@ describe('ComicIssue, read dates (#1301)', () => {
       read_on: null,
       restore: cleared,
     })
+  })
+})
+
+describe('ComicIssue, a failed write (#1301)', () => {
+  const publicReads = (fetch) =>
+    fetch.mock.calls.filter(([url]) => String(url).includes('/api/public/'))
+      .length
+
+  it('keeps Undo after a partial failure, reads the page again and retries safely', async () => {
+    vi.mocked(edits.setMark).mockResolvedValue({ previous: null })
+    const fetch = stubApi({
+      page: { state: 'missing' },
+      stored: { ...STORED, issues_owned: '1–10', issues_skipped: '58' },
+    })
+    renderIssue({ signedIn: true })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'I own this' }),
+    )
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    const before = publicReads(fetch)
+    vi.mocked(edits.skipIssue).mockRejectedValueOnce(new Error('Skip refused'))
+    await userEvent.click(undo)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Skip refused')
+    await waitFor(() => expect(publicReads(fetch)).toBeGreaterThan(before))
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+    )
+    expect(edits.skipIssue).toHaveBeenCalledTimes(2)
+    expect(edits.toggleSkip).not.toHaveBeenCalled()
+  })
+
+  it('keeps both buttons when Read earlier fails', async () => {
+    vi.mocked(edits.setMark).mockResolvedValue({ dated: [58], cleared: [] })
+    stubApi({ stored: { ...STORED, issues_owned: '1–60' } })
+    renderIssue({ signedIn: true })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'I’ve read this' }),
+    )
+    const earlier = await screen.findByRole('button', { name: 'Read earlier' })
+    vi.mocked(edits.setMark).mockRejectedValueOnce(new Error('Refused'))
+    await userEvent.click(earlier)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refused')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Read earlier' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull(),
+    )
   })
 })

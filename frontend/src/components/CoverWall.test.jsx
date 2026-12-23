@@ -517,4 +517,23 @@ describe('CoverWall failed writes and races (#1301)', () => {
     )
     expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
   })
+
+  it.each(['Undo', 'Read earlier'])(
+    'keeps both buttons when %s fails, and a retry sends the same',
+    async (name) => {
+      const onMark = vi.fn(async () => ({ dated: [2], cleared: [] }))
+      const user = owner(onMark)
+      await user.click(cover(2))
+      onMark.mockRejectedValueOnce(new Error('That save was refused'))
+      await user.click(screen.getByRole('button', { name }))
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'That save was refused',
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Read earlier' })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name }))
+      expect(onMark.mock.calls[2]).toEqual(onMark.mock.calls[1])
+      expect(screen.queryByRole('alert')).toBeNull()
+    },
+  )
 })

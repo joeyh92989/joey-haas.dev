@@ -5,7 +5,8 @@ import { volume as COPY } from '../../../content/adminVolume.js'
 
 /**
  * One line under a thing the owner changed: what happened, Undo, and "Read
- * earlier" when the change saved a read date.
+ * earlier" when the change saved a read date. A failed write shows beside the
+ * line, which keeps its buttons for another try.
  */
 export default function VolumeStatusLine({ line, area, error, busy = false }) {
   const undoRef = useRef(null)
@@ -21,11 +22,12 @@ export default function VolumeStatusLine({ line, area, error, busy = false }) {
 
   return (
     <p className={`wall-status ${WALL_STATUS}`} role="status">
-      {error?.area === area ? (
+      {error?.area === area && (
         <span className="admin-error" role="alert">
-          {error.text}
+          {error.text}{' '}
         </span>
-      ) : line?.area === area ? (
+      )}
+      {line?.area === area && (
         <>
           {line.text}
           {line.undo && (
@@ -56,7 +58,7 @@ export default function VolumeStatusLine({ line, area, error, busy = false }) {
             </>
           )}
         </>
-      ) : null}
+      )}
     </p>
   )
 }

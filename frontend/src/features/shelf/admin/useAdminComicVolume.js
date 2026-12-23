@@ -107,6 +107,15 @@ export function useAdminComicVolume() {
     setFacts((current) => ({ ...current, [field]: event.target.value }))
   }
 
+  /** The book again, after a write that may or may not have landed. */
+  async function reread() {
+    try {
+      setVolume(await getVolume(volume.id))
+    } catch {
+      // Gone or unreachable: the page keeps what it has.
+    }
+  }
+
   /** Runs one write: busy while it is out, the API's words on a refusal. */
   async function write(area, run) {
     setBusy(true)
@@ -120,7 +129,10 @@ export function useAdminComicVolume() {
       setError({ area, text: failure.message || COPY.status.failed })
       // The reply may have been lost after the write: read the truth.
       // A refusal (it has a status) changed nothing; a lost reply may have.
-      if (!failure?.status) await refreshItems(queryClient)
+      if (!failure?.status) {
+        await refreshItems(queryClient)
+        await reread()
+      }
       return failure
     } finally {
       setBusy(false)

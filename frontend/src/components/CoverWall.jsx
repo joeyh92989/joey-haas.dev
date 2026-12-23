@@ -130,6 +130,7 @@ function OwnerTile({ tile, series, onTap, linked, busy }) {
  * cover is a button: a tap sets the book's state through `onMark`, the
  * status line under the wall says what changed and Undo puts it back. When
  * the tap saved a read date, "Read earlier" beside it takes the date away.
+ * A refusal shows beside the line, which keeps its buttons for another try.
  * Show: All or Missing (the store list).
  *
  * Owned and read come from the marks on the wall's rows; the ranges in the
@@ -464,11 +465,12 @@ export default function CoverWall({
       )}
       {owner && (
         <p className={`wall-status ${WALL_STATUS}`} role="status">
-          {error ? (
+          {error && (
             <span className="admin-error" role="alert">
-              {error}
+              {error}{' '}
             </span>
-          ) : last ? (
+          )}
+          {last && (
             <>
               {OWNER.marked(series.title, last.n, OWNER.words[last.now])}{' '}
               <button
@@ -494,7 +496,7 @@ export default function CoverWall({
                 </>
               )}
             </>
-          ) : null}
+          )}
         </p>
       )}
       <ul className={`cover-wall-key ${WALL_KEY}`} aria-label={RUN.key}>

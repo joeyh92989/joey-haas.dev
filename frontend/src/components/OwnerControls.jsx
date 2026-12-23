@@ -9,6 +9,7 @@ import {
   earlierDates,
   restoreSeries,
   setMark,
+  skipIssue,
   toggleSkip,
   undoDates,
 } from '../lib/comicEdits.js'
@@ -31,7 +32,7 @@ const TOGGLE = cn(
  * (`lib/comicEdits.js`). `onChanged` reloads the public page. The status
  * line under the buttons names the change and offers Undo, and "Read
  * earlier" when the change saved a read date. A refusal from the API is shown
- * in its own words.
+ * in its own words, beside the line, and the page is read again.
  *
  * `stored` is the owner's own row, which is the only place a skip exists:
  * it never reaches the public page.
@@ -78,8 +79,13 @@ export default function OwnerControls({
     setBusy(true)
     setError(null)
     try {
-      const result = await action()
-      await onChanged()
+      let result
+      try {
+        result = await action()
+      } finally {
+        // After a failure too: some of the writes may have landed.
+        await onChanged()
+      }
       setLast(
         done && {
           ...done,
@@ -108,7 +114,8 @@ export default function OwnerControls({
     refocus.current = ownRef
     run(async () => {
       await setMark(id, n, was, undefined, undoDates(cleared))
-      if (wasSkipped) await toggleSkip(id, n)
+      // Safe to send again, where a toggle would un-skip on a retry.
+      if (wasSkipped) await skipIssue(id, n)
       if (previous) await restoreSeries(id, previous)
     }, null)
   }
@@ -118,10 +125,13 @@ export default function OwnerControls({
     setBusy(true)
     setError(null)
     try {
-      await setMark(id, n, last.now, undefined, earlierDates(last.dated))
-      refocus.current = undoRef
-      setLast({ ...last, dated: [] })
-      await onChanged()
+      try {
+        await setMark(id, n, last.now, undefined, earlierDates(last.dated))
+        refocus.current = undoRef
+        setLast({ ...last, dated: [] })
+      } finally {
+        await onChanged()
+      }
     } catch (failure) {
       setError(failure?.message || COPY.failed)
     } finally {
@@ -173,11 +183,12 @@ export default function OwnerControls({
         className="comic-issue-saved mt-2 mb-0 min-h-[1.4rem] text-[0.8125rem] text-muted-foreground"
         role="status"
       >
-        {error ? (
+        {error && (
           <span className="admin-error" role="alert">
-            {error}
+            {error}{' '}
           </span>
-        ) : last ? (
+        )}
+        {last && (
           <>
             {COPY.marked[last.now]}{' '}
             <button
@@ -206,7 +217,7 @@ export default function OwnerControls({
               </>
             )}
           </>
-        ) : null}
+        )}
       </p>
     </div>
   )

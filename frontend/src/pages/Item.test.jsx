@@ -1497,6 +1497,57 @@ describe('Item cover wall', () => {
       await waitFor(() => expect(status).not.toHaveTextContent('Undo'))
     })
 
+    it('keeps Undo after a partial failure, reads again, and a retry never un-skips (#1301)', async () => {
+      const row = { issues_owned: '', issues_skipped: '5', playthroughs: [] }
+      const marks = stubMarks()
+      const server = globalThis.fetch
+      let patches = 0
+      let publicReads = 0
+      const fetch = vi.fn(async (url, options = {}) => {
+        const text = String(url)
+        if (text.includes('/api/public/')) publicReads += 1
+        if (options.method === 'PATCH') {
+          patches += 1
+          if (patches === 1)
+            return {
+              ok: false,
+              status: 422,
+              json: async () => ({ detail: 'Skip refused' }),
+            }
+          Object.assign(row, JSON.parse(options.body))
+          return { ok: true, status: 200, json: async () => row }
+        }
+        const response = await server(url, options)
+        if (text.includes('/api/public/')) return response
+        // Owning the issue drops its skip, as the mark route does.
+        if (options.method === 'POST') {
+          if (JSON.parse(options.body).state === 'owned')
+            row.issues_skipped = null
+          return response
+        }
+        return { ok: true, status: 200, json: async () => ({ ...row }) }
+      })
+      vi.stubGlobal('fetch', fetch)
+      await renderSaga({ signedIn: true })
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Saga #5, Skipped. Mark owned',
+        }),
+      )
+      const undo = await screen.findByRole('button', { name: 'Undo' })
+      await waitFor(() => expect(undo).toBeEnabled())
+      const before = publicReads
+      await userEvent.click(undo)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Skip refused')
+      expect(publicReads).toBeGreaterThan(before)
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+      )
+      expect(row.issues_skipped).toBe('5')
+      expect(marks.posts).toHaveLength(3)
+    })
+
     it('Read earlier re-posts the tap with no date (#1301)', async () => {
       const state = stubMarks({ answer: { dated: [5] } })
       await renderSaga({ signedIn: true })

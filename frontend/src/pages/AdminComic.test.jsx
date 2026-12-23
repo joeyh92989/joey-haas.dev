@@ -237,6 +237,52 @@ describe('AdminComic', () => {
     })
   })
 
+  it('keeps Undo after a partial failure, reads again, and a retry never un-skips (#1301)', async () => {
+    const item = { ...COMIC, issues_skipped: '5' }
+    stubApi({ item })
+    const server = globalThis.fetch
+    let patches = 0
+    let wallReads = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if (String(url).endsWith('/wall')) wallReads += 1
+        if (options.method === 'PATCH') {
+          patches += 1
+          if (patches === 1)
+            return {
+              ok: false,
+              status: 422,
+              json: async () => ({ detail: 'Skip refused' }),
+            }
+          Object.assign(item, JSON.parse(options.body))
+        }
+        // Owning the issue drops its skip, as the mark route does.
+        if (
+          options.method === 'POST' &&
+          JSON.parse(options.body).state === 'owned'
+        )
+          item.issues_skipped = null
+        return server(url, options)
+      }),
+    )
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Skipped/ }),
+    )
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    await waitFor(() => expect(undo).toBeEnabled())
+    const before = wallReads
+    await userEvent.click(undo)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Skip refused')
+    expect(wallReads).toBeGreaterThan(before)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+    )
+    expect(item.issues_skipped).toBe('5')
+  })
+
   it('shows the owner’s skip on the wall', async () => {
     stubApi()
     renderPage()

@@ -4,7 +4,7 @@ import { useCanonicalKey } from '../../lib/useCanonicalKey.js'
 import { spine } from '../../content/spine.js'
 import { apiFetch } from '../../lib/api.js'
 import { expandRanges } from '../../lib/comics.js'
-import { restoreSeries, setMark, toggleSkip } from '../../lib/comicEdits.js'
+import { restoreSeries, setMark, skipIssue } from '../../lib/comicEdits.js'
 import { readSnapshot } from '../../lib/snapshot.js'
 import { usePageTitle } from '../../lib/usePageTitle.js'
 import { isItemId, itemPath } from '../../lib/spinePaths.js'
@@ -128,12 +128,16 @@ export function useItemPage(id) {
    */
   const markIssue = useCallback(
     async (n, state, undo = {}) => {
-      const result = await setMark(itemId, n, state, undefined, undo.dates)
-      // Undo puts back what the first tap moved, and a skip the tap cleared.
-      if (undo.skip) await toggleSkip(itemId, n)
-      if (undo.restore) await restoreSeries(itemId, undo.restore)
-      await Promise.all([refresh(), loadWall(), loadOwner()])
-      return result
+      try {
+        const result = await setMark(itemId, n, state, undefined, undo.dates)
+        // Undo puts back what the first tap moved, and a skip the tap cleared.
+        if (undo.skip) await skipIssue(itemId, n)
+        if (undo.restore) await restoreSeries(itemId, undo.restore)
+        return result
+      } finally {
+        // Whichever step failed, an earlier one may have written.
+        await Promise.all([refresh(), loadWall(), loadOwner()])
+      }
     },
     [itemId, refresh, loadWall, loadOwner],
   )
