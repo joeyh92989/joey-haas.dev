@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1313
 issue: [1277, 1283]
 epic: 933
 kind: bug fix (backend)
