@@ -108,17 +108,19 @@ BOOKS = {
 }
 LOOSE = {"run": 6, "book_line": 0, "single_book": 0, "both": 4}
 # The shelf body's reads: each title's read-to marker, the (number, date) of its
-# read issues (a gap at 3, which has no date) and its dated books by slug.
-READ_TO = {"run": 4}
+# read issues, and its dated books by slug with the issues each one collects.
+# Paper Moons' issues row has a gap (1 and 3); Harbor Lights' first book takes
+# issue 1, and issue 2 has no date.
+READ_TO = {"run": 2, "both": 2}
 READ_ISSUES = {
-    "run": [
-        (1, date(2026, 11, 1)),
-        (2, date(2026, 11, 1)),
-        (3, None),
-        (4, date(2026, 11, 1)),
-    ],
+    "run": [(1, date(2026, 11, 1)), (3, date(2026, 11, 1))],
+    "both": [(1, date(2026, 10, 28)), (2, None)],
 }
-BOOK_DATES = {("book_line", "vol-1"): date(2026, 10, 20)}
+BOOK_DATES = {
+    ("book_line", "vol-1"): date(2026, 10, 20),
+    ("both", "vol-1"): date(2026, 10, 28),
+}
+BOOK_RANGES = {("both", "vol-1"): ((1, 2),)}
 
 
 def comic_block(kind):
@@ -247,8 +249,9 @@ def shelf():
                 slug=v.slug,
                 label=v.label,
                 owned=v.owned,
-                read=v.read,
+                read=v.read or (kind, v.slug) in BOOK_DATES,
                 own=True,
+                ranges=BOOK_RANGES.get((kind, v.slug), ()),
                 line_number=v.line_number,
                 cover_url=v.cover_url,
                 read_on=BOOK_DATES.get((kind, v.slug)),
