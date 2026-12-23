@@ -61,7 +61,7 @@ const WALL = {
 }
 
 /** The API: reads answer, writes are recorded and answer ok. */
-function stubApi({ item = COMIC, wall = WALL, fail = {} } = {}) {
+function stubApi({ item = COMIC, wall = WALL, fail = {}, mark = {} } = {}) {
   const writes = []
   const fetch = vi.fn(async (url, options = {}) => {
     const path = String(url)
@@ -100,7 +100,11 @@ function stubApi({ item = COMIC, wall = WALL, fail = {} } = {}) {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ ...item, ...JSON.parse(options.body ?? '{}') }),
+      json: async () => ({
+        ...item,
+        ...(path.endsWith('/mark') ? mark : {}),
+        ...JSON.parse(options.body ?? '{}'),
+      }),
     }
   })
   vi.stubGlobal('fetch', fetch)
@@ -206,6 +210,77 @@ describe('AdminComic', () => {
       expect.stringContaining('/api/comics/abc/issues/5/mark'),
       { state: 'owned' },
     ])
+  })
+
+  it('Read earlier and Undo post the dates they mean (#1301)', async () => {
+    const cleared = [{ number: 5, read_on: '2026-01-02' }]
+    const { writes } = stubApi({ mark: { dated: [5], cleared } })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Missing/ }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Read earlier' }),
+    )
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1][2]).toEqual({
+      state: 'owned',
+      read_on: null,
+      restore: [{ number: 5, read_on: null }],
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(writes).toHaveLength(3))
+    expect(writes[2][2]).toEqual({
+      state: 'missing',
+      read_on: null,
+      restore: cleared,
+    })
+  })
+
+  it('keeps Undo after a partial failure, reads again, and a retry never un-skips (#1301)', async () => {
+    const item = { ...COMIC, issues_skipped: '5' }
+    stubApi({ item })
+    const server = globalThis.fetch
+    let patches = 0
+    let wallReads = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if (String(url).endsWith('/wall')) wallReads += 1
+        if (options.method === 'PATCH') {
+          patches += 1
+          if (patches === 1)
+            return {
+              ok: false,
+              status: 422,
+              json: async () => ({ detail: 'Skip refused' }),
+            }
+          Object.assign(item, JSON.parse(options.body))
+        }
+        // Owning the issue drops its skip, as the mark route does.
+        if (
+          options.method === 'POST' &&
+          JSON.parse(options.body).state === 'owned'
+        )
+          item.issues_skipped = null
+        return server(url, options)
+      }),
+    )
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Skipped/ }),
+    )
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    await waitFor(() => expect(undo).toBeEnabled())
+    const before = wallReads
+    await userEvent.click(undo)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Skip refused')
+    expect(wallReads).toBeGreaterThan(before)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+    )
+    expect(item.issues_skipped).toBe('5')
   })
 
   it('shows the owner’s skip on the wall', async () => {

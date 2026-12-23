@@ -765,6 +765,7 @@ export const spine = {
         openName: (series, n) => `Open ${series} #${n}`,
         marked: (series, n, state) => `${series} #${n} marked ${state}.`,
         undo: 'Undo',
+        readEarlier: 'Read earlier',
         failed: 'Could not save that. Try again.',
         /** Lower-case state words for the status line. */
         words: { read: 'read', owned: 'owned', missing: 'missing' },
@@ -964,13 +965,14 @@ export const spine = {
         skip: 'Skip · private',
         skipped: 'Skipped · private ✓',
         failed: 'Could not save that change. Try again.',
-        /** The status line under the buttons, and the word Undo. */
+        /** The status line under the buttons, and its two buttons. */
         marked: {
           missing: 'Marked missing.',
           owned: 'Marked owned.',
           read: 'Marked read.',
         },
         undo: 'Undo',
+        readEarlier: 'Read earlier',
         /** The server's words for a book held only in an edition. */
         inEdition: (label) => `In ${label}. Change that on the book’s page.`,
       },

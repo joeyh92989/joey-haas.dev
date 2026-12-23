@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DETAIL_PANEL_HEAD } from './detailClasses.js'
 import { Link } from 'react-router'
 import { spine } from '../content/spine.js'
+import { earlierDates, undoDates } from '../lib/comicEdits.js'
 import { expandRanges, monthYear } from '../lib/comics.js'
 import { wallTiles } from '../lib/coverWall.js'
 import { issuePath } from '../lib/spinePaths.js'
@@ -51,7 +52,7 @@ const NEXT = {
  * its number is a link beside it (a sibling, never nested). The button's name
  * says where the book is and what a tap does.
  */
-function OwnerTile({ tile, series, onTap, linked }) {
+function OwnerTile({ tile, series, onTap, linked, busy }) {
   const next = NEXT[tile.state]
   const date = tile.store_date ? monthYear(tile.store_date) : null
   const stateWord = WALL.names[tile.state]
@@ -72,6 +73,8 @@ function OwnerTile({ tile, series, onTap, linked }) {
             stateWord,
             OWNER.do[next],
           )}
+          // Not `disabled`: the cover keeps the focus while it saves.
+          aria-disabled={busy || undefined}
           onClick={() => onTap(tile.n, tile.state, next)}
         >
           <span
@@ -125,7 +128,9 @@ function OwnerTile({ tile, series, onTap, linked }) {
  * covers, with a fold tile first that closes it again; which stretches are
  * open lasts for the visit. Signed in (`onMark`), the wall is open and each
  * cover is a button: a tap sets the book's state through `onMark`, the
- * status line under the wall says what changed and Undo puts it back.
+ * status line under the wall says what changed and Undo puts it back. When
+ * the tap saved a read date, "Read earlier" beside it takes the date away.
+ * A refusal shows beside the line, which keeps its buttons for another try.
  * Show: All or Missing (the store list).
  *
  * Owned and read come from the marks on the wall's rows; the ranges in the
@@ -141,9 +146,11 @@ function OwnerTile({ tile, series, onTap, linked }) {
  *   the title also has books.
  * @param {boolean} [props.linked] - Whether the covers open their pages
  *   (default). The admin page of a private series has none to open.
- * @param {(n: number, state: 'missing'|'owned'|'read') => Promise<void>} [props.onMark]
- *   Signed in only: writes one book's state and resolves once the page has
- *   the new data; rejects with an Error whose message is shown.
+ * @param {(n: number, state: 'missing'|'owned'|'read', undo?: object) => Promise<object|void>} [props.onMark]
+ *   Signed in only: writes one book's state and resolves with the mark
+ *   route's answer once the page has the new data; rejects with an Error
+ *   whose message is shown. `undo` carries what to put back and the date
+ *   fields to send.
  */
 export default function CoverWall({
   title = WALL.title,
@@ -161,6 +168,14 @@ export default function CoverWall({
   const [pending, setPending] = useState({})
   const [last, setLast] = useState(null)
   const [error, setError] = useState(null)
+  // Writes out; the line's buttons wait for them.
+  const [writing, setWriting] = useState(0)
+  // Covers with a write out (a ref, so a double click is caught before the
+  // next render), the number of the newest mark, and of the newest one that
+  // succeeded: an older answer never replaces its line.
+  const out = useRef(new Set())
+  const newest = useRef(0)
+  const applied = useRef(0)
   const focusKey = useRef(null)
   const ref = useRef(null)
   const { comic } = detail
@@ -219,15 +234,38 @@ export default function CoverWall({
         )
       : tiles
 
+  const release = (n) => {
+    out.current.delete(n)
+    setPending((current) => {
+      const rest = { ...current }
+      delete rest[n]
+      return rest
+    })
+    setWriting((count) => count - 1)
+  }
+
   async function mark(n, was, now, { undo = false, skipped: wasSkipped } = {}) {
+    if (out.current.has(n)) return
+    out.current.add(n)
+    newest.current += 1
+    const request = newest.current
     setError(null)
     setPending((current) => ({ ...current, [n]: now }))
+    setWriting((count) => count + 1)
     try {
       const result = await onMark(
         n,
         now,
-        undo ? { skip: last?.skipped, restore: last?.previous } : {},
+        undo
+          ? {
+              skip: last?.skipped,
+              restore: last?.previous,
+              dates: undoDates(last?.cleared),
+            }
+          : {},
       )
+      if (request < applied.current) return
+      applied.current = request
       setLast(
         undo
           ? null
@@ -237,20 +275,41 @@ export default function CoverWall({
               now,
               skipped: wasSkipped,
               previous: result?.previous ?? null,
+              cleared: result?.cleared ?? [],
+              dated: result?.dated ?? [],
             },
       )
     } catch (failure) {
       setError(failure?.message || OWNER.failed)
     } finally {
-      setPending((current) => {
-        const rest = { ...current }
-        delete rest[n]
-        return rest
-      })
+      release(n)
+    }
+  }
+
+  /** The same mark again with no date, taking away the ones it saved. */
+  async function readEarlier() {
+    const line = last
+    if (out.current.has(line.n)) return
+    out.current.add(line.n)
+    setError(null)
+    setPending((current) => ({ ...current, [line.n]: line.now }))
+    setWriting((count) => count + 1)
+    try {
+      await onMark(line.n, line.now, { dates: earlierDates(line.dated) })
+      // The button goes with the dates: focus moves to Undo.
+      focusKey.current = 'undo'
+      setLast((current) =>
+        current === line ? { ...current, dated: [] } : current,
+      )
+    } catch (failure) {
+      setError(failure?.message || OWNER.failed)
+    } finally {
+      release(line.n)
     }
   }
 
   const tap = (n, was, now) => {
+    if (out.current.has(n)) return
     // Under Show: Missing the tapped cover leaves the list: focus moves to
     // the next cover, or the heading when it was the last.
     if (filter === 'missing') {
@@ -335,6 +394,7 @@ export default function CoverWall({
             series={series}
             onTap={tap}
             linked={linked}
+            busy={tile.n in pending}
           />
         ) : (
           <CoverTile
@@ -408,18 +468,38 @@ export default function CoverWall({
       )}
       {owner && (
         <p className={`wall-status ${WALL_STATUS}`} role="status">
-          {error ? (
+          {error && (
             <span className="admin-error" role="alert">
-              {error}
+              {error}{' '}
             </span>
-          ) : last ? (
+          )}
+          {last && (
             <>
               {OWNER.marked(series.title, last.n, OWNER.words[last.now])}{' '}
-              <button type="button" className="link-button" onClick={undo}>
+              <button
+                type="button"
+                className="link-button"
+                data-focus="undo"
+                disabled={writing > 0}
+                onClick={undo}
+              >
                 {OWNER.undo}
               </button>
+              {last.dated.length > 0 && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="link-button"
+                    disabled={writing > 0}
+                    onClick={readEarlier}
+                  >
+                    {OWNER.readEarlier}
+                  </button>
+                </>
+              )}
             </>
-          ) : null}
+          )}
         </p>
       )}
       <ul className={`cover-wall-key ${WALL_KEY}`} aria-label={RUN.key}>

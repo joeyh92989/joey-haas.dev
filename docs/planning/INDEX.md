@@ -293,6 +293,12 @@
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
 | 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
+### Epic #1287
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
+
 ### No epic
 
 | Date | Title | Type | Status | Issue | Epic |

@@ -26,6 +26,7 @@ CLOCK_FILES = [
     "shelf/schemas.py",
     "intake/routes.py",
     "comics/routes.py",
+    "comics/store.py",
     *WARDROBE_FILES,
     *TODAY_FILES,
     "core/clocks.py",
@@ -35,6 +36,7 @@ CLOCK_FILES = [
 # `datetime.now(UTC)` as the cache's clock, so the public modules are checked for
 # the UTC day only.
 UTC_DAY_FILES = [
+    "comics/store.py",
     "shelf/picker_routes.py",
     "shelf/journal_routes.py",
     "public/collection.py",

@@ -53,6 +53,7 @@ export const volume = {
     hint: 'These save the moment you press them.',
     marked: (label, what, on) => `${label}: ${what} ${on ? 'on' : 'off'}.`,
     undo: 'Undo',
+    readEarlier: 'Read earlier',
     failed: 'Couldn’t save that. Try again.',
   },
   cover: {

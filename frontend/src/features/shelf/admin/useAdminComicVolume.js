@@ -8,6 +8,7 @@ import {
   adminVolumePath,
   collectBody,
   deleteVolume,
+  earlierMarks,
   factsPayload,
   getVolume,
   listVolumes,
@@ -17,6 +18,7 @@ import {
   replaceBody,
   replaceVolume,
   toFacts,
+  undoMarks,
 } from '../../../lib/volumeEdits.js'
 
 /** The comics on the shelf, for the link and move choosers. */
@@ -105,6 +107,15 @@ export function useAdminComicVolume() {
     setFacts((current) => ({ ...current, [field]: event.target.value }))
   }
 
+  /** The book again, after a write that may or may not have landed. */
+  async function reread() {
+    try {
+      setVolume(await getVolume(volume.id))
+    } catch {
+      // Gone or unreachable: the page keeps what it has.
+    }
+  }
+
   /** Runs one write: busy while it is out, the API's words on a refusal. */
   async function write(area, run) {
     setBusy(true)
@@ -118,28 +129,52 @@ export function useAdminComicVolume() {
       setError({ area, text: failure.message || COPY.status.failed })
       // The reply may have been lost after the write: read the truth.
       // A refusal (it has a status) changed nothing; a lost reply may have.
-      if (!failure?.status) await refreshItems(queryClient)
+      if (!failure?.status) {
+        await refreshItems(queryClient)
+        await reread()
+      }
       return failure
     } finally {
       setBusy(false)
     }
   }
 
+  /**
+   * Owned or Read, saved at once. The line offers Undo, and "Read earlier"
+   * when a Read press that turned read on saved a date (an Owned press keeps
+   * the book's date, so there is none to take back).
+   */
   function toggle(field, what) {
     const was = volume[field]
+    const apply = (value) =>
+      setVolume((current) => ({ ...current, [field]: value }))
     return write('shelf', async () => {
-      await markVolume(volume.id, { [field]: !was })
-      setVolume((current) => ({ ...current, [field]: !was }))
-      setLine({
+      const result = await markVolume(volume.id, { [field]: !was })
+      apply(!was)
+      const line = {
         area: 'shelf',
         text: COPY.status.marked(volume.label, what, !was),
         undo: () =>
           write('shelf', async () => {
-            await markVolume(volume.id, { [field]: was })
-            setVolume((current) => ({ ...current, [field]: was }))
+            await markVolume(volume.id, undoMarks(field, was, result))
+            apply(was)
             setLine(null)
           }),
-      })
+      }
+      const { dated } = result
+      setLine(
+        field === 'read' && !was && (dated?.book || dated?.issues.length)
+          ? {
+              ...line,
+              earlier: () =>
+                write('shelf', async () => {
+                  await markVolume(volume.id, earlierMarks(field, !was, dated))
+                  // The button goes with the dates: focus moves to Undo.
+                  setLine({ ...line, focusUndo: true })
+                }),
+            }
+          : line,
+      )
     })
   }
 

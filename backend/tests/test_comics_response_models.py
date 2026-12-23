@@ -64,7 +64,10 @@ async def test_mark_body_is_the_state_plus_what_the_tap_did(sessionmaker_for_tes
                 f"/api/comics/{item_id}/issues/3/mark", json={"state": "owned"}
             )
         ).json()
-    assert set(body) == STATE_KEYS | {"number", "state", "previous"}
+    assert set(body) == STATE_KEYS | {
+        "number", "state", "previous", "cleared", "dated", "newly_read",
+        "newly_owned", "unskipped",
+    }  # fmt: skip
     assert body["previous"] is None
 
 

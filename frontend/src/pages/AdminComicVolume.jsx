@@ -174,7 +174,12 @@ export default function AdminComicVolume() {
           <p className={`${MUTED} comic-hint ${COMIC_HINT}`}>
             {COPY.status.hint}
           </p>
-          <VolumeStatusLine line={line} area="shelf" error={error} />
+          <VolumeStatusLine
+            line={line}
+            area="shelf"
+            error={error}
+            busy={busy}
+          />
         </Panel>
 
         <VolumeFactsPanel

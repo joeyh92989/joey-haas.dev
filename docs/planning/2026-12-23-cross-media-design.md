@@ -196,7 +196,7 @@ Risk: high (a public page's data), so the Gemini final review runs.
 
 ## Ship notes
 
-One additive migration, in story 1. No secret or new dependency. Rolling back the code leaves the columns in place.
+One additive migration, in story 1. No secret or new dependency. Rolled-back code is safe only until a date is saved: see Rollback in the [read dates plan](2026-12-23-comic-read-dates-plan.md).
 
 ## Smoke check
 

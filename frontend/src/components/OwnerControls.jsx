@@ -5,7 +5,14 @@ import { OWNER_BOX, OWNER_NOTE, PHONE_TARGET } from './detailClasses.js'
 import { PRESSED_FILL } from './shelfClasses.js'
 import { cn } from '../lib/utils.js'
 import { cx } from '../lib/cx.js'
-import { restoreSeries, setMark, toggleSkip } from '../lib/comicEdits.js'
+import {
+  earlierDates,
+  restoreSeries,
+  setMark,
+  skipIssue,
+  toggleSkip,
+  undoDates,
+} from '../lib/comicEdits.js'
 
 const COPY = spine.comics.issue.owner
 
@@ -23,8 +30,9 @@ const TOGGLE = cn(
  * read write through the one mark route (the same data a tap on the series
  * page's cover writes); Skip stays here and edits the stored ranges
  * (`lib/comicEdits.js`). `onChanged` reloads the public page. The status
- * line under the buttons names the change and offers Undo. A refusal from
- * the API is shown in its own words.
+ * line under the buttons names the change and offers Undo, and "Read
+ * earlier" when the change saved a read date. A refusal from the API is shown
+ * in its own words, beside the line, and the page is read again.
  *
  * `stored` is the owner's own row, which is the only place a skip exists:
  * it never reaches the public page.
@@ -49,13 +57,15 @@ export default function OwnerControls({
   const [error, setError] = useState(null)
   const [last, setLast] = useState(null)
   const ownRef = useRef(null)
-  const refocus = useRef(false)
+  const undoRef = useRef(null)
+  const refocus = useRef(null)
 
-  // After Undo the Owned button takes focus back, once it is enabled again.
+  // After Undo the Owned button takes focus back, and after Read earlier the
+  // Undo button does, once they are enabled again.
   useEffect(() => {
     if (!busy && refocus.current) {
-      refocus.current = false
-      ownRef.current?.focus()
+      refocus.current.current?.focus()
+      refocus.current = null
     }
   })
 
@@ -69,9 +79,21 @@ export default function OwnerControls({
     setBusy(true)
     setError(null)
     try {
-      const result = await action()
-      await onChanged()
-      setLast(done && { ...done, previous: result?.previous ?? null })
+      let result
+      try {
+        result = await action()
+      } finally {
+        // After a failure too: some of the writes may have landed.
+        await onChanged()
+      }
+      setLast(
+        done && {
+          ...done,
+          previous: result?.previous ?? null,
+          cleared: result?.cleared ?? [],
+          dated: result?.dated ?? [],
+        },
+      )
     } catch (failure) {
       setError(failure?.message || COPY.failed)
     } finally {
@@ -88,13 +110,33 @@ export default function OwnerControls({
     })
 
   const undo = () => {
-    const { was, previous, skipped: wasSkipped } = last
-    refocus.current = true
+    const { was, previous, cleared, skipped: wasSkipped } = last
+    refocus.current = ownRef
     run(async () => {
-      await setMark(id, n, was)
-      if (wasSkipped) await toggleSkip(id, n)
+      await setMark(id, n, was, undefined, undoDates(cleared))
+      // Safe to send again, where a toggle would un-skip on a retry.
+      if (wasSkipped) await skipIssue(id, n)
       if (previous) await restoreSeries(id, previous)
     }, null)
+  }
+
+  /** The same mark again with no date, taking away the ones it saved. */
+  async function readEarlier() {
+    setBusy(true)
+    setError(null)
+    try {
+      try {
+        await setMark(id, n, last.now, undefined, earlierDates(last.dated))
+        refocus.current = undoRef
+        setLast({ ...last, dated: [] })
+      } finally {
+        await onChanged()
+      }
+    } catch (failure) {
+      setError(failure?.message || COPY.failed)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -141,23 +183,41 @@ export default function OwnerControls({
         className="comic-issue-saved mt-2 mb-0 min-h-[1.4rem] text-[0.8125rem] text-muted-foreground"
         role="status"
       >
-        {error ? (
+        {error && (
           <span className="admin-error" role="alert">
-            {error}
+            {error}{' '}
           </span>
-        ) : last ? (
+        )}
+        {last && (
           <>
             {COPY.marked[last.now]}{' '}
             <button
               type="button"
+              ref={undoRef}
               className={buttonVariants({ variant: 'link', size: 'bare' })}
               disabled={busy}
               onClick={undo}
             >
               {COPY.undo}
             </button>
+            {last.dated.length > 0 && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className={cn(
+                    buttonVariants({ variant: 'link', size: 'bare' }),
+                    'ml-2',
+                  )}
+                  disabled={busy}
+                  onClick={readEarlier}
+                >
+                  {COPY.readEarlier}
+                </button>
+              </>
+            )}
           </>
-        ) : null}
+        )}
       </p>
     </div>
   )

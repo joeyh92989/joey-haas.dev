@@ -5,7 +5,7 @@ import { spine } from '../../../content/spine.js'
 import { ACTION_ERROR } from '../../../content/status.js'
 import { apiFetch, errorMessage } from '../../../lib/api.js'
 import { refreshItems } from '../../../lib/refreshItems.js'
-import { restoreSeries, setMark, toggleSkip } from '../../../lib/comicEdits.js'
+import { restoreSeries, setMark, skipIssue } from '../../../lib/comicEdits.js'
 import { setStatus as postStatus } from '../../../lib/statusMoves.js'
 import { adminListPath } from '../../../lib/shelf.js'
 import { useMediaQuery } from '../../../lib/useMediaQuery.js'
@@ -118,13 +118,13 @@ export function useAdminComic() {
   const markIssue = useCallback(
     async (n, next, undo = {}) => {
       try {
-        const result = await setMark(id, n, next)
-        if (undo.skip) await toggleSkip(id, n)
+        const result = await setMark(id, n, next, undefined, undo.dates)
+        if (undo.skip) await skipIssue(id, n)
         if (undo.restore) await restoreSeries(id, undo.restore)
-        await reread()
         return result
       } finally {
         // Whichever step failed, an earlier one may have written.
+        await reread()
         await refreshItems(queryClient)
       }
     },

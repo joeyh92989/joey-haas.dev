@@ -66,8 +66,10 @@ function stubApi({
   current = view,
   parse = null,
   metron = null,
+  marked = [],
 } = {}) {
   const writes = []
+  const answers = [...marked]
   let stored = current
   const fetch = vi.fn(async (url, options = {}) => {
     const path = String(url)
@@ -117,7 +119,7 @@ function stubApi({
     }
     if (method === 'PATCH') {
       stored = { ...stored, ...body }
-      return reply({ ...state, ...body })
+      return reply({ ...state, ...body, ...answers.shift() })
     }
     if (method === 'PUT' && path.endsWith('/link')) {
       stored = {
@@ -371,7 +373,11 @@ describe('AdminComicVolume: owned and read', () => {
     expect(writes.at(-1)).toEqual([
       'PATCH',
       `/api/comics/volumes/${VOL}`,
-      { read: false },
+      {
+        read: false,
+        read_on: null,
+        restore: { issues: [], unread: [], reread: [] },
+      },
     ])
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
@@ -1098,5 +1104,165 @@ describe('AdminComicVolume keeps the shared items read fresh (#1082)', () => {
     expect(screen.queryByText('the title page')).toBeNull()
     release()
     expect(await screen.findByText('the title page')).toBeVisible()
+  })
+})
+
+describe('AdminComicVolume: read dates (#1301)', () => {
+  const dated = {
+    dated: { book: true, issues: [{ item_id: ID, number: 7 }] },
+    cleared: { read_on: null, issues: [] },
+  }
+  const PATCH = ['PATCH', `/api/comics/volumes/${VOL}`]
+
+  async function press(name, marked, current) {
+    const api = stubApi({ marked, current })
+    const user = userEvent.setup()
+    renderPage()
+    await ready()
+    await user.click(screen.getByRole('button', { name }))
+    await screen.findByRole('button', { name: 'Undo' })
+    return { ...api, user }
+  }
+
+  it('Read earlier removes the book’s and its issues’ dates and focuses Undo', async () => {
+    const { writes, user } = await press('Read', [dated])
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1]).toEqual([
+      ...PATCH,
+      {
+        read: true,
+        read_on: null,
+        restore: {
+          read_on: null,
+          issues: [{ item_id: ID, number: 7, read_on: null }],
+        },
+      },
+    ])
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus(),
+    )
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+    expect(screen.getByText('Saga, Book Two: Read on.')).toBeVisible()
+  })
+
+  it('leaves the book’s date alone when only issues were dated', async () => {
+    const { writes, user } = await press('Read', [
+      { dated: { ...dated.dated, book: false } },
+    ])
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1][2].restore).toEqual({
+      issues: [{ item_id: ID, number: 7, read_on: null }],
+    })
+  })
+
+  it('offers no Read earlier when nothing was dated', async () => {
+    await press('Read', [{ dated: { book: false, issues: [] } }])
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  it('Undo of an Owned press sends no book date, so a read book keeps its own', async () => {
+    const { writes, user } = await press('Owned', [
+      { cleared: { read_on: null, issues: [] } },
+    ])
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1][2]).toEqual({
+      owned: true,
+      read_on: null,
+      restore: { issues: [], unread: [], reread: [] },
+    })
+    expect(writes[1][2].restore).not.toHaveProperty('read_on')
+  })
+
+  it('Undo of turning Read off restores the book’s date and the issues’', async () => {
+    const issues = [{ item_id: ID, number: 7, read_on: '2026-01-03' }]
+    const newly_read = [{ item_id: ID, number: 8 }]
+    const newly_unread = [{ item_id: ID, number: 7 }]
+    const { writes, user } = await press(
+      'Read',
+      [
+        {
+          cleared: { read_on: '2026-01-02', issues },
+          newly_read,
+          newly_unread,
+        },
+      ],
+      { ...view, read: true },
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1][2]).toEqual({
+      read: true,
+      read_on: null,
+      restore: {
+        read_on: '2026-01-02',
+        issues,
+        unread: newly_read,
+        reread: newly_unread,
+      },
+    })
+  })
+
+  it('offers no Read earlier after an Owned press, whatever it dated', async () => {
+    await press('Owned', [dated], { ...view, owned: false, read: true })
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  /** The next PATCH: refused by the API, or its reply lost on the way. */
+  function breakNextPatch(how) {
+    const server = globalThis.fetch
+    let broken = false
+    const fetch = vi.fn(async (url, options = {}) => {
+      if (options.method === 'PATCH' && !broken) {
+        broken = true
+        if (how === 'lost') throw new TypeError('network')
+        return {
+          ok: false,
+          status: 409,
+          json: async () => ({ detail: 'That save was refused' }),
+        }
+      }
+      return server(url, options)
+    })
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+
+  it.each(['Undo', 'Read earlier'])(
+    'keeps both buttons when %s is refused, and a retry goes through',
+    async (name) => {
+      const { writes, user } = await press('Read', [dated])
+      breakNextPatch('refused')
+      await user.click(screen.getByRole('button', { name }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'That save was refused',
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Read earlier' })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name }))
+      await waitFor(() => expect(writes).toHaveLength(2))
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name })).toBeNull(),
+      )
+      expect(screen.queryByRole('alert')).toBeNull()
+    },
+  )
+
+  it('reads the book again when a reply is lost', async () => {
+    const { user } = await press('Read', [dated])
+    const fetch = breakNextPatch('lost')
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await screen.findByRole('alert')
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.filter(
+          ([url, options]) =>
+            url === `/api/comics/volumes/${VOL}` && !options?.method,
+        ),
+      ).toHaveLength(1),
+    )
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
   })
 })
