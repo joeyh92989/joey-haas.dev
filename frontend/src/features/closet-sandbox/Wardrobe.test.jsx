@@ -36,10 +36,26 @@ describe('Wardrobe', () => {
         if (slot) found ??= { day: { occasion, low, high: 100 }, slot }
       }
     draw(found.day)
+    const { strict, used } = found.slot.range
+    const steps = found.slot.loosened.map((step) =>
+      step === 'formality'
+        ? copy.loosened.stepFormality({
+            lo: strict[0],
+            hi: strict[1],
+            lo2: used[0],
+            hi2: used[1],
+          })
+        : copy.loosened.stepSeason,
+    )
+    const body = copy.loosened.body({
+      min: data.constants.min_pool,
+      plural: copy.slots[found.slot.slot].plural,
+      steps: steps.join(copy.loosened.joiner),
+    })
     expect(
       screen.getByRole('region', {
         name: copy.slots[found.slot.slot].plural,
       }),
-    ).toHaveTextContent(copy.loosened.heading)
+    ).toHaveTextContent(`${copy.loosened.heading} ${body}`)
   })
 })
