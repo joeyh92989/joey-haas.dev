@@ -25,7 +25,13 @@ A movie with `owned_format = none` is never linked to a watch title, so it canno
 **Editing `owned_format`** (changed after review): `PATCH /api/items/{id}` keeps the link in step. A
 film whose result is `none` is unlinked (also when it already was, which repairs an old wrong link).
 A `none` film that becomes owned links to its title, made private when new, unless the title already
-holds a disc or the link would change what is public. `link` itself refuses a want row.
+holds a disc, or title and item differ in visibility and the title is public or holds a rating or a
+watch. `link` itself refuses a want row.
+
+A skipped link is not retried by itself. The owner retries by matching visibility and setting the
+item to want and back to owned, or with `POST /api/watching/rate`, which does not check visibility.
+The same rule means a public disc with a private title holding data stays unlinked after a want and
+owned round trip.
 
 Rows already linked wrongly are left as they are (no data rewrite).
 
@@ -78,3 +84,14 @@ Fixes are in 9dacf1a2; the review was not re-run.
 | Disc run controls and `set_state` do not fill | Minor | noted: the weekly job fills |
 | `_swap` passes pool snapshots that change nothing | Minor | accepted: removed |
 | No rate test for a NULL format; repeated fills in one request | Minor | accepted (test); noted (repeat fills) |
+
+### Review of the fixes
+
+A second Opus review of 9dacf1a2 found that a newly owned public disc took a private title's rating
+and finishes (Important, fixed). A further Opus review of that fix:
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| A want and owned round trip drops a link that exposed nothing new | Important | kept: the skip rule errs towards private; tested and documented |
+| `link_new_items` can copy a private title's data onto a new public item | Important | not from this branch; to be filed |
+| Plan and PR body give the old skip rule | Minor | fixed |
