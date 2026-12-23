@@ -25,6 +25,14 @@ describe('Wardrobe', () => {
     expect(outer).toHaveTextContent(copy.layers.none(view.layers))
   })
 
+  it('heads the slots, so they do not sit under the weather sentence', () => {
+    draw({})
+    const [first] = screen.getAllByRole('heading')
+    expect(first.tagName).toBe('H2')
+    expect(first).toHaveTextContent(copy.wardrobeHeading)
+    expect(first).toHaveClass('sr-only')
+  })
+
   it('says what was loosened, with the file’s numbers', () => {
     // The first day in the file that loosens a rule.
     const { temps, occasions } = data.inputs

@@ -75,6 +75,7 @@ export const CLOSET_SANDBOX = {
   },
   announcement: ({ clampNote = '', day, sentence, names }) =>
     `${clampNote ? `${clampNote} ` : ''}${CLOSET_SANDBOX.dock.summary(day)}. ${sentence} Picked: ${names.join(', ')}.`,
+  wardrobeHeading: 'Wardrobe',
   slots: {
     outer: { plural: 'Outer layers', singular: 'outer layer' },
     mid: { plural: 'Mid layers', singular: 'mid layer' },
