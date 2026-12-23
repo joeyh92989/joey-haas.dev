@@ -553,7 +553,7 @@ one `role="status"` line per change.
   bottom edge as one summary line with "Change the day" / "Done" (Escape closes). Their place is held
   open and the page takes the dock's height as bottom padding and scroll padding.
 - **Piece state marks:** a word first, the border style second, colour last. Picked (filled, check),
-  ranked (solid outline, "2 of 3"), ruled out (dashed, cross, the drawing struck through), not needed
+  ranked (solid outline, "2nd of 3"), ruled out (dashed, cross, the drawing struck through), not needed
   (dotted, one quiet line), rule loosened (badge colour).
 - **Drawings** sit on the light cut-out ground in both themes, so dark and white pieces both read.
 
