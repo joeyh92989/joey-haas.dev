@@ -39,8 +39,7 @@ mode: auto
   the rows after it.
 - Rejected: a new "checked" column (a migration for one flag), and an in-memory skip set (lost each time
   the free-tier worker sleeps).
-- A code rollback would send `-1` to the client for those rows only (drawn as dark, though such a cutout has
-  no opaque pixel to draw). Accepted.
+- A code rollback would send `-1` to the client, for unmeasurable cutouts only (read as dark). Accepted.
 
 ## Tasks
 

@@ -16,7 +16,7 @@ Garments, their photos, the laundry, the profile and the tag jobs. Split from th
 | `garment_out.py` | `garment_out`, the image URL and ETag, `found_garment`, `write_conflict`, `one_out`. No route. |
 | `profile_rules.py` | `apply_profile_fields`, `profile_out`, `profile_page`, `load_profile`, `rank_images_enabled`. No route. |
 | `tag_queue.py` | The tag queue queries, `tag_batch`, `run_tagging`, `write_tag_status`. No route. |
-| `listing.py`, `laundry.py`, `garments.py`, `photos.py`, `profile.py`, `tagging.py` | Route modules, below. |
+| `listing.py`, `laundry.py`, `garments.py`, `photos.py`, `profile.py`, `tagging.py`, `cutout_jobs.py` | Route modules, below. |
 
 `closet/routes.py` holds `ROUTERS` (the order) and `install(app, deps)`.
 
@@ -36,6 +36,7 @@ Route order is the contract: `/openapi.json` path order and the route fingerprin
 | `photos.py` | POST /garments/photos, POST /garments/{id}/photo, POST and PATCH /garments/{id}/product, GET /garments/{id}/image |
 | `profile.py` | GET and PATCH /profile, GET /status |
 | `tagging.py` | POST /tag, POST /jobs/tag |
+| `cutout_jobs.py` | GET /jobs/cutouts/pending, POST /jobs/cutouts/summary, GET /jobs/cutouts/{id}/photo, POST /jobs/cutouts/{id} |
 
 ## Rules
 

@@ -26,7 +26,13 @@ from closet.wardrobe.cutout_jobs import (
     luma_of_image,
     luma_of_webp,
 )
-from models import Garment, GarmentCategory, GarmentImage, GarmentStatus
+from models import (
+    ClosetSetting,
+    Garment,
+    GarmentCategory,
+    GarmentImage,
+    GarmentStatus,
+)
 from tests.test_closet_cutout import _set_cutout, _with_photo
 from tests.test_closet_cutout_jobs import JOBS, _md5, _post, _size, _upload
 from tests.test_closet_routes import client_for, jpeg, photos
@@ -447,22 +453,80 @@ async def test_one_row_raising_does_not_stop_the_next(
 ):
     calls = []
 
-    def first_raises(body):
+    def second_raises(body):
         calls.append(body)
-        if len(calls) == 1:
+        if len(calls) == 2:
             raise RuntimeError("secret detail")
         return luma_of_webp(body)
 
-    monkeypatch.setattr(cutout_jobs, "luma_of_webp", first_raises)
+    monkeypatch.setattr(cutout_jobs, "luma_of_webp", second_raises)
     white = _png((8, 8), (255, 255, 255, 255))
     async with client_for(sessionmaker_for_test) as client:
-        ids = sorted(await _upload(client, 2), key=uuid.UUID)
+        ids = sorted(await _upload(client, 3), key=uuid.UUID)
         for gid in ids:
             await _store(sessionmaker_for_test, gid, white, "ready")
         with caplog.at_level(logging.WARNING, logger=cutout_jobs.__name__):
             response = await client.post(f"{JOBS}/summary", json={})
     assert response.status_code == 200
-    assert await _luma(sessionmaker_for_test, ids[0]) is None
-    assert await _luma(sessionmaker_for_test, ids[1]) == pytest.approx(1, abs=0.01)
-    assert ids[0] in caplog.text and "RuntimeError" in caplog.text
+    assert await _luma(sessionmaker_for_test, ids[0]) == pytest.approx(1, abs=0.01)
+    assert await _luma(sessionmaker_for_test, ids[1]) is None
+    assert await _luma(sessionmaker_for_test, ids[2]) == pytest.approx(1, abs=0.01)
+    assert ids[1] in caplog.text and "RuntimeError" in caplog.text
     assert "secret detail" not in caplog.text
+
+
+async def test_the_whole_backfill_raising_keeps_the_summary(
+    sessionmaker_for_test, monkeypatch
+):
+    async def boom(_session):
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(cutout_jobs, "_backfill_luma", boom)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post(f"{JOBS}/summary", json={"ready": 1})
+    assert response.status_code == 200, response.text
+    async with sessionmaker_for_test() as session:
+        row = await session.get(ClosetSetting, "cutout.last_run")
+    assert row is not None and row.value["ready"] == 1
+
+
+@pytest.mark.parametrize("error", [ValueError, EOFError])
+async def test_a_decode_error_is_none(monkeypatch, error):
+    def boom(_cut):
+        raise error("truncated")
+
+    monkeypatch.setattr(cutout_jobs, "luma_of_image", boom)
+    assert luma_of_webp(_webp(_png((8, 8), (255, 255, 255, 255)))) is None
+
+
+@pytest.mark.parametrize(
+    ("state", "luma"), [("rejected", None), ("none", None), ("ready", 0.25)]
+)
+async def test_a_row_no_longer_waiting_is_not_read(sessionmaker_for_test, state, luma):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+    white = _png((8, 8), (255, 255, 255, 255))
+    await _store(sessionmaker_for_test, gid, white, state, luma=luma)
+    async with sessionmaker_for_test() as session:
+        assert await cutout_jobs._backfill_row(session, uuid.UUID(gid)) is False
+    assert await _luma(sessionmaker_for_test, gid) == (
+        None if luma is None else pytest.approx(luma)
+    )
+
+
+async def test_no_transaction_is_held_across_the_decode(
+    sessionmaker_for_test, monkeypatch
+):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+    await _store(sessionmaker_for_test, gid, _png((8, 8), (9, 9, 9, 255)))
+    held = []
+    async with sessionmaker_for_test() as session:
+
+        def looking(body):
+            held.append(session.in_transaction())
+            return luma_of_webp(body)
+
+        monkeypatch.setattr(cutout_jobs, "luma_of_webp", looking)
+        assert await cutout_jobs._backfill_row(session, uuid.UUID(gid)) is True
+    assert held == [False]

@@ -2,15 +2,17 @@
 
 import hashlib
 import io
+import re
 
 import pytest
-from PIL import Image
+from PIL import Image, WebPImagePlugin
+from sqlalchemy import event
 from sqlalchemy.orm import undefer
 
 from core.auth import JOB_ROUTES
 from models import ClosetSetting, GarmentImage
 from tests.test_closet_cutout import _set_cutout, url
-from tests.test_closet_routes import client_for, photos
+from tests.test_closet_routes import client_for, jpeg, photos
 
 pytestmark = pytest.mark.asyncio
 
@@ -106,6 +108,72 @@ async def test_the_photo_route_refuses_a_decided_garment(sessionmaker_for_test, 
     assert response.status_code == 409
     assert response.headers["content-type"] == "application/json"
     assert (await _image(sessionmaker_for_test, gid)).webp not in response.content
+
+
+async def test_a_409_does_not_read_the_photo_bytes(sessionmaker_for_test):
+    statements = []
+
+    def record(_conn, _cursor, statement, *_):
+        statements.append(statement)
+
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _set_cutout(sessionmaker_for_test, gid, state="off")
+        engine = sessionmaker_for_test.kw["bind"].sync_engine
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            response = await client.get(f"{JOBS}/{gid}/photo")
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+    assert response.status_code == 409
+    reads = [s for s in statements if "garment_images.webp" in s]
+    assert len(reads) == 1
+    assert re.search(r"CASE WHEN .* THEN garment_images\.webp", reads[0])
+
+
+async def test_a_replaced_photo_is_served_to_the_job_again(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _set_cutout(sessionmaker_for_test, gid, state="off")
+        assert (await client.get(f"{JOBS}/{gid}/photo")).status_code == 409
+        replaced = await client.post(
+            f"/api/closet/garments/{gid}/photo",
+            files=[("photo", ("new.jpg", jpeg(), "image/jpeg"))],
+        )
+        assert replaced.status_code == 200, replaced.text
+        response = await client.get(f"{JOBS}/{gid}/photo")
+    assert response.status_code == 200
+    assert response.content == (await _image(sessionmaker_for_test, gid)).webp
+
+
+async def test_a_wrong_size_is_refused_without_decoding(
+    sessionmaker_for_test, monkeypatch
+):
+    decoded = []
+    real = WebPImagePlugin.WebPImageFile.load
+
+    def load(self):
+        decoded.append(self.size)
+        return real(self)
+
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        md5 = await _md5(sessionmaker_for_test, gid)
+        body = _webp((10, 10))
+        monkeypatch.setattr(WebPImagePlugin.WebPImageFile, "load", load)
+        response = await _post(client, gid, md5, body=body)
+    assert response.status_code == 422
+    assert decoded == []
+
+
+async def test_a_decompression_bomb_body_is_422(sessionmaker_for_test, monkeypatch):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        md5 = await _md5(sessionmaker_for_test, gid)
+        body = _webp(await _size(sessionmaker_for_test, gid))
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1)
+        response = await _post(client, gid, md5, body=body)
+    assert response.status_code == 422
 
 
 async def test_a_ready_cutout_is_stored_and_moves_the_etag(sessionmaker_for_test):

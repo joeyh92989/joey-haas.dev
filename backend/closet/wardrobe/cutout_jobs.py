@@ -25,7 +25,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, HTTPException, Query, Request, Response
 from PIL import Image, ImageStat, UnidentifiedImageError
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import product as closet_product
@@ -36,6 +36,7 @@ from closet.wardrobe.garment_out import found_garment
 from closet.wardrobe.schemas import CutoutStateOut
 from closet.wardrobe.validation import unprocessable
 from core.deps import put_setting
+from db import release_transaction
 from models import ClosetSetting, Garment, GarmentImage
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,13 @@ def luma_of_webp(body: bytes) -> float | None:
         with Image.open(io.BytesIO(body)) as cut:
             cut.load()
             return luma_of_image(cut)
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        EOFError,
+        Image.DecompressionBombError,
+    ):
         return None
 
 
@@ -175,10 +182,16 @@ async def _backfill_luma(session: AsyncSession) -> int:
 async def _backfill_row(session: AsyncSession, garment_id: uuid.UUID) -> bool:
     """Fetches, measures, writes and commits one cutout's luma, storing
     `UNMEASURABLE_LUMA` when there is none to measure; the bytes are dropped on
-    return. False when the cutout is gone."""
+    return. False when the row no longer waits for one. No transaction is held
+    across the decode."""
     body = await session.scalar(
-        select(GarmentImage.cutout).where(GarmentImage.garment_id == garment_id)
+        select(GarmentImage.cutout).where(
+            GarmentImage.garment_id == garment_id,
+            GarmentImage.cutout_luma.is_(None),
+            GarmentImage.cutout_state.in_(("ready", "off")),
+        )
     )
+    await release_transaction(session)
     if body is None:
         return False
     luma = await asyncio.to_thread(luma_of_webp, body)
@@ -202,13 +215,22 @@ async def cutout_source_photo(
     """The stored photo, WebP bytes, only while no cutout decision exists
     (409 otherwise): all the job token may read. Never cached."""
     await found_garment(session, garment_id)
-    image = await session.get(GarmentImage, garment_id)
-    if image is None:
+    # One statement: the bytes leave Postgres only for an undecided cutout.
+    found = (
+        await session.execute(
+            select(
+                GarmentImage.cutout_state,
+                case((GarmentImage.cutout_state == "none", GarmentImage.webp)),
+            ).where(GarmentImage.garment_id == garment_id)
+        )
+    ).one_or_none()
+    if found is None:
         raise HTTPException(status_code=404, detail="That garment has no photo")
-    if image.cutout_state != "none":
+    state, webp = found
+    if state != "none":
         raise HTTPException(status_code=409, detail="That garment is already decided")
     return Response(
-        content=image.webp,
+        content=webp,
         media_type="image/webp",
         headers={"Cache-Control": "no-store"},
     )
@@ -223,15 +245,16 @@ def _validated(body: bytes, width: int, height: int) -> float | None:
         raise unprocessable("The cutout is over 2 MB")
     try:
         with Image.open(io.BytesIO(body)) as cut:
-            cut.load()
+            # Header checks first: a refused image is never decoded.
             if cut.format != "WEBP":
                 raise unprocessable("The cutout must be a WebP")
             if "A" not in cut.getbands():
                 raise unprocessable("The cutout has no alpha channel")
             if cut.size != (width, height):
                 raise unprocessable("The cutout is not the photo's size")
+            cut.load()
             return luma_of_image(cut)
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise unprocessable("The cutout must be a WebP") from None
 
 
