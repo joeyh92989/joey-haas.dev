@@ -5,20 +5,24 @@ from __future__ import annotations
 
 import dataclasses
 import io
+import logging
+import re
 import uuid
 from datetime import date
 
 import pytest
 from PIL import Image
-from sqlalchemy import func, select, text
+from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import undefer
 
 from closet.snapshot import load_snapshot
 from closet.today.facts import restamp_images
 from closet.today.reading import _tile, load_pieces
 from closet.trips_routes import _garments, _piece_fields
+from closet.wardrobe import cutout_jobs
 from closet.wardrobe.cutout_jobs import (
     LUMA_BACKFILL_CAP,
+    UNMEASURABLE_LUMA,
     luma_of_image,
     luma_of_webp,
 )
@@ -350,3 +354,115 @@ async def test_a_backfill_that_raises_keeps_the_summary(
             )
     assert stored is not None and '"ready"' in stored
     assert await _luma(sessionmaker_for_test, gid) is None
+
+
+async def test_a_decompression_bomb_is_none(monkeypatch):
+    body = _webp(_png((8, 8), (255, 255, 255, 255)))
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1)
+    assert luma_of_webp(body) is None
+
+
+async def _store_bytes(factory, gid, body: bytes, state):
+    async with factory() as session:
+        row = await session.get(GarmentImage, gid)
+        assert row is not None
+        row.cutout = body
+        row.cutout_state = state
+        row.cutout_luma = None
+        await session.commit()
+
+
+async def test_an_unmeasurable_cutout_is_stored_once_and_not_measured_again(
+    sessionmaker_for_test, monkeypatch
+):
+    calls = []
+
+    def counting(body):
+        calls.append(body)
+        return luma_of_webp(body)
+
+    monkeypatch.setattr(cutout_jobs, "luma_of_webp", counting)
+    clear = _webp(_png((8, 8), (200, 10, 10, 0)))
+    async with client_for(sessionmaker_for_test) as client:
+        ids = await _upload(client, 3)
+        await _store_bytes(sessionmaker_for_test, ids[0], clear, "ready")
+        await _store_bytes(sessionmaker_for_test, ids[1], clear, "off")
+        await _store_bytes(sessionmaker_for_test, ids[2], b"not an image", "off")
+        assert (await client.post(f"{JOBS}/summary", json={})).status_code == 200
+        assert len(calls) == 3
+        assert (await client.post(f"{JOBS}/summary", json={})).status_code == 200
+    assert len(calls) == 3
+    for gid in ids:
+        assert await _luma(sessionmaker_for_test, gid) == UNMEASURABLE_LUMA
+
+
+async def test_payloads_read_null_for_an_unmeasurable_ready_cutout(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        await _store(
+            sessionmaker_for_test,
+            gid,
+            _png((8, 8), (0, 0, 0, 0)),
+            "ready",
+            luma=UNMEASURABLE_LUMA,
+        )
+        listed = (await client.get("/api/closet/garments")).json()["garments"]
+        one = (await client.get(f"/api/closet/garments/{gid}")).json()
+    assert [g["cutout_luma"] for g in listed] == [None]
+    assert one["cutout_state"] == "ready"
+    assert one["cutout_luma"] is None
+
+
+async def test_the_backfill_fetches_one_cutout_per_statement(sessionmaker_for_test):
+    white = _png((8, 8), (255, 255, 255, 255))
+    statements = []
+
+    def record(_conn, _cursor, statement, *_):
+        statements.append(statement)
+
+    async with client_for(sessionmaker_for_test) as client:
+        ids = await _upload(client, 3)
+        for gid in ids:
+            await _store(sessionmaker_for_test, gid, white, "ready")
+        engine = sessionmaker_for_test.kw["bind"].sync_engine
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            assert (await client.post(f"{JOBS}/summary", json={})).status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+    blob_reads = [
+        s
+        for s in statements
+        if s.startswith("SELECT")
+        and re.search(r"garment_images\.cutout(?!\w)", s.split("FROM")[0])
+    ]
+    assert len(blob_reads) == len(ids)
+    assert all("garment_images.garment_id = " in s for s in blob_reads)
+
+
+async def test_one_row_raising_does_not_stop_the_next(
+    sessionmaker_for_test, monkeypatch, caplog
+):
+    calls = []
+
+    def first_raises(body):
+        calls.append(body)
+        if len(calls) == 1:
+            raise RuntimeError("secret detail")
+        return luma_of_webp(body)
+
+    monkeypatch.setattr(cutout_jobs, "luma_of_webp", first_raises)
+    white = _png((8, 8), (255, 255, 255, 255))
+    async with client_for(sessionmaker_for_test) as client:
+        ids = sorted(await _upload(client, 2), key=uuid.UUID)
+        for gid in ids:
+            await _store(sessionmaker_for_test, gid, white, "ready")
+        with caplog.at_level(logging.WARNING, logger=cutout_jobs.__name__):
+            response = await client.post(f"{JOBS}/summary", json={})
+    assert response.status_code == 200
+    assert await _luma(sessionmaker_for_test, ids[0]) is None
+    assert await _luma(sessionmaker_for_test, ids[1]) == pytest.approx(1, abs=0.01)
+    assert ids[0] in caplog.text and "RuntimeError" in caplog.text
+    assert "secret detail" not in caplog.text

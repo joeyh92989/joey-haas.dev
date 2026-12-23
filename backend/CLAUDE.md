@@ -1499,8 +1499,10 @@ only while its item is public. Admin routes stay keyed by id.
 - **Cutout luma (#1253, migration `0051`):** `garment_images.cutout_luma` (REAL, NULL) is the mean luma (0.299R+0.587G+0.114B
   over 255, so 0..1) of the cutout's pixels with alpha above 50%, computed by the API in `cutout_jobs.py` when a `ready`
   cutout, or a `rejected` cutout with bytes, is stored and set NULL wherever the cutout is cleared (`closet_product.store_photo`). Cutouts made before 0051 are
-  filled lazily: the nightly `POST /jobs/cutouts/summary` measures up to 50 stored `ready` or `off` cutouts per call (`rejected` rows are skipped), writing
-  only that column (no `updated_at`); a cutout with no opaque pixel stays NULL. Payloads that carry `image` and
+  filled lazily: the nightly `POST /jobs/cutouts/summary` measures up to 50 stored `ready` or `off` cutouts per call (`rejected` rows are skipped), one row and
+  one blob at a time with a commit each, writing only that column (no `updated_at`); a cutout with no opaque pixel or
+  bytes that do not decode is stored as `-1` (`UNMEASURABLE_LUMA`, read as null by `cutout_luma_of`) so it is not
+  measured again, and a row that raises unexpectedly stays NULL without stopping the rest. Payloads that carry `image` and
   `primary_hex` (garments, Today/plan tiles, trips, looks, fit-check overlap) also carry `cutout_luma`, set only while
   `cutout_state` is `ready` (else null); the state travels as a `PhotoState` (a `str` with `.luma`) from `image_states`
   and the batched queries, so there is no extra statement. The week snapshot is unchanged: its tiles read null and the

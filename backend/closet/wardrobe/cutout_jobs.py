@@ -48,6 +48,9 @@ BODY_SLACK = 4096
 LUMA_BACKFILL_CAP = 50
 # The gate's foreground rule: a pixel counts when its alpha is above 50%.
 FOREGROUND_ALPHA = 127
+# `cutout_luma` of a cutout that cannot be measured (#1286): a real luma is 0..1.
+# Payloads read a negative value as null (`cutout_luma_of`).
+UNMEASURABLE_LUMA = -1.0
 
 
 def luma_of_image(cut: Image.Image) -> float | None:
@@ -63,12 +66,13 @@ def luma_of_image(cut: Image.Image) -> float | None:
 
 
 def luma_of_webp(body: bytes) -> float | None:
-    """`luma_of_image` of stored cutout bytes; None for bytes that do not decode."""
+    """`luma_of_image` of stored cutout bytes; None for bytes that do not decode
+    or that PIL refuses as a decompression bomb."""
     try:
         with Image.open(io.BytesIO(body)) as cut:
             cut.load()
             return luma_of_image(cut)
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         return None
 
 
@@ -129,7 +133,6 @@ async def cutout_summary(
     await session.commit()
     try:
         await _backfill_luma(session)
-        await session.commit()
     except Exception:
         # The summary is already stored; a bad stored cutout must not fail the run.
         await session.rollback()
@@ -140,12 +143,12 @@ async def cutout_summary(
 
 async def _backfill_luma(session: AsyncSession) -> int:
     """Measures up to `LUMA_BACKFILL_CAP` stored `ready` or `off` cutouts with no
-    luma, writing only `cutout_luma` (no `updated_at`, no other column). A
-    `rejected` cutout is left out: it may be unmeasurable (no opaque pixel) and
-    would come back every night."""
-    rows = (
-        await session.execute(
-            select(GarmentImage.garment_id, GarmentImage.cutout)
+    luma, one row (and one 2 MB blob) at a time, writing only `cutout_luma` (no
+    `updated_at`, no other column). A row that raises stays NULL for the next
+    night and does not stop the rest. A `rejected` cutout is left out."""
+    ids = (
+        await session.scalars(
+            select(GarmentImage.garment_id)
             .where(
                 GarmentImage.cutout_luma.is_(None),
                 GarmentImage.cutout.is_not(None),
@@ -156,23 +159,40 @@ async def _backfill_luma(session: AsyncSession) -> int:
         )
     ).all()
     filled = 0
-    for garment_id, body in rows:
-        if body is None:
-            continue
-        luma = await asyncio.to_thread(luma_of_webp, body)
-        if luma is None:
-            continue
-        await session.execute(
-            update(GarmentImage)
-            .where(
-                GarmentImage.garment_id == garment_id,
-                GarmentImage.cutout_luma.is_(None),
-                GarmentImage.cutout.is_not(None),
+    for garment_id in ids:
+        try:
+            filled += await _backfill_row(session, garment_id)
+        except Exception as error:
+            await session.rollback()
+            logger.warning(
+                "closet cutouts: luma backfill of %s raised %s",
+                garment_id,
+                type(error).__name__,
             )
-            .values(cutout_luma=luma)
-        )
-        filled += 1
     return filled
+
+
+async def _backfill_row(session: AsyncSession, garment_id: uuid.UUID) -> bool:
+    """Fetches, measures, writes and commits one cutout's luma, storing
+    `UNMEASURABLE_LUMA` when there is none to measure; the bytes are dropped on
+    return. False when the cutout is gone."""
+    body = await session.scalar(
+        select(GarmentImage.cutout).where(GarmentImage.garment_id == garment_id)
+    )
+    if body is None:
+        return False
+    luma = await asyncio.to_thread(luma_of_webp, body)
+    await session.execute(
+        update(GarmentImage)
+        .where(
+            GarmentImage.garment_id == garment_id,
+            GarmentImage.cutout_luma.is_(None),
+            GarmentImage.cutout.is_not(None),
+        )
+        .values(cutout_luma=UNMEASURABLE_LUMA if luma is None else luma)
+    )
+    await session.commit()
+    return True
 
 
 @router.get("/jobs/cutouts/{garment_id}/photo", response_model=None)

@@ -46,10 +46,12 @@ def photo_state(state: str | None, luma: float | None) -> PhotoState:
 
 def cutout_luma_of(state: str | None) -> float | None:
     """The stored luma, only while the cutout is `ready` (the one rendition
-    the payloads point at); None when unknown, not ready, or a bare string."""
+    the payloads point at); None when unknown, not ready, unmeasurable (stored
+    negative, #1286), or a bare string."""
     if state != "ready":
         return None
-    return getattr(state, "luma", None)
+    luma = getattr(state, "luma", None)
+    return None if luma is None or luma < 0 else luma
 
 
 def _image_url(row: Garment, has_image: bool, cutout_state: str = "none") -> str | None:
