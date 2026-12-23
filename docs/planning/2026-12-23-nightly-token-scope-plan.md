@@ -47,3 +47,19 @@ would need a separate job without secrets, which is out of scope for #1279.
 3. `.github/workflows/README.md` and `scripts/README.md`.
 
 `backend/scripts/cutouts.py` is not touched (PR #1317 owns it). The nightly is not run or dispatched.
+
+## Second opinion
+
+Gate: final review (secrets and infra). Model `gemini-4-neon-high`, conversation
+`827dbe30-ea26-42ed-957c-5cd9eafea8c6`. Verdict: fix first.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| A malicious install can persist into the token step; the text understated it | Important | Accepted: wording in the workflow comment, README and Limit. Gating the run step on install success rejected (a malicious install can succeed). A separate job is out of scope and left to Joey |
+| The guard's `secrets` match misses other casings and forms | Important | Accepted: case-insensitive whole-word match |
+| Install detection has silent misses | Important | Accepted: flags between tool and verb; both install steps asserted by name. The `- run:` indent claim rejected (block text must be indented past the key). No leaky-fixture self-tests; mutations were run by hand |
+| The test uses `bash -e`, not `-eo pipefail` | Important | Rejected: a `run` step with no `shell:` uses `bash -e {0}` |
+| The YAML env lines, ids and `continue-on-error` are unpinned | Important | Accepted: pinned |
+| Install failure logs on the install step; pip's exit code can collide with the script's | Important | Rejected: both are unchanged behaviour (one `code` variable before), and this fix keeps behaviour |
+| The run step has 15 minutes, not 20; `Summarise` is untested | Minor | Noted: the split is in Design; `Summarise` is unchanged |
+| The awk parser depends on the file's indentation | Minor | Noted |
