@@ -37,7 +37,7 @@
  *   max: number, readFrom: ReadFrom | null, range: Range | null,
  *   loosened: string[], rows: Row[], passed: number, out: number }} Slot
  * @typedef {{ kind: 'coat_and_mid' | 'coat' | 'mid' | 'swing' | 'none',
- *   below: number, swing: number }} Layers
+ *   below: number, swing: number, bike: boolean }} Layers
  * @typedef {'afternoon_raised' | 'morning_lowered' | null} Clamp
  */
 
@@ -252,7 +252,8 @@ function source(data, day, slot, needed, readFrom) {
 }
 
 /**
- * Why the day has the layers it has. `below` is the line the morning is under
+ * Why the day has the layers it has. On a bike `morning` is the ride in.
+ * `below` is the line the morning is under
  * ('coat_and_mid', 'coat', 'mid') or has reached ('swing', 'none').
  * @param {Sandbox} data
  * @param {Day} day
@@ -262,17 +263,18 @@ function source(data, day, slot, needed, readFrom) {
  */
 function layerReason(data, day, needed, morning) {
   const { layer_below, swing_layer: swing } = data.constants
+  const { bike } = day
   /** @param {string} layers @returns {number} */
   const line = (layers) =>
     layer_below.find(([, slots]) => slots.join() === layers)[0]
   const coat = 'outer' in needed
   const mid = 'mid' in needed
   if (coat && mid)
-    return { kind: 'coat_and_mid', below: line('outer,mid'), swing }
-  if (coat) return { kind: 'coat', below: line('outer'), swing }
+    return { kind: 'coat_and_mid', below: line('outer,mid'), swing, bike }
+  if (coat) return { kind: 'coat', below: line('outer'), swing, bike }
   const below = line('mid')
-  if (!mid) return { kind: 'none', below, swing }
-  return { kind: morning < below ? 'mid' : 'swing', below, swing }
+  if (!mid) return { kind: 'none', below, swing, bike }
+  return { kind: morning < below ? 'mid' : 'swing', below, swing, bike }
 }
 
 /** @param {string} hex */

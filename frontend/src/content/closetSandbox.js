@@ -24,6 +24,8 @@ const steps = (n) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'step' : 'steps'}`
 const morning = ({ t }) => `the morning, ${degrees(t)}`
 const rideIn = ({ t, low, chill }) =>
   `the ride in, ${degrees(t)} (${degrees(low)} less ${degrees(chill)} of wind)`
+/** What the layer rules read: on a bike, the ride in. */
+const first = (bike) => (bike ? 'The ride in' : 'The morning')
 const underCoat = (under) => `, counted ${degrees(under)} warmer under a coat`
 
 export const CLOSET_SANDBOX = {
@@ -89,16 +91,16 @@ export const CLOSET_SANDBOX = {
     midday: ({ t }) => `the middle of the day, ${degrees(t)}`,
   },
   layers: {
-    coatAndMid: ({ below }) =>
-      `The morning is under ${degrees(below)}, so the day gets a coat and a mid layer.`,
-    coat: ({ below }) =>
-      `The morning is under ${degrees(below)}, so the day gets a coat.`,
-    mid: ({ below }) =>
-      `The morning is under ${degrees(below)}, so the day gets a mid layer and no coat.`,
-    swing: ({ below, swing }) =>
-      `The morning is ${degrees(below)} or warmer, but the day swings ${degrees(swing)} or more, so it gets a mid layer to take off.`,
-    none: ({ below, swing }) =>
-      `The morning is ${degrees(below)} or warmer and the day swings less than ${degrees(swing)}, so there are no extra layers.`,
+    coatAndMid: ({ below, bike }) =>
+      `${first(bike)} is under ${degrees(below)}, so the day gets a coat and a mid layer.`,
+    coat: ({ below, bike }) =>
+      `${first(bike)} is under ${degrees(below)}, so the day gets a coat.`,
+    mid: ({ below, bike }) =>
+      `${first(bike)} is under ${degrees(below)}, so the day gets a mid layer and no coat.`,
+    swing: ({ below, swing, bike }) =>
+      `${first(bike)} is ${degrees(below)} or warmer, but the day swings ${degrees(swing)} or more, so it gets a mid layer to take off.`,
+    none: ({ below, swing, bike }) =>
+      `${first(bike)} is ${degrees(below)} or warmer and the day swings less than ${degrees(swing)}, so there are no extra layers.`,
   },
   loosened: {
     heading: 'Rule loosened.',
