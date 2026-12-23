@@ -396,14 +396,12 @@ with `total_pages`. `TmdbSource.fetch_title(media_type, id)` is `fetch` for a fi
 `fetch_tv` for a show. `_get` now retries once, after `RETRY_DELAY` (or a numeric
 `Retry-After`, at most `MAX_RETRY_WAIT`), on a 429 or a 5xx; a second failure raises as before.
 
-**Movie discover is not recorded.** `tests/fixtures/watching/discover_tv_*.json` are real
-pages; there is no film discover fixture. The film mapping reads the field names TMDB's
-discover-movie reference gives (`title`, `original_title`, `release_date`; `id`,
-`poster_path`, `vote_*`, `popularity`, `original_language` and `genre_ids` are shared with
-TV), and its test runs on a TV page re-keyed to those names. It proves the mapping, not a
-real film response: record one (`record_watching_fixtures.py`) when a key is available and
-replace the synthetic page. The service-to-provider-id map is
-`watching_providers.POOL_SERVICES`; the build is documented in `docs/planning/2026-12-17-watching-pool-design.md`.
+**Recorded pages.** `tests/fixtures/watching/discover_tv_*.json` and
+`discover_movie_netflix.json` are real pages. A film row uses `title`, `original_title` and
+`release_date`; `id`, `poster_path`, `vote_*`, `popularity`, `original_language` and
+`genre_ids` are shared with TV. Re-record with `scripts/record_watching_fixtures.py`. The
+service-to-provider-id map is `watching_providers.POOL_SERVICES`; the build is documented in
+`docs/planning/2026-12-17-watching-pool-design.md`.
 
 **Watch providers (#1070).** `TmdbSource.watch_providers(media_type, tmdb_id)` calls
 `/{movie|tv}/{id}/watch/providers` and returns the set of US `flatrate` provider ids (empty when TMDB lists

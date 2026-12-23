@@ -1,11 +1,7 @@
 """TMDB discover parsing and `TmdbSource._get`'s retry (#1068).
 
-TV discover is parsed against the recorded pages in fixtures/watching/. No
-movie discover page was recorded, so the movie payload is the TV one with the
-fields TMDB's discover-movie reference names for films (`title`,
-`original_title`, `release_date`) in place of the TV ones: it proves the field
-mapping, not a recorded film response. HTTP is a MockTransport, never the
-network.
+Both media types are parsed against the recorded pages in fixtures/watching/.
+HTTP is a MockTransport, never the network.
 """
 
 import json
@@ -24,23 +20,12 @@ from tests.test_sources_tmdb import _config
 FIXTURES = Path(__file__).parent / "fixtures" / "watching"
 
 
-def _tv_page(name: str = "discover_tv_hbo_max") -> dict:
+def _page(name: str) -> dict:
     return json.loads((FIXTURES / f"{name}.json").read_text())
 
 
-def _movie_page() -> dict:
-    """The TV page re-keyed with TMDB's documented film fields."""
-    page = _tv_page()
-    renames = {
-        "name": "title",
-        "original_name": "original_title",
-        "first_air_date": "release_date",
-    }
-    page["results"] = [
-        {renames.get(key, key): value for key, value in row.items()}
-        for row in page["results"]
-    ]
-    return page
+def _tv_page() -> dict:
+    return _page("discover_tv_hbo_max")
 
 
 def test_tv_discover_maps_the_recorded_page():
@@ -57,10 +42,26 @@ def test_tv_discover_maps_the_recorded_page():
     assert first.snapshot()["original_language"] == "en"
 
 
-def test_movie_discover_reads_title_and_release_date():
-    rows = parse_discover("movie", _movie_page())
-    assert (rows[0].title, rows[0].year) == ("Sesame Street", 1969)
+def test_movie_discover_maps_the_recorded_page():
+    rows = parse_discover("movie", _page("discover_movie_netflix"))
     assert len(rows) == 20
+    first = rows[0]
+    assert (first.tmdb_id, first.title, first.year) == (1623160, "Proxies", 2026)
+    assert (
+        first.poster_url
+        == "https://image.tmdb.org/t/p/w342/3WZXLIvgxsz2S9DcGEgsg4mYa5l.jpg"
+    )
+    assert (first.vote_average, first.vote_count) == (7.859, 334)
+    assert first.popularity == 198.3524
+    assert first.genre_ids == (9648, 53, 80)
+    assert first.original_language == "es"
+
+
+def test_tv_discover_maps_the_recorded_apple_tv_page():
+    rows = parse_discover("tv", _page("discover_tv_apple_tv"))
+    assert len(rows) == 20
+    first = rows[0]
+    assert (first.tmdb_id, first.title, first.year) == (130853, "Bad Monkey", 2024)
 
 
 def test_a_row_without_an_id_or_title_is_skipped():
@@ -162,6 +163,20 @@ def test_discover_params_is_the_whole_query():
         "sort_by": "popularity.desc",
         "page": "1",
     }
+
+
+@pytest.mark.asyncio
+async def test_discover_reads_films_from_the_movie_endpoint(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=_page("discover_movie_netflix"))
+
+    source = _source(monkeypatch, handler)
+    rows, total_pages = await source.discover("movie", (8,), page=1)
+    assert len(rows) == 20 and total_pages == 248
+    assert seen[0].url.path == "/3/discover/movie"
 
 
 @pytest.mark.asyncio
