@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1280
+pr: 1320
 epic: 366
 kind: fix
 mode: auto
