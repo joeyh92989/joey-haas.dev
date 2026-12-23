@@ -70,7 +70,8 @@ async def test_a_swapped_out_piece_stays_listed_while_another_day_wears_it(
     ids = await closet(sessionmaker_for_test)
     spare = await garment(sessionmaker_for_test, "bottom", "Test spare bottom")
     async with client_for(sessionmaker_for_test) as client:
-        trip, first = await planned(client, count=2)
+        # Fewest pieces, so one bottom is worn both days.
+        trip, first = await planned(client, count=2, pack_light=True)
         assert worn(first, 0, "bottom") == worn(first, 1, "bottom") == ids["bottom"]
         read = (
             await client.put(

@@ -316,32 +316,44 @@ only while its item is public. Admin routes stay keyed by id.
   `closet.domain.clearly_out_of_season` at the band's warmest low (shorts and linen in a cold band); the top-level
   `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).
   Matches are ordered by count desc, occasion, band.
-- **Trip capsule solver** (#845, `closet/trip.py`, pure, in `PURE_MODULES`):
-  `plan_trip(pieces, days, laundry_every=None)` returns a `TripPlan` (capsule of `CapsuleItem`s
-  with the days each covers, a `DayPlan` per day, and `gaps` as `(day, slot)` pairs). Inputs
+- **Trip capsule solver** (#845, #1290, `closet/trip.py`, pure, in `PURE_MODULES`):
+  `plan_trip(pieces, days, laundry_every=None, pack_light=False)` returns a `TripPlan` (capsule of
+  `CapsuleItem`s, a `DayPlan` per day, and `gaps` as `(day, slot)` pairs). Inputs
   are neutral (D4): each piece loses `last_worn`, `wears_30` and `in_hamper`, transient pieces
   are dropped, and each day is a `Request` with repeat rules off plus a typed `WeatherRead`, so
   home history cannot change a trip. Pools come from `closet.domain.slot_pool` and are ranked as
   `candidates` ranks them (a test pins the parity). The cover slots pass `min_pool=1` (#1143): a
-  strict pool is used as is and only an empty one relaxes, only until it holds a piece (the first relax step that adds one), so a piece cannot win
-  a day it fits only after relaxation; tops keep relax-to-`MIN_POOL`. Bottom, shoes, mid and
-  outer are chosen by greedy set cover in that order: most uncovered days, then tagged, then higher
-  summed score over them, `name.lower()`, id. Tops go one per day (days in date order);
-  with `laundry_every=N` a packed top is reused once N days have passed (10 days, N=4 packs 4),
-  and a short closet repeats its least recently used top rather than failing. A slot no piece
-  fills on a day is a named gap; other days still plan. `day_pool(pieces, day, slot)` is one day's
-  ranked pool for a slot (what a swap may choose from; `ValueError` for a slot the day lacks).
-  Deterministic, writes nothing, never touches `make_plan`, the stores or `garments.status`.
+  strict pool is used as is and only an empty one relaxes, only until it holds a piece (the first
+  relax step that adds one), so a piece cannot win a day it fits only after relaxation; tops keep
+  relax-to-`MIN_POOL`. Shoes and outer are greedy set cover (most uncovered days, then tagged,
+  then higher summed score over them, `name.lower()`, id) and may repeat every day.
+  **By default the outfits vary:** a mid or bottom is worn on at most `MID_DAY_LIMIT` /
+  `BOTTOM_DAY_LIMIT` (2) days (a day-to-piece matching with a capacity per piece, preferring a
+  packed piece), then an arranging pass keeps the same pair off consecutive days; a top is worn
+  `TOP_WEAR_LIMIT` (2) times between washes (`laundry_every` washes it that many days after its
+  last wear), with in-season, non-graphic tops tried first. A limit never leaves a day undressed;
+  `missed_limits(worn, laundry_every)` names the ones broken. **`pack_light`** takes the fewest
+  pieces instead: bottom and mid are set cover too, and tops go one unworn per day, reused once
+  washed or when none is left. A slot no piece fills on a day is a named gap; other days still
+  plan. `day_pool(pieces, day, slot)` is one day's ranked pool for a slot (what a swap may choose
+  from; `ValueError` for a slot the day lacks). Deterministic, writes nothing, never touches
+  `make_plan`, the stores or `garments.status`.
 - **Saved trips** (#846, `closet/trips_routes.py`, `closet/trips_schemas.py`, migration 0046
   `closet_trips`, no FKs): admin-only `/api/closet/trips` (list, create, get, patch, delete),
   `POST /{id}/plan`, `PUT /{id}/swaps`, `GET /{id}/pool?day=&slot=` (#847: the ranked `day_pool` the swap
   validates against, `[{id, name, image, primary_hex, available}]`), `PUT /{id}/checked`; bodies are loose, every refusal a plain
-  422. Stored JSON holds ids only: `plan` `{laundry_every, days[{day, occasion, low, high,
+  422. Stored JSON holds ids only: `plan` `{laundry_every, pack_light, days[{day, occasion, low, high,
   outfit{slot:id}, relaxed, gaps}], capsule}`, `swaps` `{iso_day:{slot:id}}`, `checked` `[id]`;
   names, photos and the packing list (effective outfits, swaps applied, grouped by slot) are built
   at read, and a hard-deleted garment reads `available: false`. Plan and re-plan are one call; a
   re-plan keeps swaps still in that day's `day_pool` and ticks still on the packing list, and drops
-  the rest. `stale` is true when the plan was made from other days or `laundry_every`. A tick on a
+  the rest. `stale` is true when the plan was made from other days, `laundry_every` or
+  `pack_light`. **Pack light** (#1290, no migration): a boolean on create and patch (else 422; a
+  patch that omits it keeps it), stored as `"pack_light": true` on each `days` entry only when on
+  (`DAY_KEYS` hides it from the read and the stale comparison). `TripSummary` carries `pack_light`;
+  `TripOut` carries `missed` `[{slot, limit}]` (mid, top, bottom), computed at read from the
+  effective outfits and the plan's laundry interval. A plan without the key predates the limits:
+  not stale while the trip is off, `missed` empty, and a re-plan gives it the variety behaviour. A tick on a
   swapped-out piece stays stored, hidden, and returns on swap back. Swap eligibility is the
   solver's own `day_pool` for the day and slot, not any active piece of the category. Locking:
   every write reads the trip row `FOR UPDATE` (`populate_existing`) so two phones ticking serialise
