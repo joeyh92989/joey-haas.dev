@@ -398,10 +398,14 @@ jobs:
       # The closet's cutouts are made here, not on Render: rembg's u2net needs
       # about 1.5 GB and Render's free instance has 512 MB (backend/scripts/
       # cutouts.py, #851). The install and the run are two steps so the
-      # install's environment never holds JOB_TOKEN (#1279). That does not
-      # cover the run: cutouts.py imports rembg in the process that holds the
-      # token. Never fatal: a failed install or run leaves the garments
-      # uncut, and the next night retries them.
+      # install does not inherit JOB_TOKEN in its environment (#1279). That is
+      # all the split does; it does not stop a malicious package. Both steps
+      # share one runner and user, so install-time code can persist into the
+      # run step (GITHUB_ENV or PATH, a .pth file, an edited script) or use
+      # passwordless sudo, and cutouts.py imports rembg in the process that
+      # holds the token. Isolation would need a separate job without secrets.
+      # Never fatal: a failed install or run leaves the garments uncut, and
+      # the next night retries them.
       - name: Install the cutout dependencies
         id: cutouts_install
         timeout-minutes: 5

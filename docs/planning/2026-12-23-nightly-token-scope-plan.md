@@ -31,8 +31,11 @@ The 20-minute cap is divided, 5 for the install and 15 for the run. Tradeoff: an
 
 ## Limit
 
-This closes install-time exposure only. `cutouts.py` imports rembg and its dependencies in the process
-that holds the token, so a compromised package can still read it at run time.
+The split only keeps `JOB_TOKEN` out of the environment the install inherits. It does not stop a
+malicious package. Both steps share one runner and user, so install-time code can persist into the next
+step (`GITHUB_ENV` or `PATH`, a `.pth` file, an edited script) or use passwordless `sudo`, and
+`cutouts.py` imports rembg and its dependencies in the process that holds the token. Real isolation
+would need a separate job without secrets, which is out of scope for #1279.
 
 ## Task
 

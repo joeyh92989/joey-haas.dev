@@ -2,6 +2,8 @@
 # Tests for .github/workflows/nightly.yml (#1279). No network, no real pip or
 # python: the two cutout steps' run blocks are cut out of the YAML with awk and
 # run against stubs. NIGHTLY_YML overrides the workflow under test.
+# The secrets guard reads the YAML only: it does not follow GITHUB_ENV writes,
+# so a secret an earlier step exports there is not seen.
 #
 #   ./scripts/nightly-workflow.test.sh
 set -u
@@ -20,16 +22,25 @@ check() { # name expected actual
 
 # --- No install step, and no env above the steps, is given a secret. ---
 # Steps are the "      - " items. `secrets.NAME != ''` is a boolean, so it is
-# removed before looking for other references. Comment lines are ignored.
-# Prints one "bad ..." line per offender and, last, the install steps counted.
+# removed; any other use of the word `secrets`, in any case, is a reference.
+# Comment lines are ignored. Prints one "bad ..." line per offender and one
+# "install <step>" line per step that installs packages.
 scan="$(awk -v q="'" '
   function secret(line) {
-    gsub("secrets\\.[A-Za-z0-9_]+ *!= *" q q, "", line)
-    return line ~ /(^|[^A-Za-z0-9_])secrets *([).[]|:)/
+    line = tolower(line)
+    gsub("secrets\\.[a-z0-9_]+ *!= *" q q, "", line)
+    return line ~ /(^|[^a-z0-9_])secrets([^a-z0-9_]|$)/
   }
   function flush() {
-    if (installs) { n++; if (leak) print "bad install step is given a secret: " title }
+    if (installs) { print "install " title; if (leak) print "bad install step is given a secret: " title }
     instep = installs = leak = inrun = 0
+  }
+  BEGIN {
+    envat = -1
+    # Options, each with an optional value, may sit between tool and verb.
+    opts = "([ \t]+-[^ \t]+([ \t]+[^- \t][^ \t]*)?)*[ \t]+"
+    end = "([^a-z0-9_-]|$)"
+    install = "(pip3?" opts "install|npm" opts "(ci|install|i)|playwright" opts "install(-deps)?)" end
   }
   /^[ \t]*#/ || /^[ \t]*$/ { next }
   { match($0, /^ */); indent = RLENGTH }
@@ -42,14 +53,14 @@ scan="$(awk -v q="'" '
     if (secret($0)) leak = 1
     if (inrun && indent <= 8) inrun = 0
     if ($0 ~ /^(      - |        )run:/) inrun = 1
-    if (inrun && $0 ~ /(pip3? +install|npm +(ci|install)|playwright +install)/) installs = 1
+    if (inrun && tolower($0) ~ install) installs = 1
   }
-  BEGIN { envat = -1 }
-  END { flush(); print n + 0 }
+  END { flush() }
 ' "$yml")"
-count="$(printf '%s\n' "$scan" | tail -n 1)"
 check "no secret reaches an install step or a shared env" "" "$(printf '%s\n' "$scan" | grep '^bad ')"
-check "the scan found install steps" true "$([ "$count" -gt 0 ] && echo true || echo false)"
+for name in "Install the store walk's one dependency" "Install the cutout dependencies"; do
+  check "the scan sees an install in: $name" 1 "$(printf '%s\n' "$scan" | grep -c -x -F "install name: $name")"
+done
 
 # --- The two cutout steps, run as the workflow runs them. ---
 step() { # step name: the step's lines
@@ -80,13 +91,15 @@ for f in install run; do
 done
 
 # The cases below set each step's env by hand, so pin what the YAML declares.
-install_env="$(env_lines "$install_name")"
-check "install step env keys" HAS_JOB_TOKEN "$(printf '%s\n' "$install_env" | sed 's/:.*//')"
-check "run step env keys" "JOB_TOKEN CUTOUT_CAP INSTALL_STATUS" \
-  "$(env_lines "$run_name" | sed 's/:.*//' | tr '\n' ' ' | sed 's/ $//')"
-check "install step id" 1 "$(step "$install_name" | grep -c '^        id: cutouts_install$')"
-check "INSTALL_STATUS comes from the install step" 1 \
-  "$(env_lines "$run_name" | grep -c -F 'INSTALL_STATUS: ${{ steps.cutouts_install.outputs.status }}')"
+check "install step env" "HAS_JOB_TOKEN: \${{ secrets.JOB_TOKEN != '' }}" "$(env_lines "$install_name")"
+check "run step env" 'JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+CUTOUT_CAP: ${{ inputs.cutout_cap }}
+INSTALL_STATUS: ${{ steps.cutouts_install.outputs.status }}' "$(env_lines "$run_name")"
+check "install step id" 1 "$(step "$install_name" | grep -c -x '        id: cutouts_install')"
+check "run step id" 1 "$(step "$run_name" | grep -c -x '        id: cutouts')"
+for name in "$install_name" "$run_name"; do
+  check "continue-on-error: $name" 1 "$(step "$name" | grep -c -x '        continue-on-error: true')"
+done
 check "no expression inside the run blocks" 0 "$(cat "$tmp/install.sh" "$tmp/run.sh" | grep -c -F '${{')"
 
 mkdir "$tmp/bin" "$tmp/work" "$tmp/work/backend" "$tmp/log"
