@@ -105,13 +105,13 @@ export const SANDBOX_PIECES =
   'grid gap-2 mt-3 grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] [@media(max-width:520px)]:gap-1 [@media(max-width:520px)]:mt-2 [@media(max-width:520px)]:grid-cols-[minmax(0,1fr)]'
 
 export const SANDBOX_PIECE =
-  'relative flex gap-3 rounded-md border border-border bg-card p-2 [@media(max-width:520px)]:items-center [@media(max-width:520px)]:gap-2 [@media(max-width:520px)]:py-1'
+  'relative flex gap-3 rounded-md border [@media(max-width:520px)]:items-center [@media(max-width:520px)]:gap-2'
 
 export const SANDBOX_PIECE_STATUS = {
   picked:
-    'border-foreground pl-3 shadow-[inset_4px_0_0_var(--accent),0_0_0_1px_var(--text)]',
-  ranked: '',
-  out: 'border-dashed bg-transparent [&_svg]:[fill-opacity:0.4] [&_svg_g]:opacity-40',
+    'border-foreground bg-card py-2 pr-2 pl-3 [@media(max-width:520px)]:py-1 shadow-[inset_4px_0_0_var(--accent),0_0_0_1px_var(--text)]',
+  ranked: 'border-border bg-card p-2 [@media(max-width:520px)]:py-1',
+  out: 'border-border border-dashed bg-transparent p-2 [@media(max-width:520px)]:py-1 [&_svg]:[fill-opacity:0.4] [&_svg_g]:opacity-40',
 }
 
 export const SANDBOX_PIECE_TILE =
@@ -142,13 +142,13 @@ export const SANDBOX_SCORE =
 
 // State marks: a word first, the border style second, colour last.
 export const SANDBOX_MARK =
-  'inline-flex items-center gap-1 rounded-[999px] border border-current px-2 text-[0.75rem] font-medium leading-[1.4] whitespace-nowrap'
+  'inline-flex items-center gap-1 rounded-[999px] border px-2 text-[0.75rem] font-medium leading-[1.4] whitespace-nowrap'
 
 export const SANDBOX_MARKS = {
   picked: 'border-(--accent) bg-(--accent) text-(--accent-ink)',
-  ranked: 'text-(--text)',
-  out: 'border-dashed text-(--text-2)',
-  unneeded: 'border-dotted text-(--text-2)',
+  ranked: 'border-current text-(--text)',
+  out: 'border-current border-dashed text-(--text-2)',
+  unneeded: 'border-current border-dotted text-(--text-2)',
   loosened: 'border-(--badge) text-(--badge)',
 }
 
