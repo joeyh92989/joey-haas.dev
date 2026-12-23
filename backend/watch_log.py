@@ -44,6 +44,7 @@ from models import (
     Item,
     ItemStatus,
     ItemType,
+    OwnedFormat,
     Playthrough,
     PlaythroughOutcome,
     Watch,
@@ -526,10 +527,13 @@ async def link(
 
 def tmdb_movie_id(item: Item) -> int | None:
     """The TMDB film id a freshly created disc links by, or None when the item
-    is not a TMDB film with a numeric id (such a disc is never linked)."""
+    is not a TMDB film with a numeric id, or is a want-list row
+    (`owned_format` none) rather than a disc; neither is ever linked. An unset
+    `owned_format` counts as owned."""
     external_id = item.external_id
     if (
         item.type != ItemType.MOVIE
+        or item.owned_format == OwnedFormat.NONE
         or item.external_source != "tmdb"
         or external_id is None
         or not (external_id.isascii() and external_id.isdigit())

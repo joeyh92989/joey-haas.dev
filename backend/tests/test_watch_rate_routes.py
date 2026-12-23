@@ -242,6 +242,19 @@ async def test_rate_an_unlinked_disc_links_it_and_rates_the_item(
         assert title is not None and title.item_id == item_id and title.rating == 10
 
 
+async def test_rating_a_film_does_not_link_a_want_list_row(sessionmaker_for_test):
+    item_id = await _disc(sessionmaker_for_test, owned_format=OwnedFormat.NONE)
+    body = {"media_type": "movie", "tmdb_id": 603, "title": "The Matrix", "rating": 9}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.status_code == 200
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, item_id)
+        title = await session.scalar(select(WatchTitle))
+        assert item is not None and item.rating is None
+        assert title is not None and title.item_id is None and title.rating == 9
+
+
 async def test_clear_a_rating(sessionmaker_for_test):
     body = {"media_type": "movie", "tmdb_id": 9001, "title": "Pool Film", "rating": 7}
     async with client_for(sessionmaker_for_test) as client:

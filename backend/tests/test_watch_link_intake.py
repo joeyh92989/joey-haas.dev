@@ -482,3 +482,49 @@ async def test_one_tmdb_id_under_two_external_ids_links_the_first_disc_only(
     assert title.tmdb_id == 3
     async with sessionmaker_for_test() as session:
         assert len((await session.scalars(select(Item))).all()) == 2
+
+
+async def test_a_want_list_movie_is_not_linked_to_a_public_title(
+    sessionmaker_for_test,
+):
+    await _public_title(sessionmaker_for_test, 438631)
+    await _bulk(
+        sessionmaker_for_test,
+        _item(
+            "Dune",
+            external_source="tmdb",
+            external_id="438631",
+            owned_format="none",
+        ),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id is None
+    assert title.is_public is True
+    assert (await _items(sessionmaker_for_test))["Dune"].is_public is False
+
+
+async def test_a_want_list_movie_creates_no_title(sessionmaker_for_test):
+    await _bulk(
+        sessionmaker_for_test,
+        _item(
+            "Dune",
+            external_source="tmdb",
+            external_id="438631",
+            owned_format="none",
+        ),
+    )
+    assert await _titles(sessionmaker_for_test) == []
+
+
+async def test_a_movie_with_no_owned_format_still_links(sessionmaker_for_test):
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item(
+            "Dune",
+            external_source="tmdb",
+            external_id="438631",
+            owned_format=None,
+        ),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert str(title.item_id) == body["ids"][0]
