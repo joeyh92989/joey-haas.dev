@@ -293,6 +293,13 @@
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
 | 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
+### Epic #1289
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet: the weather sentence says "layer" only when the rules add one (#1316)](2026-12-23-layer-sentence-plan.md) | plan | done | #1316 | #1289 |
+
 ### No epic
 
 | Date | Title | Type | Status | Issue | Epic |
