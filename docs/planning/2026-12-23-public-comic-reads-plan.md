@@ -1,6 +1,7 @@
 ---
 type: plan
-status: planned
+status: done
+pr: 1326
 issue: 1302
 epic: 1287
 kind: feature
