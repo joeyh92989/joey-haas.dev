@@ -41,6 +41,7 @@ new_repo() {
   put backend/alembic.ini '[alembic]'
   put backend/requirements.txt 'alembic'
   put backend/constraints.txt 'alembic==1'
+  put backend/pyproject.toml '[tool.ruff]'
   put backend/migrations/README.md 'notes'
   put backend/migrations/versions/0001_first.py 'from alembic import op
 import shapes
@@ -76,12 +77,16 @@ from ..top import value'
   before="$(hash_of)"
 }
 
+# A hash that could not be computed is empty, which must not count as different.
+differs() { # name old new
+  check "$1" different "$([ -n "$3" ] && [ "$3" != "$2" ] && echo different || echo "same or empty")"
+}
+
 changes() { # name file
   new_repo
   put "$2" '# edited'
   commit
-  after="$(hash_of)"
-  check "$1 changes the hash" different "$([ -n "$after" ] && [ "$after" != "$before" ] && echo different || echo same)"
+  differs "$1 changes the hash" "$before" "$(hash_of)"
 }
 
 keeps() { # name file
@@ -94,7 +99,7 @@ keeps() { # name file
 new_repo
 check "the hash is one sha256 hex digest" yes "$(printf '%s' "$before" | grep -qxE '[0-9a-f]{64}' && echo yes || echo "no: $before")"
 check "the same inputs give the same hash" "$before" "$(hash_of)"
-check "another salt changes the hash" different "$([ "$(hash_of HEAD main other)" != "$before" ] && echo different || echo same)"
+differs "another salt changes the hash" "$before" "$(hash_of HEAD main other)"
 put backend/shapes.py '# not committed'
 check "the working tree is not read" "$before" "$(hash_of)"
 
@@ -107,6 +112,7 @@ changes "an edited migration" backend/migrations/versions/0001_first.py
 changes "env.py" backend/migrations/env.py
 changes "the mako template" backend/migrations/script.py.mako
 changes "alembic.ini" backend/alembic.ini
+changes "pyproject.toml" backend/pyproject.toml
 changes "requirements.txt" backend/requirements.txt
 changes "constraints.txt" backend/constraints.txt
 changes "ci.yml" .github/workflows/ci.yml
@@ -128,14 +134,14 @@ git checkout -q main
 put backend/migrations/versions/0002_base.py 'revision = "2"'
 commit
 git checkout -q pr
-check "a base migration changes the hash" different "$([ "$(hash_of)" != "$before" ] && echo different || echo same)"
+differs "a base migration changes the hash" "$before" "$(hash_of)"
 
 new_repo
 git checkout -q main
 put backend/shapes.py '# base edit'
 commit
 git checkout -q pr
-check "a base edit of an imported module changes the hash" different "$([ "$(hash_of)" != "$before" ] && echo different || echo same)"
+differs "a base edit of an imported module changes the hash" "$before" "$(hash_of)"
 
 new_repo
 git checkout -q main
@@ -143,6 +149,24 @@ put .github/workflows/ci.yml 'name: other'
 commit
 git checkout -q pr
 check "ci.yml on the base alone keeps the hash" "$before" "$(hash_of)"
+
+new_repo
+git mv backend/shapes.py backend/shapes_moved.py
+commit
+differs "a git mv of an imported module changes the hash" "$before" "$(hash_of)"
+new_repo
+git mv backend/migrations/versions/0001_first.py backend/migrations/versions/0001_renamed.py
+commit
+differs "a git mv of a migration changes the hash" "$before" "$(hash_of)"
+
+new_repo
+listed="$("$PYTHON" "$script" hash --head HEAD --base main --list 2>/dev/null)"
+check "--list exits zero" 0 "$?"
+for line in "head backend/pyproject.toml" "head backend/shapes.py" "base backend/shapes.py" "head .github/workflows/ci.yml"; do
+  check "--list names $line" yes "$(printf '%s\n' "$listed" | grep -qxF "$line" && echo yes || echo no)"
+done
+check "--list leaves out an unimported module" no "$(printf '%s\n' "$listed" | grep -q 'unused\.py' && echo yes || echo no)"
+check "--list prints no digest" no "$(printf '%s\n' "$listed" | grep -qxE '[0-9a-f]{64}' && echo yes || echo no)"
 
 fails_to_hash() { # name head base
   out="$("$PYTHON" "$script" hash --head "$2" --base "$3" 2>/dev/null)"
@@ -161,6 +185,25 @@ git rm -qr backend/migrations/versions
 commit
 fails_to_hash "a head without migrations/versions" HEAD main
 fails_to_hash "a base without migrations/versions" main HEAD
+
+# A link or submodule under backend/ can drop code out of the inputs unseen.
+new_repo
+ln -s top.py backend/linked.py
+commit
+fails_to_hash "a symlinked file under backend/" HEAD main
+fails_to_hash "a symlink on the base alone" main HEAD
+new_repo
+ln -s pkg backend/linked_pkg
+commit
+fails_to_hash "a symlinked package directory under backend/" HEAD main
+new_repo
+git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),backend/vendored"
+git commit -qm gitlink
+fails_to_hash "a submodule under backend/" HEAD main
+new_repo
+ln -s README.md linked.md
+commit
+check "a symlink outside backend/ keeps the hash" "$before" "$(hash_of)"
 
 # decide
 cd "$tmp" || exit 1
