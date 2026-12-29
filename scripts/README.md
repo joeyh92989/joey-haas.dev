@@ -234,26 +234,36 @@ uses it and how to force a rehearsal.
 # from the repository root
 python3 scripts/rehearsal-inputs.py hash --head HEAD --base origin/main --salt "$NEON_PROJECT_ID"
 python3 scripts/rehearsal-inputs.py hash --head HEAD --base origin/main --list   # which files
-python3 scripts/rehearsal-inputs.py decide --marker .rehearsal-marker --hash <hex> --attempt 1
+python3 scripts/rehearsal-inputs.py decide --matched-key <key> --prefix neon-rehearsal-pr<N>- \
+  --hash <hex> --attempt 1 --runs-url https://github.com/<owner>/<repo>/actions/runs
+python3 scripts/rehearsal-inputs.py settled --base origin/main --seconds 3600
 ```
 
 `hash` prints one sha256 over the path and blob id of, from `--head` and from
 `--base` separately:
 
 - `backend/migrations/` except `*.md`, `backend/alembic.ini`,
-  `backend/requirements.txt`, `backend/constraints.txt`;
+  `backend/pyproject.toml`, `backend/requirements.txt`,
+  `backend/constraints.txt`;
 - every module under `backend/` reachable by `import` from
   `migrations/env.py` and `migrations/versions/*.py`, parent packages included;
 
 plus, from `--head` only, `.github/workflows/ci.yml` and the script itself, and
 the salt. It exits 1 with nothing on stdout if a revision or a Python file
-cannot be read or parsed, an input is a symlink, or a tree has no
-`backend/migrations/versions`.
+cannot be read or parsed, anything under `backend/` (or any other input) is a
+symlink or a submodule, or a tree has no `backend/migrations/versions`.
 
-`decide` prints `rehearse=false` only when the marker reads
-`passed <hash> <run url>` with that same non-empty hash and the attempt is `1`;
-anything else, bad arguments included, prints `rehearse=true`. The reason goes
-to stderr and the exit status is always 0.
+`decide` prints `rehearse=false` only when the matched cache key is exactly
+`<prefix><run id>-<attempt>-passed-<hash>` with that same sha256 hash and
+`--attempt` is `1`; anything else, bad arguments included, prints
+`rehearse=true`.
+
+`settled` prints `settled=true` only when the last first-parent commit on
+`--base` that touches `backend/migrations/versions` is at least `--seconds`
+old, so that `deploy.yml` has had time to migrate production. Any doubt prints
+`settled=false`. The job records a pass only when it says true.
+
+`decide` and `settled` put the reason on stderr and always exit 0.
 
 ### Gotchas
 
@@ -261,3 +271,7 @@ to stderr and the exit status is always 0.
 - A module loaded with `importlib`, or a data file a migration reads from
   outside `backend/migrations/`, is not seen. Neither is a hand-applied change
   to production's schema.
+- The hour `settled` waits does not cover a failed or slow deploy that leaves
+  production behind `main` for longer.
+- A skipped PR's Neon branch may already have expired; its schema-diff comment
+  remains.
