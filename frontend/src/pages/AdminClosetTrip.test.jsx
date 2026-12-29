@@ -130,6 +130,8 @@ function renderAt(path = `/admin/closet/trips/${ID}`) {
   )
 }
 
+const text = (element) => element.textContent
+
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function showModal() {
     this.setAttribute('open', '')
@@ -193,6 +195,34 @@ describe('AdminClosetTrip', () => {
     renderAt()
     await screen.findByRole('tab', { name: copy.packingTab })
     expect(screen.queryByText(copy.staleNotice)).toBeNull()
+  })
+
+  const ALL_MISSED = [
+    { slot: 'mid', limit: 2 },
+    { slot: 'top', limit: 2 },
+    { slot: 'bottom', limit: 2 },
+  ]
+  const worn = /is worn (on )?more than/
+
+  it('says each missed limit, in order, with no cause', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip({ missed: ALL_MISSED })) })
+    renderAt()
+    await screen.findByRole('tab', { name: copy.packingTab })
+    expect(screen.getAllByText(worn).map(text)).toEqual([
+      'A mid layer is worn on more than 2 days.',
+      'A top is worn more than 2 times without a wash.',
+      'A bottom is worn on more than 2 days.',
+    ])
+  })
+
+  it.each([
+    ['empty', { missed: [] }],
+    ['absent', {}],
+  ])('says nothing when missed is %s', async (_, extra) => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip(extra)) })
+    renderAt()
+    await screen.findByRole('tab', { name: copy.packingTab })
+    expect(screen.queryByText(worn)).toBeNull()
   })
 
   it('an unplanned trip prompts to plan, with no tabs, and plans', async () => {

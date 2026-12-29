@@ -671,6 +671,13 @@ export const adminCopy = {
       loadFailed: 'Could not load this trip. Try again.',
       planFailed: 'Could not plan this trip. Try again.',
       tickFailed: 'Could not save that check. It was put back.',
+      // A wear limit the trip goes over, by slot.
+      missed: {
+        mid: (limit) => `A mid layer is worn on more than ${limit} days.`,
+        top: (limit) =>
+          `A top is worn more than ${limit} times without a wash.`,
+        bottom: (limit) => `A bottom is worn on more than ${limit} days.`,
+      },
       swapFailed: 'Could not save the swap. Try again.',
       noSuchTrip: 'No such trip',
       noSuchLine: 'It may have been deleted.',
@@ -694,6 +701,9 @@ export const adminCopy = {
       ends: 'Ends',
       laundry: 'Laundry every (days)',
       laundryNote: 'Leave empty if you will not wash on the trip.',
+      packLight: 'Pack light',
+      packLightNote:
+        'Packs the fewest pieces. The same bottoms and mid layers can repeat every day.',
       daysHeading: 'Days',
       dayOneNote:
         'Set the first day. Every day you have not changed follows it.',
