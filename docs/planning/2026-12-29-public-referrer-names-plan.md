@@ -114,3 +114,8 @@ Verdict: fix first.
   that `deploy.yml` requests once the API is live.
 - Security pass (Opus): no way found to get caller-chosen words into the public answer. The page path digits
   above were also found, and predate this branch.
+- Review of the #1352 fix and the merge with `main` (Opus): no Critical or Important finding. Minor, all noted:
+  a later year page built from comic reads or films must add its dates to `_public_dates`; a malformed stored
+  range would fail this route as it already fails `/api/public/comics`; a private title's book can mark a public
+  series' issue as held (older, and the public issue pages already follow that rule); a public non-game finish
+  can name a year whose page is empty. The Gemini final was not re-run for a fix made after it.
