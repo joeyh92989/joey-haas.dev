@@ -337,6 +337,7 @@ async def test_a_hard_deleted_garment_reads_as_unavailable(sessionmaker_for_test
         "available": False,
         "days": ["2027-03-01", "2027-03-02"],
         "checked": False,
+        "needs_washing": False,
     }
 
 

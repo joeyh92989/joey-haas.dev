@@ -54,6 +54,8 @@ class TripDayOut(BaseModel):
     occasion: str
     low: int
     high: int
+    wet: bool
+    snow: bool
 
 
 class PackedPiece(BaseModel):
@@ -67,6 +69,8 @@ class PackedPiece(BaseModel):
     available: bool
     days: list[date]
     checked: bool
+    # In the hamper now, or worn as often as its category takes (#832).
+    needs_washing: bool
 
 
 class PackingSlot(BaseModel):
@@ -102,6 +106,10 @@ class DayPlanOut(BaseModel):
     occasion: str
     low: int
     high: int
+    wet: bool
+    snow: bool
+    # Of shoes and outer, the slots whose piece is too cold for the day.
+    cold: list[str]
     outfit: list[PlannedPiece]
     relaxed: dict[str, list[str]]
     gaps: list[str]

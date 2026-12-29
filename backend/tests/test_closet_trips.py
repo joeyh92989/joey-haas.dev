@@ -122,6 +122,8 @@ async def test_create_returns_an_unplanned_trip(sessionmaker_for_test):
         "occasion": "weekend",
         "low": 50,
         "high": 70,
+        "wet": False,
+        "snow": False,
     }
     async with sessionmaker_for_test() as session:
         row = await session.get(ClosetTrip, uuid.UUID(made["id"]))
