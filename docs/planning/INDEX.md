@@ -4,6 +4,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet trips: wet, snow, too-cold and laundry warnings](2026-12-29-trip-warnings-design.md) | design | planned | #1291 | #814 |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
