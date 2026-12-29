@@ -188,6 +188,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Watching: a link never puts a private title's data on a public item (#1318)](2026-12-29-private-rating-links-design.md) | plan | done | #1318 | #933 |
 | 2026-12-23 | [Watching: want-list links and empty title snapshots (#1277, #1283)](2026-12-23-watching-link-and-snapshot-plan.md) | plan | done | #1277, #1283 | #933 |
 | 2026-12-23 | [Watching: record movie discover and Apple TV, with the source's own query (#1284)](2026-12-23-watching-recorder-plan.md) | plan | done | #1284 | #933 |
 | 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |
@@ -308,18 +309,21 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
+| 2026-12-23 | [Publish dated comic reads (#1302)](2026-12-23-public-comic-reads-plan.md) | plan | done | #1302 | #1287 |
 
 ### Epic #1289
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet sandbox: the page at /shelf/closet (#1299)](2026-12-23-closet-sandbox-page-plan.md) | plan | done | #1299 | #1289 |
 | 2026-12-23 | [Closet: the weather sentence says "layer" only when the rules add one (#1316)](2026-12-23-layer-sentence-plan.md) | plan | done | #1316 | #1289 |
 
 ### No epic
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet trip page, profile tap target and closet e2e mocks (#1331 to #1335)](2026-12-29-closet-trip-and-mocks-design.md) | design | done | #1331, #1332, #1333, #1334, #1335 | - |
 | 2026-12-13 | [Gap finder counts one plan per day (#901)](2026-12-13-gap-finder-dedupe-design.md) | design | done | - | - |
 | 2026-12-13 | [Game Library Card fixes (#923, #924, #925)](2026-12-13-library-card-fixes-design.md) | design | done | - | - |
 | 2026-12-13 | [Non-feature backlog sweep: bugs, perf and hygiene](2026-12-13-nonfeature-sweep-design.md) | design | done | - | - |

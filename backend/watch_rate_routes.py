@@ -10,9 +10,12 @@ rows only: no TMDB call, no model call, no migration.
 `POST` rates one title as seen before the log began (`watch_log.mark_seen_before`:
 the rating on the title and its disc, no dated watch). The film log's route is
 film-only and carries watch fields, so a show rates here too. A rating of null
-clears it, only while the title has no watches. A disc not yet linked is linked
-in the same transaction. Lock order as `watch_routes.log`: the disc item first,
-then the title. Admin only, at the router. Plan:
+clears it, only while the title has no watches, and never links a disc. A rating
+links a disc not yet linked, in the same transaction, except a public disc whose
+private title already holds a rating or a watch (`watch_log.link_would_publish`,
+#1318): the rating is then saved on the title only. Lock order as
+`watch_routes.log`: the disc item first, then the title. Admin only, at the router.
+Plan:
 docs/planning/2026-12-17-watching-rate-a-few-design.md.
 """
 
@@ -241,7 +244,12 @@ async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> Ra
             raise watch_log.WatchLogError("There is no rating to clear.")
         disc: Item | None = None
         item_id = known.item_id if known is not None else None
-        if body.media_type == "movie" and (known is None or known.item_id is None):
+        # A clear never links: it would wipe the disc's own rating.
+        if (
+            body.rating is not None
+            and body.media_type == "movie"
+            and (known is None or known.item_id is None)
+        ):
             disc = await _unlinked_disc(session, body.tmdb_id)
             item_id = disc.id if disc is not None else None
         # Lock order: the disc item first, then the title.
@@ -255,7 +263,9 @@ async def rate(body: RateIn, session: AsyncSession = Depends(get_session)) -> Ra
             poster_url=body.poster_url,
         )
         if disc is not None and title.item_id is None:
-            await watch_log.link(session, title, disc)
+            # A skipped link leaves the rating on the title alone (#1318).
+            if not await watch_log.link_would_publish(session, title, disc):
+                await watch_log.link(session, title, disc)
         else:
             _require_same_link(title, item_id)
         has_watch = await session.scalar(

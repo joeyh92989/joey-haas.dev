@@ -70,6 +70,9 @@ allows up to about 6 minutes (60 s fresh, 300 s stale).
   `kind` (`issues` or `book`), `item_id`, `item_slug`, `title`, `numbers`, `volume_slug`, `label`, `cover_url` and
   `read_on`. One title on one day is one `issues` row. A book row carries the issues it marked, and they are not
   listed again. It also gains the count of undated issue reads. Public series only.
+  Added while building story 2: every number in a row is that row's own series'. A book that collects another
+  public series' issues leaves them in that series' `issues` row, so a private series cannot appear through a book.
+  The count is the top-level `undated_issues_read`.
 - Issues read is the number of distinct issues in `numbers`; books read is the number of `book` rows.
 
 ## Mockup

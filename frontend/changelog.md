@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-29
+
+- [Try the closet](/shelf/closet): set the day and see the outfit my closet’s real rules pick from an invented wardrobe, and why other pieces were left out.
+
 ## 2026-12-23
 
 - Closet trips: I now get a wider mix of tops, bottoms and mid layers across the days, and the trip page says when a piece has to be worn more often than that. A Pack light box on the trip form brings back the smallest bag.

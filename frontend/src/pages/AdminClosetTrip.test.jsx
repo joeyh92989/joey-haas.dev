@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.jsx'
 import AdminClosetTrip from './AdminClosetTrip.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
@@ -130,6 +131,22 @@ function renderAt(path = `/admin/closet/trips/${ID}`) {
   )
 }
 
+/** The real route table, with a way to move it to another trip. */
+function renderApp() {
+  let navigate
+  function Grab() {
+    navigate = useNavigate()
+    return null
+  }
+  render(
+    <MemoryRouter initialEntries={[`/admin/closet/trips/${ID}`]}>
+      <App />
+      <Grab />
+    </MemoryRouter>,
+  )
+  return (id) => act(() => navigate(`/admin/closet/trips/${id}`))
+}
+
 const text = (element) => element.textContent
 
 beforeEach(() => {
@@ -155,6 +172,24 @@ describe('AdminClosetTrip', () => {
     )
     expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
     expect(screen.getByText(/Mar 1 to Mar 2, 2027/)).toBeInTheDocument()
+  })
+
+  // App.jsx keys the page by id and AdminLayout keys its boundary by path;
+  // either one remounts it, so this fails only if both go.
+  it('starts fresh on a new trip id through the app routes', async () => {
+    const NEXT = '22222222-2222-4222-8222-222222222222'
+    stub({
+      'GET /api/auth/me': () => json({ email: 'admin@example.com' }),
+      [`GET /trips/${ID}`]: () => json(trip()),
+      [`GET /trips/${NEXT}`]: () => new Promise(() => {}),
+    })
+    const go = renderApp()
+    const first = { level: 1, name: 'Test trip' }
+    await screen.findByRole('heading', first)
+    await go(NEXT)
+    expect(screen.queryByRole('heading', first)).toBeNull()
+    await go('not-a-uuid')
+    expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
   })
 
   it('has the Packing list tab by default, then Days', async () => {
@@ -274,6 +309,83 @@ describe('AdminClosetTrip', () => {
     await userEvent.click(busy)
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
     await act(async () => pending[0](json(trip())))
+  })
+
+  describe('tab keyboard', () => {
+    async function open() {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      renderAt()
+      return {
+        packing: await screen.findByRole('tab', { name: copy.packingTab }),
+        days: screen.getByRole('tab', { name: copy.daysTab }),
+      }
+    }
+    const focused = (element) => waitFor(() => expect(element).toHaveFocus())
+
+    it('names the tab list', async () => {
+      await open()
+      expect(
+        screen.getByRole('tablist', { name: copy.tabsLabel }),
+      ).toBeInTheDocument()
+    })
+
+    it('draws each tab ring outside the tab, not inset', async () => {
+      const { packing, days } = await open()
+      for (const tab of [packing, days]) {
+        expect(tab).toHaveClass('focus-visible:outline-offset-2')
+        expect(tab).not.toHaveClass('focus-visible:outline-offset-[-2px]')
+      }
+    })
+
+    it('has only the selected tab in the Tab order', async () => {
+      const { packing, days } = await open()
+      expect(packing).toHaveAttribute('tabindex', '0')
+      expect(days).toHaveAttribute('tabindex', '-1')
+      await userEvent.click(days)
+      expect(days).toHaveAttribute('tabindex', '0')
+      expect(packing).toHaveAttribute('tabindex', '-1')
+    })
+
+    it('moves focus with the arrows, Home and End without selecting', async () => {
+      const { packing, days } = await open()
+      act(() => packing.focus())
+      for (const [key, to] of [
+        ['{ArrowRight}', days],
+        ['{ArrowLeft}', packing],
+        ['{End}', days],
+        ['{Home}', packing],
+        ['{End}', days],
+      ]) {
+        await userEvent.keyboard(key)
+        await focused(to)
+      }
+      expect(packing).toHaveAttribute('aria-selected', 'true')
+      expect(days).toHaveAttribute('aria-selected', 'false')
+    })
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('selects the focused tab with %s', async (_, key) => {
+      const { packing, days } = await open()
+      act(() => packing.focus())
+      await userEvent.keyboard('{ArrowRight}')
+      await focused(days)
+      await userEvent.keyboard(key)
+      expect(days).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByText('50 to 60 F')).toBeInTheDocument()
+    })
+
+    it('reaches the panel with Tab, with a focus ring and the same text size', async () => {
+      const { packing } = await open()
+      act(() => packing.focus())
+      await userEvent.tab()
+      const panel = screen.getByRole('tabpanel')
+      expect(panel).toHaveFocus()
+      expect(panel).toHaveAttribute('aria-labelledby', packing.id)
+      expect(panel).toHaveClass('focus-ring', 'text-[length:inherit]')
+      expect(panel).not.toHaveClass('text-sm')
+    })
   })
 
   it('ties each tab to the panel and the panel to its tab', async () => {

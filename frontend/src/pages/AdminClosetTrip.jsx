@@ -7,7 +7,12 @@ import ClosetTripSwapSheet from '../components/ClosetTripSwapSheet.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import { btn, WEEK_SRC } from '../components/closetClasses.js'
-import { chipBtn } from '../components/ui/button-looks.js'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 import { get, plan, setChecked, setSwap } from '../lib/closetTrips.js'
 import { DAY, DAY_YEAR } from '../lib/formatDate.js'
@@ -307,37 +312,33 @@ export default function AdminClosetTrip() {
               value={trip.checked_count}
             />
           </div>
-          <div
-            className="flex flex-wrap gap-2"
-            role="tablist"
-            aria-label={words.tabsLabel}
-          >
-            {tabs.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`trip-tab-${key}`}
-                aria-controls="trip-panel"
-                className={`${chipBtn} aria-selected:border-foreground aria-selected:bg-card aria-selected:font-medium aria-selected:text-foreground aria-selected:after:block`}
-                aria-selected={tab === key}
-                onClick={() => setTab(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div
-            role="tabpanel"
-            id="trip-panel"
-            aria-labelledby={`trip-tab-${tab}`}
-          >
-            {tab === 'packing' ? (
+          <Tabs className="gap-4" value={tab} onValueChange={setTab}>
+            <TabsList aria-label={words.tabsLabel}>
+              {tabs.map(({ key, label }) => (
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  // The site's ring, outside the tab: the primitive's is inset.
+                  className="focus-visible:outline-offset-2"
+                >
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {/* The panel keeps the page's text size, not the primitive's. */}
+            <TabsContent
+              value="packing"
+              className="focus-ring text-[length:inherit]"
+            >
               <ClosetTripPacking packing={trip.packing} onTick={tick} />
-            ) : (
+            </TabsContent>
+            <TabsContent
+              value="days"
+              className="focus-ring text-[length:inherit]"
+            >
               <ClosetTripDays dayPlans={trip.day_plans} onSwap={setTarget} />
-            )}
-          </div>
+            </TabsContent>
+          </Tabs>
         </>
       )}
       <ClosetTripSwapSheet
