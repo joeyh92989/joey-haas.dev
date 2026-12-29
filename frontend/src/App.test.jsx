@@ -218,6 +218,7 @@ const TITLES = [
   // A list page, before the list (or the snapshot's preview) has arrived.
   ['/shelf/lists/best', 'My Shelf · Joey Haas'],
   ['/shelf/intake', 'Try the intake · My Shelf'],
+  ['/shelf/closet', 'Try the closet · My Shelf'],
   ['/shelf/next', 'What’s next · My Shelf'],
   ['/shelf/how', 'Tour · My Shelf'],
   ['/shelf/year/2025', '2025 in review · My Shelf'],
