@@ -142,8 +142,9 @@ rows name the props, as they do for the other props.
   (`backend/comics/domain.py:919-925`). None of the 13 was wanted on 2026-12-29. With none on
   the shelf the stack stays as scenery, the rail has no note and the facts row is the link.
   The 13 items are series, so the number of books in the stack means nothing.
-- No new snapshot is proposed, so nothing here waits on #1277. A queue snapshot would. The
-  live read returns what `/shelf/queue` already shows anyone, so it adds no exposure.
+- No new snapshot is proposed. The live read returns what `/shelf/queue` already shows
+  anyone, so it adds no exposure. #1295 said a queue snapshot waits on #1277; that fix merged
+  on 2026-12-29 (#1313), after these measurements.
 - A cold API gives no queue for up to a minute. The stack, its rail entry and its link are
   there without data; only the titles arrive late.
 - **Comic covers cannot be drawn in the room.** `comicvine.gamespot.com` sends no
@@ -260,7 +261,7 @@ deploy lists a prop the still image lacks.
 - [ ] `check-entry-chunk.mjs` fails the build when the `Shelf3D` chunk passes a gzip ceiling,
       set at 3 kB over its size before this story.
 
-**Out of scope.** A queue snapshot (waits on #1277), queue posters and their credits.
+**Out of scope.** A queue snapshot, queue posters and their credits.
 
 ### 2. 3D bedroom: comic stack (rewrite of #858)
 
@@ -305,7 +306,7 @@ revised version.
 
 | # | Finding | Severity | Disposition |
 |---|---|---|---|
-| 1 | The live queue read and the poster bake widen the #1277 leak | Critical | Rejected: the queue shows a slot only for a title that is already public, and `/shelf/queue` serves the same body to anyone; #1277 changes a want-list movie item's visibility, which the bookcase (owned games) does not draw. A sentence on this was added |
+| 1 | The live queue read and the poster bake widen the #1277 leak | Critical | Rejected: the queue shows a slot only for a title that is already public, and `/shelf/queue` serves the same body to anyone; #1277 changes a want-list movie item's visibility, which the bookcase (owned games) does not draw. A sentence on this was added. #1277 closed the same day (#1313) |
 | 2 | The `?hud=1` phone gate reads "idle"; the stacks still draw during the move to the shelf; the one-pixel-read timing is no proof | Critical | Accepted: the gate needs a continuous-render switch, the stacks hide on the camera's goal, and the timing is stated as no proof |
 | 3 | The comic count would include wanted series; series are not books; the zero case was undefined | Important | Accepted: `!wanted`, and the zero case is written |
 | 4 | No clear floor spot for the comic stack is proven | Important | Accepted: said plainly, with a test as a criterion |
