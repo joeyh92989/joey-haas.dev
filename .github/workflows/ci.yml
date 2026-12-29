@@ -586,7 +586,7 @@ jobs:
   # Inert until the NEON_PROJECT_ID repository variable and NEON_API_KEY secret
   # exist, and skipped for fork PRs (which get no secrets) and for PRs that do
   # not touch backend/migrations/versions. The branch is `pr-<number>`, replaced
-  # on each push and deleted by pr-closed.yml when the PR closes; the expiry is
+  # on each rehearsal and deleted by pr-closed.yml when the PR closes; the expiry is
   # a safety net. A schema-only branch is a ROOT branch, and a free project
   # allows three roots (production is one), so two migration PRs can rehearse
   # at once.
@@ -603,7 +603,6 @@ jobs:
     env:
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
       NEON_BRANCH: pr-${{ github.event.number }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -628,9 +627,10 @@ jobs:
 
       # Child-branch writes count against the Neon plan's monthly storage even
       # after deletion (#1336), so a push that changes nothing the rehearsal
-      # reads is not rehearsed again. The newest marker cached for this PR says
-      # what happened last: `started`, or `passed <hash of the inputs>`. Any
-      # doubt rehearses, hence continue-on-error and `!= 'false'`.
+      # reads is not rehearsed again. The key of the newest marker cached for
+      # this PR says what happened last: `...-started`, or
+      # `...-passed-<hash of the inputs>`. Any doubt rehearses, hence
+      # continue-on-error and `!= 'false'`.
       - name: Hash what the rehearsal reads
         id: inputs
         if: steps.changed.outputs.migrations == 'true'
@@ -638,15 +638,17 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          rm -f .rehearsal-marker
           if hash="$(python3 scripts/rehearsal-inputs.py hash --head HEAD --base "origin/$BASE_REF" --salt "$NEON_PROJECT_ID")"; then
             echo "hash=$hash" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Could not hash the rehearsal inputs; rehearsing."
           fi
 
-      # The key is never saved, so restore-keys returns this PR's newest marker.
-      - name: Restore this PR's last rehearsal marker
+      # The key is never saved, so restore-keys matches this PR's newest marker.
+      # lookup-only: only the matched key is read. An extracted cache archive can
+      # write anywhere on the runner, and this job holds the Neon key.
+      - name: Look up this PR's last rehearsal marker
+        id: marker
         if: steps.changed.outputs.migrations == 'true'
         continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -654,23 +656,28 @@ jobs:
           path: .rehearsal-marker
           key: neon-rehearsal-pr${{ github.event.number }}-lookup
           restore-keys: neon-rehearsal-pr${{ github.event.number }}-
+          lookup-only: true
 
       - name: Has this exact rehearsal already passed?
         id: decide
         if: steps.changed.outputs.migrations == 'true'
         continue-on-error: true
         env:
+          MATCHED_KEY: ${{ steps.marker.outputs.cache-matched-key }}
+          KEY_PREFIX: neon-rehearsal-pr${{ github.event.number }}-
           HASH: ${{ steps.inputs.outputs.hash }}
           ATTEMPT: ${{ github.run_attempt }}
+          RUNS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs
         run: |
-          python3 scripts/rehearsal-inputs.py decide --marker .rehearsal-marker --hash "$HASH" --attempt "$ATTEMPT" >> "$GITHUB_OUTPUT" \
+          python3 scripts/rehearsal-inputs.py decide --matched-key "$MATCHED_KEY" --prefix "$KEY_PREFIX" \
+            --hash "$HASH" --attempt "$ATTEMPT" --runs-url "$RUNS_URL" >> "$GITHUB_OUTPUT" \
             || echo "rehearse=true" >> "$GITHUB_OUTPUT"
 
       # Saved before Neon is touched: if this run fails or is cancelled, this is
       # the newest marker and the next push rehearses.
       - name: Write the 'started' marker
         if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
-        run: echo "started $RUN_URL" > .rehearsal-marker
+        run: '[ -e .rehearsal-marker ] || [ -L .rehearsal-marker ] || : > .rehearsal-marker'
 
       - name: Save the 'started' marker
         if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
@@ -776,16 +783,17 @@ jobs:
           base_branch: production
           api_key: ${{ secrets.NEON_API_KEY }}
 
-      # These two stay last: they run only when every step above succeeded.
+      # These stay last: they run only when every step above succeeded. Nothing
+      # below may turn a passed rehearsal red.
       - name: Write the 'passed' marker
         if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false' && steps.inputs.outputs.hash != ''
-        env:
-          HASH: ${{ steps.inputs.outputs.hash }}
-        run: echo "passed $HASH $RUN_URL" > .rehearsal-marker
+        continue-on-error: true
+        run: '[ -e .rehearsal-marker ] || [ -L .rehearsal-marker ] || : > .rehearsal-marker'
 
       - name: Save the 'passed' marker
         if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false' && steps.inputs.outputs.hash != ''
+        continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .rehearsal-marker
-          key: neon-rehearsal-pr${{ github.event.number }}-${{ github.run_id }}-${{ github.run_attempt }}-passed
+          key: neon-rehearsal-pr${{ github.event.number }}-${{ github.run_id }}-${{ github.run_attempt }}-passed-${{ steps.inputs.outputs.hash }}

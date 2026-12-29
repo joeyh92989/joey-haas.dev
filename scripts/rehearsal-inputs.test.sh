@@ -207,37 +207,49 @@ check "a symlink outside backend/ keeps the hash" "$before" "$(hash_of)"
 
 # decide
 cd "$tmp" || exit 1
-url=https://github.com/o/r/actions/runs/1
-h=abc123
+runs=https://github.com/o/r/actions/runs
+p=neon-rehearsal-pr7-
+h="$(printf 'a%.0s' {1..64})"
+other="$(printf 'b%.0s' {1..64})"
 
 decide() { "$PYTHON" "$script" decide "$@" 2>"$tmp/reason"; }
-marker() { printf '%s\n' "$1" >"$tmp/marker"; }
-says() { # name expected marker-content [hash] [attempt]
-  marker "$3"
-  out="$(decide --marker "$tmp/marker" --hash "${4-$h}" --attempt "${5-1}")"
+says() { # name expected matched-key [hash] [attempt] [prefix]
+  out="$(decide --matched-key "$3" --prefix "${6-$p}" --hash "${4-$h}" --attempt "${5-1}" --runs-url "$runs")"
   check "$1" "rehearse=$2 exit 0" "$out exit $?"
 }
+reason_has() { # name text
+  check "$1" yes "$(grep -qF -- "$2" "$tmp/reason" && echo yes || echo "no: $(cat "$tmp/reason")")"
+}
 
-says "a passed marker with the same hash skips" false "passed $h $url"
-check "the skip reason names the passed run" yes "$(grep -q "$url" "$tmp/reason" && echo yes || echo no)"
-says "another hash rehearses" true "passed other $url"
-says "a started marker (failed or cancelled run) rehearses" true "started $url"
-says "a garbage marker rehearses" true "nonsense"
-says "an empty marker rehearses" true ""
-says "a marker with no url rehearses" true "passed $h"
-says "a marker with extra words rehearses" true "passed $h $url extra"
-says "an empty hash rehearses" true "passed  $url" ""
-says "an empty hash against a hashed marker rehearses" true "passed $h $url" ""
-says "a re-run rehearses" true "passed $h $url" "$h" 2
-says "an empty attempt rehearses" true "passed $h $url" "$h" ""
+says "a passed key with the same hash skips" false "${p}4242-1-passed-$h"
+reason_has "the skip reason rebuilds the passed run's URL" "$runs/4242"
+says "a pass from a later attempt counts" false "${p}4242-3-passed-$h"
+says "another hash rehearses" true "${p}4242-1-passed-$other"
+reason_has "a changed hash names the last passed run" "$runs/4242"
+says "a started key (failed or cancelled run) rehearses" true "${p}4243-1-started"
+reason_has "a started key names the unfinished run" "$runs/4243"
+says "no matched key (cache miss) rehearses" true ""
+says "a garbage key rehearses" true "nonsense"
+says "another PR's key rehearses" true "neon-rehearsal-pr70-4242-1-passed-$h"
+says "a key with something before it rehearses" true "x${p}4242-1-passed-$h"
+says "a key with something after it rehearses" true "${p}4242-1-passed-$h-x"
+says "a key with a trailing newline rehearses" true "${p}4242-1-passed-$h
+"
+says "a key with no run id rehearses" true "${p}-1-passed-$h"
+says "a run id that is not digits rehearses" true "${p}42/../x-1-passed-$h"
+says "a key with no attempt rehearses" true "${p}4242-passed-$h"
+says "a passed key with no hash rehearses" true "${p}4242-1-passed-"
+says "a short hash rehearses" true "${p}4242-1-passed-abc" abc
+says "an empty hash rehearses" true "${p}4242-1-passed-$h" ""
+says "an empty prefix rehearses" true "4242-1-passed-$h" "$h" 1 ""
+says "a prefix with no PR number rehearses" true "neon-rehearsal-pr-4242-1-passed-$h" "$h" 1 "neon-rehearsal-pr-"
+says "a re-run rehearses" true "${p}4242-1-passed-$h" "$h" 2
+says "an empty attempt rehearses" true "${p}4242-1-passed-$h" "$h" ""
 
-printf '\377\376\000' >"$tmp/marker"
-check "a binary marker rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp/marker" --hash $h --attempt 1) exit $?"
-check "no marker rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp/none" --hash $h --attempt 1) exit $?"
-check "a directory as marker rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp" --hash $h --attempt 1) exit $?"
 check "no arguments rehearses" "rehearse=true exit 0" "$(decide) exit $?"
-check "a flag without a value rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp/marker" --hash) exit $?"
+check "a flag without a value rehearses" "rehearse=true exit 0" "$(decide --matched-key k --hash) exit $?"
 check "an unknown flag rehearses" "rehearse=true exit 0" "$(decide --bogus) exit $?"
+check "an abbreviated flag rehearses" "rehearse=true exit 0" "$(decide --matched "${p}1-1-passed-$h" --prefix "$p" --hash "$h" --attempt 1 --runs-url "$runs") exit $?"
 check "--help rehearses" "rehearse=true exit 0" "$(decide --help) exit $?"
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

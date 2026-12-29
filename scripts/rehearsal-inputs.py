@@ -2,7 +2,8 @@
 """Would a Neon migration rehearsal repeat one that already passed? (#1336)
 
   rehearsal-inputs.py hash --head <rev> --base <rev> [--salt <text>] [--list]
-  rehearsal-inputs.py decide --marker <file> --hash <hex> --attempt <n>
+  rehearsal-inputs.py decide --matched-key <key> --prefix <p> --hash <hex>
+                             --attempt <n> --runs-url <url>
 
 Run from the repository root. `hash` reads git objects, never the working tree,
 and exits non-zero with nothing on stdout when it cannot be sure of the inputs.
@@ -14,6 +15,7 @@ import argparse
 import ast
 import hashlib
 import posixpath
+import re
 import subprocess
 import sys
 
@@ -141,30 +143,36 @@ def run_hash(args):
     print(digest.hexdigest())
 
 
-def decide(marker, digest, attempt):
-    """(rehearse, reason). False only for a pass of exactly these inputs."""
+def decide(matched_key, prefix, digest, attempt, runs_url):
+    """(rehearse, reason). False only for a pass of exactly these inputs.
+
+    The state is in the cache key alone: `<prefix><run id>-<attempt>-started`,
+    or `...-passed-<hash>`. No cache content is ever read.
+    """
     if attempt != "1":
         return (
             True,
             f"attempt {attempt or 'unknown'} is a re-run, which always rehearses",
         )
-    if not digest:
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
         return True, "the inputs could not be hashed"
-    try:
-        with open(marker, encoding="utf-8") as handle:
-            words = handle.read(4096).split()
-    except (OSError, ValueError):
-        return True, "there is no readable marker from an earlier rehearsal of this PR"
-    if len(words) == 2 and words[0] == "started":
-        return True, f"the last rehearsal did not finish successfully: {words[1]}"
-    if len(words) != 3 or words[0] != "passed":
-        return True, "the marker is not in a known form"
-    if words[1] != digest:
-        return True, f"the inputs changed since the last pass: {words[2]}"
-    return (
-        False,
-        f"nothing the rehearsal reads has changed since it passed in {words[2]}",
+    if not re.fullmatch(r"neon-rehearsal-pr[0-9]+-", prefix):
+        return True, "the expected key prefix is not in a known form"
+    if not matched_key:
+        return True, "there is no marker from an earlier rehearsal of this PR"
+    match = re.fullmatch(
+        re.escape(prefix) + r"([0-9]+)-[0-9]+-(?:started|passed-([0-9a-f]{64}))",
+        matched_key,
     )
+    if not match:
+        return True, "the marker key is not in a known form"
+    run_id, passed = match.groups()
+    url = f"{runs_url.rstrip('/')}/{run_id}"
+    if passed is None:
+        return True, f"the last rehearsal did not finish successfully: {url}"
+    if passed != digest:
+        return True, f"the inputs changed since the last pass: {url}"
+    return False, f"nothing the rehearsal reads has changed since it passed in {url}"
 
 
 class Parser(argparse.ArgumentParser):
@@ -181,11 +189,13 @@ class Parser(argparse.ArgumentParser):
 def run_decide(argv):
     """`decide`'s command line. Prints a verdict whatever goes wrong."""
     parser = Parser(prog="rehearsal-inputs.py decide", add_help=False)
-    for flag in ("--marker", "--hash", "--attempt"):
+    for flag in ("--matched-key", "--prefix", "--hash", "--attempt", "--runs-url"):
         parser.add_argument(flag, required=True)
     try:
         args = parser.parse_args(argv)
-        rehearse, reason = decide(args.marker, args.hash, args.attempt)
+        rehearse, reason = decide(
+            args.matched_key, args.prefix, args.hash, args.attempt, args.runs_url
+        )
     except SystemExit:  # argparse has already said what was wrong
         rehearse, reason = True, "bad arguments"
     except Exception as error:  # any doubt rehearses
