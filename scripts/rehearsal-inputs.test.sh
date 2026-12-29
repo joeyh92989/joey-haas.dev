@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# Tests for rehearsal-inputs.py. Temporary git repos, no network.
+#
+#   ./scripts/rehearsal-inputs.test.sh
+#   PYTHON=python3.12 ./scripts/rehearsal-inputs.test.sh
+set -u
+
+here="$(cd "$(dirname "$0")" && pwd)"
+PYTHON="${PYTHON:-python3}"
+script="$here/rehearsal-inputs.py"
+fails=0
+tmp="$(mktemp -d)"
+trap 'chmod -R u+w "$tmp" && rm -r "$tmp"' EXIT
+
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
+check() { # name expected actual
+  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected '$2', got '$3'"; fails=$((fails + 1)); fi
+}
+
+put() { # path content
+  mkdir -p "$(dirname "$1")"
+  printf '%s\n' "$2" >"$1"
+}
+
+commit() { git add -A && git commit -qm "${1:-change}"; }
+
+hash_of() { "$PYTHON" "$script" hash --head "${1:-HEAD}" --base "${2:-main}" --salt "${3:-project}" 2>/dev/null; }
+
+# A fresh repo: main holds the base, `pr` is checked out with nothing changed.
+new_repo() {
+  repo="$(mktemp -d "$tmp/repo.XXXXXX")"
+  cd "$repo" || exit 1
+  git init -q
+  git symbolic-ref HEAD refs/heads/main
+  put .github/workflows/ci.yml 'name: CI'
+  put scripts/rehearsal-inputs.py '# the script'
+  put README.md 'readme'
+  put backend/alembic.ini '[alembic]'
+  put backend/requirements.txt 'alembic'
+  put backend/constraints.txt 'alembic==1'
+  put backend/migrations/README.md 'notes'
+  put backend/migrations/versions/0001_first.py 'from alembic import op
+import shapes
+
+
+def upgrade():
+    import lazy'
+  put backend/migrations/env.py 'from typing import TYPE_CHECKING
+
+from models import Base
+
+if TYPE_CHECKING:
+    import typed_only'
+  put backend/models.py 'from pkg import sub
+import deep.er.leaf
+import sqlalchemy'
+  put backend/pkg/__init__.py ''
+  put backend/pkg/sub.py 'from . import sibling
+from .other import thing
+from ..top import value'
+  put backend/pkg/sibling.py ''
+  put backend/pkg/other.py 'thing = 1'
+  put backend/top.py 'value = 1'
+  put backend/deep/__init__.py ''
+  put backend/deep/er/__init__.py ''
+  put backend/deep/er/leaf.py ''
+  put backend/shapes.py ''
+  put backend/lazy.py ''
+  put backend/typed_only.py ''
+  put backend/unused.py ''
+  commit base
+  git checkout -qb pr
+  before="$(hash_of)"
+}
+
+changes() { # name file
+  new_repo
+  put "$2" '# edited'
+  commit
+  after="$(hash_of)"
+  check "$1 changes the hash" different "$([ -n "$after" ] && [ "$after" != "$before" ] && echo different || echo same)"
+}
+
+keeps() { # name file
+  new_repo
+  put "$2" '# edited'
+  commit
+  check "$1 keeps the hash" "$before" "$(hash_of)"
+}
+
+new_repo
+check "the hash is one sha256 hex digest" yes "$(printf '%s' "$before" | grep -qxE '[0-9a-f]{64}' && echo yes || echo "no: $before")"
+check "the same inputs give the same hash" "$before" "$(hash_of)"
+check "another salt changes the hash" different "$([ "$(hash_of HEAD main other)" != "$before" ] && echo different || echo same)"
+put backend/shapes.py '# not committed'
+check "the working tree is not read" "$before" "$(hash_of)"
+
+keeps "a push that touches no input" frontend/App.jsx
+keeps "an unimported module" backend/unused.py
+keeps "a migrations note" backend/migrations/README.md
+
+changes "a new migration" backend/migrations/versions/0002_second.py
+changes "an edited migration" backend/migrations/versions/0001_first.py
+changes "env.py" backend/migrations/env.py
+changes "the mako template" backend/migrations/script.py.mako
+changes "alembic.ini" backend/alembic.ini
+changes "requirements.txt" backend/requirements.txt
+changes "constraints.txt" backend/constraints.txt
+changes "ci.yml" .github/workflows/ci.yml
+changes "the script itself" scripts/rehearsal-inputs.py
+changes "a module a migration imports" backend/shapes.py
+changes "a module imported inside a function" backend/lazy.py
+changes "a TYPE_CHECKING import" backend/typed_only.py
+changes "a module env.py imports" backend/models.py
+changes "a submodule imported by from-import" backend/pkg/sub.py
+changes "a parent package __init__" backend/pkg/__init__.py
+changes "a relative from-dot import" backend/pkg/sibling.py
+changes "a relative from-module import" backend/pkg/other.py
+changes "a two-dot relative import" backend/top.py
+changes "a dotted import's leaf" backend/deep/er/leaf.py
+changes "a dotted import's middle package" backend/deep/er/__init__.py
+
+new_repo
+git checkout -q main
+put backend/migrations/versions/0002_base.py 'revision = "2"'
+commit
+git checkout -q pr
+check "a base migration changes the hash" different "$([ "$(hash_of)" != "$before" ] && echo different || echo same)"
+
+new_repo
+git checkout -q main
+put backend/shapes.py '# base edit'
+commit
+git checkout -q pr
+check "a base edit of an imported module changes the hash" different "$([ "$(hash_of)" != "$before" ] && echo different || echo same)"
+
+new_repo
+git checkout -q main
+put .github/workflows/ci.yml 'name: other'
+commit
+git checkout -q pr
+check "ci.yml on the base alone keeps the hash" "$before" "$(hash_of)"
+
+fails_to_hash() { # name head base
+  out="$("$PYTHON" "$script" hash --head "$2" --base "$3" 2>/dev/null)"
+  status=$?
+  check "$1 exits non-zero with no stdout" "yes:" "$([ "$status" -ne 0 ] && echo yes || echo no):$out"
+}
+
+new_repo
+fails_to_hash "an unreadable head" nope main
+fails_to_hash "an unreadable base" HEAD origin/nope
+put backend/shapes.py 'def broken(:'
+commit
+fails_to_hash "a module that does not parse" HEAD main
+new_repo
+git rm -qr backend/migrations/versions
+commit
+fails_to_hash "a head without migrations/versions" HEAD main
+fails_to_hash "a base without migrations/versions" main HEAD
+
+# decide
+cd "$tmp" || exit 1
+url=https://github.com/o/r/actions/runs/1
+h=abc123
+
+decide() { "$PYTHON" "$script" decide "$@" 2>"$tmp/reason"; }
+marker() { printf '%s\n' "$1" >"$tmp/marker"; }
+says() { # name expected marker-content [hash] [attempt]
+  marker "$3"
+  out="$(decide --marker "$tmp/marker" --hash "${4-$h}" --attempt "${5-1}")"
+  check "$1" "rehearse=$2 exit 0" "$out exit $?"
+}
+
+says "a passed marker with the same hash skips" false "passed $h $url"
+check "the skip reason names the passed run" yes "$(grep -q "$url" "$tmp/reason" && echo yes || echo no)"
+says "another hash rehearses" true "passed other $url"
+says "a started marker (failed or cancelled run) rehearses" true "started $url"
+says "a garbage marker rehearses" true "nonsense"
+says "an empty marker rehearses" true ""
+says "a marker with no url rehearses" true "passed $h"
+says "a marker with extra words rehearses" true "passed $h $url extra"
+says "an empty hash rehearses" true "passed  $url" ""
+says "an empty hash against a hashed marker rehearses" true "passed $h $url" ""
+says "a re-run rehearses" true "passed $h $url" "$h" 2
+says "an empty attempt rehearses" true "passed $h $url" "$h" ""
+
+printf '\377\376\000' >"$tmp/marker"
+check "a binary marker rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp/marker" --hash $h --attempt 1) exit $?"
+check "no marker rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp/none" --hash $h --attempt 1) exit $?"
+check "a directory as marker rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp" --hash $h --attempt 1) exit $?"
+check "no arguments rehearses" "rehearse=true exit 0" "$(decide) exit $?"
+check "a flag without a value rehearses" "rehearse=true exit 0" "$(decide --marker "$tmp/marker" --hash) exit $?"
+check "an unknown flag rehearses" "rehearse=true exit 0" "$(decide --bogus) exit $?"
+check "--help rehearses" "rehearse=true exit 0" "$(decide --help) exit $?"
+
+[ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
