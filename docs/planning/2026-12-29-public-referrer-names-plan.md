@@ -42,8 +42,11 @@ public answer is built, so rows already stored are covered. The admin read passe
   caller-chosen text too. The country split stays in the admin read.
 - The minimum of five visitors applies to a domain's total across its subdomains. Only the listed name shows,
   so a subdomain's small count reveals no host.
-- A visitor seen under two subdomains on one day counts twice in the domain's total, as a visitor on two days
-  already does. Not worth a change to the rollup.
+- A visitor seen under two subdomains on one day counts twice in the domain's total, so a referrer's count can
+  pass that day's visitors. The stored rows hold one count per host, so an exact total needs a rollup change,
+  which is not worth it: it only raises the count of a listed name, and the visitor hash includes the user
+  agent, so a caller could already do that.
+- No changelog entry: a fix with nothing new to use.
 
 ## Tasks
 
@@ -65,3 +68,25 @@ After the deploy, each referrer value in `/api/public/site-stats` is `''`, `goog
 None.
 
 ## Second opinion
+
+Gate: final review. Model: `gemini-4-neon-high`. Conversation `9f792d8a-76ce-410c-8e9e-71c631901ef9`.
+Verdict: fix first.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Summing subdomains can count one visitor twice and reach the five-visitor minimum | Important (Minor once checked: the user agent is part of the visitor hash, so this gives a caller nothing new, and only a listed name shows) | noted: recorded under Decisions, with the earlier comparison to two days corrected |
+| Page paths can still carry caller-chosen digits (dates, item parts) | Important | rejected for this branch: older than it and outside #1321, which is about referrers; reported as a follow-up |
+| The smoke check is manual and the static snapshot can be stale | Important | rejected: `deploy.yml` rebuilds the static site once the API is live; `smoke.sh` is outside this change |
+| No route test for rolled-up rows or for two subdomains | Important | accepted: both added |
+| `load_summaries` takes untyped `**reductions` | Important | rejected: older than this branch, and the route test covers the call |
+| `best_day` referrer is set before the small-host fold | Minor | noted: older than this branch, and the public model drops the field |
+| Root README and comments describe the old rule | Minor | accepted: reworded |
+| Plan status and this section unfilled | Minor | accepted |
+
+## Reviews
+
+- Whole-branch review (Opus): no code defect; root README row and a comment were stale, both fixed.
+- Bug hunt (`/code-review medium`): no correctness bug. The build snapshot can hold old text until the rebuild
+  that `deploy.yml` requests once the API is live.
+- Security pass (Opus): no way found to get caller-chosen words into the public answer. The page path digits
+  above were also found, and predate this branch.
