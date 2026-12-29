@@ -2,8 +2,9 @@
 // database has no garments, so the filled states are routed here, in the
 // page, over the signed-in session. The shapes are the ones the unit tests
 // use. Nothing is written: a PATCH, POST or DELETE answers with the body,
-// except Today's feedback and re-plan, which are stateful per page (#552),
-// and the Week's Wore this (#562), which marks today worn per page.
+// except Today's feedback and re-plan (#552), Wore this and its undo (#562,
+// #1332) and the profile (#1333), which answer as the API does and are
+// stateful per `mockCloset` call.
 
 import { NO_PHOTO, READ } from '../src/testing/fitCheckFixture.js'
 import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
@@ -282,6 +283,8 @@ const PROFILE = {
   repeat_outfit_weeks: 3,
   tag_budget: 12,
   plan_budget: 6,
+  plan_day: 6,
+  wears_before_wash: {},
   rank_images: false,
   occasions: ['office', 'wfh', 'date', 'weekend', 'travel', 'event'],
 }
@@ -489,6 +492,20 @@ function weekServer({ today, rowsOf, getWorn }) {
 }
 
 const DAY = /(\d{4}-\d{2}-\d{2})/
+
+/** The keys of `values` that hold something: the server drops the blank ones. */
+const filled = (values) =>
+  Object.fromEntries(
+    Object.entries(values).filter(([, v]) => String(v ?? '').trim() !== ''),
+  )
+
+/** `PATCH /profile`: the fields sent, laid over `profile`, blanks dropped. */
+function patchedProfile(profile, fields) {
+  const next = { ...profile, ...fields }
+  for (const key of ['sizes', 'coloring', 'wears_before_wash'])
+    if (key in fields) next[key] = filled(fields[key] ?? {})
+  return next
+}
 
 /** The routes under `/api/closet` the Week page writes; null when not one. */
 async function weekRoute(server, route, pathname, search, json, fail) {
@@ -819,7 +836,29 @@ function tripsRoute(route, pathname, json) {
  * Saturday there makes Tomorrow a day of the next week.
  */
 export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
-  let worn = false
+  // Today's Wore this (`WornOut`), null until posted. The history fixture
+  // also lists today, so that day can be edited and undone there; Today and
+  // the Week start unworn so that it can be marked.
+  let worn = null
+  // Worn days as `GET /history` lists them, by day.
+  const history = new Map([
+    [
+      today,
+      {
+        day: today,
+        occasion: 'office',
+        bike: false,
+        source: 'own',
+        editable: true,
+        garments: GARMENTS.slice(0, 2).map((g) => ({
+          slot: g.category,
+          id: g.id,
+        })),
+      },
+    ],
+  ])
+  let nextOutfit = 1
+  let profile = clone(PROFILE)
   // The feedback rows this page has saved; Today's plan follows them.
   let rows = []
   let nextId = 1
@@ -828,7 +867,7 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
   const server = weekServer({
     today,
     rowsOf: (day) => rows.filter((r) => r.day === day).map((r) => r.garment_id),
-    getWorn: () => worn,
+    getWorn: () => worn !== null,
   })
   page.closetWeek = server
   // What-if (#564): the query of every GET, for a test to count.
@@ -914,11 +953,28 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
       return route.fulfill({ status: 204 })
     }
     if (pathname === '/api/closet/wore' && request.method() === 'POST') {
-      worn = true
-      return route.fulfill({ status: 201, json: {} })
+      // A second Wore this for a day replaces the first.
+      const { day = today, ...body } = request.postDataJSON()
+      history.set(day, { day, ...body, editable: true })
+      const outfit = { id: `o${nextOutfit++}`, ...body }
+      if (day === today) worn = outfit
+      return route.fulfill({
+        status: 201,
+        json: { worn: day === today ? outfit : worn, moved: [] },
+      })
+    }
+    if (/\/wore\/[\d-]+$/.test(pathname) && request.method() === 'DELETE') {
+      const day = pathname.match(DAY)[1]
+      if (!history.delete(day)) return fail(404, 'Nothing was worn that day')
+      if (day === today) worn = null
+      return route.fulfill({ status: 204 })
     }
     if (pathname === '/api/closet/plan' && request.method() === 'POST')
-      return json(rows.length ? REPLANNED : TODAY)
+      return json({ ...(rows.length ? REPLANNED : TODAY), worn })
+    if (pathname === '/api/closet/profile' && request.method() === 'PATCH') {
+      profile = patchedProfile(profile, request.postDataJSON())
+      return json(profile)
+    }
     if (pathname === '/api/closet/whatif' && request.method() === 'GET') {
       page.whatIfCalls.push(searchParams.toString())
       const low = searchParams.get('low')
@@ -946,30 +1002,17 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     if (pathname === '/api/closet/garments')
       return json({ garments: GARMENTS, counts })
     if (pathname.startsWith('/api/closet/garments/')) return json(GARMENTS[0])
-    if (pathname === '/api/closet/today') return json(TODAY)
+    if (pathname === '/api/closet/today') return json({ ...TODAY, worn })
     if (pathname === '/api/closet/week') {
       const day = new URL(request.url()).searchParams.get('day') ?? today
       return json(server.read(day))
     }
-    if (pathname === '/api/closet/history')
-      return json({
-        days: [
-          {
-            day: today,
-            occasion: 'office',
-            bike: false,
-            source: 'own',
-            editable: true,
-            garments: GARMENTS.slice(0, 2).map((g) => ({
-              slot: g.category,
-              id: g.id,
-            })),
-          },
-        ],
-        total: 1,
-        limit: 30,
-        offset: 0,
-      })
+    if (pathname === '/api/closet/history') {
+      const days = [...history.values()].sort((a, b) =>
+        b.day.localeCompare(a.day),
+      )
+      return json({ days, total: days.length, limit: 30, offset: 0 })
+    }
     if (pathname === '/api/closet/review') return json(REVIEW)
     if (pathname === '/api/closet/insights') return json(INSIGHTS)
     if (pathname === '/api/closet/candidates')
@@ -979,7 +1022,7 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
           tile('top', 'c2', 'white tee'),
         ],
       })
-    if (pathname === '/api/closet/profile') return json(PROFILE)
+    if (pathname === '/api/closet/profile') return json(profile)
     return json({})
   })
 }
