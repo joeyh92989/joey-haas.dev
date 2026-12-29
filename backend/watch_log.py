@@ -576,8 +576,8 @@ async def link_would_publish(
 ) -> bool:
     """Whether linking would copy private data onto a public item: the item is
     public, and the title is private and holds a rating or any watch, finished
-    or stopped. A fresh or empty private title publishes nothing. Call it with
-    both rows locked or otherwise committed state."""
+    or stopped. A fresh or empty private title publishes nothing. The caller holds
+    both row locks; `link` checks again under its own."""
     if not item.is_public or title.is_public:
         return False
     if title.rating is not None:
@@ -812,13 +812,14 @@ async def link_new_items(
     finished run, is linked in memory (a title with no watches and no rating
     needs only `is_public`, the rating carried and `item_id`); every other
     case, including a title that existed already or a racing writer made,
-    calls `link` unchanged. A refusal raises `LinkRefused` naming the item.
+    calls `link`, apart from the skip below. A refusal raises `LinkRefused`
+    naming the item.
 
     Visibility: a new private disc linking to a public title that existed
     before this call (and holds no disc) inherits the title's visibility: the
     item is made public and flushed before `link`, which reloads the item, so
-    the title stays public (#1236; it was made private per #1153). Private
-    titles, titles this call created, and manual `link` are unchanged.
+    the title stays public (#1236; it was made private per #1153). This rule
+    leaves private titles, titles this call created and manual `link` alone.
 
     A public disc is not linked to a private title that holds a rating or a
     watch (`link_would_publish`, #1318): the item is still created, the title is

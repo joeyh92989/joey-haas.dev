@@ -11,6 +11,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import watch_rate_routes
 from models import (
     Item,
     ItemStatus,
@@ -465,16 +466,54 @@ async def test_rating_does_not_link_a_public_disc_to_private_data(
 
 @pytest.mark.parametrize("data", PRIVATE_DATA)
 async def test_clearing_a_rating_does_not_link_a_public_disc(
-    sessionmaker_for_test, data
+    sessionmaker_for_test, monkeypatch, data
 ):
     await seed_private_title(sessionmaker_for_test, data)
     await _public_disc(sessionmaker_for_test)
+    # A refusal rolls a link back, so also watch for the search for a disc.
+    searched: list[int] = []
+    real_search = watch_rate_routes._unlinked_disc
+
+    async def spy(session, tmdb_id):
+        searched.append(tmdb_id)
+        return await real_search(session, tmdb_id)
+
+    monkeypatch.setattr(watch_rate_routes, "_unlinked_disc", spy)
     body = {"media_type": "movie", "tmdb_id": 900001, "title": "x", "rating": None}
     async with client_for(sessionmaker_for_test) as client:
         res = await client.post("/api/watching/rate", json=body)
-    # A rating alone clears; a title with watches keeps its rating (422).
-    assert res.status_code == (200 if data == "rating" else 422), res.text
+    # A rating alone clears; a title with watches keeps its rating.
+    if data == "rating":
+        assert res.status_code == 200, res.text
+        assert res.json()["rating"] is None
+    else:
+        assert res.status_code == 422, res.text
+        assert res.json()["detail"] == (
+            "This title is in the watch log; its rating stays."
+        )
+    assert searched == []
     await assert_nothing_published(sessionmaker_for_test)
+
+
+async def test_clearing_a_rating_keeps_an_unlinked_discs_own_rating(
+    sessionmaker_for_test,
+):
+    await seed_private_title(sessionmaker_for_test, None)
+    item_id = await _public_disc(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, item_id)
+        assert item is not None
+        item.rating = 6
+        await session.commit()
+    body = {"media_type": "movie", "tmdb_id": 900001, "title": "x", "rating": None}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.status_code == 200, res.text
+    async with sessionmaker_for_test() as session:
+        title = await session.scalar(select(WatchTitle))
+        item = await session.get(Item, item_id)
+        assert title is not None and title.item_id is None
+        assert item is not None and item.rating == 6
 
 
 async def test_rating_links_a_public_disc_to_an_empty_private_title(

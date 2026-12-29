@@ -884,9 +884,15 @@ async def seed_private_title(factory, data, tmdb_id=900001):
         await session.commit()
 
 
-async def assert_nothing_published(factory, name="Invented Disc"):
-    """The public read and the item carry nothing from the title, and the title
-    is still unlinked."""
+async def _title_by_tmdb(session, tmdb_id):
+    title = await session.scalar(
+        select(WatchTitle).where(WatchTitle.tmdb_id == tmdb_id)
+    )
+    assert title is not None
+    return title
+
+
+async def _public_row(factory, name="Invented Disc"):
     app = FastAPI()
     install_public(app, factory)
     async with AsyncClient(
@@ -895,20 +901,32 @@ async def assert_nothing_published(factory, name="Invented Disc"):
         response = await client.get("/api/public/items")
     assert response.status_code == 200, response.text
     (public,) = [row for row in response.json() if row["title"] == name]
+    return public
+
+
+async def assert_nothing_published(factory, name="Invented Disc", tmdb_id=900001):
+    """The public read and the item carry nothing from the title, and the title
+    is still unlinked."""
+    public = await _public_row(factory, name)
+    assert public["finishes"] == []
+    assert public["times_completed"] == 0
     assert public["rating"] is None
     assert public["finished_at"] is None
     assert public["status"] == "backlog"
     item = (await _items(factory))[name]
     assert (item.rating, item.times_completed, item.finished_at) == (None, 0, None)
-    (title,) = await _titles(factory)
+    async with factory() as session:
+        title = await _title_by_tmdb(session, tmdb_id)
     assert title.item_id is None
     assert title.is_public is False
 
 
-async def _title_data(factory):
+async def _title_data(factory, tmdb_id=900001):
     async with factory() as session:
-        title = (await session.scalars(select(WatchTitle))).one()
-        watches = (await session.scalars(select(Watch))).all()
+        title = await _title_by_tmdb(session, tmdb_id)
+        watches = (
+            await session.scalars(select(Watch).where(Watch.title_id == title.id))
+        ).all()
     return title.rating, [
         (w.watched_on, w.minutes_in, w.playthrough_id) for w in watches
     ]
@@ -932,12 +950,8 @@ async def test_a_public_bulk_disc_does_not_take_private_title_data(
     )
     assert body["created"] == 2
     async with sessionmaker_for_test() as session:
-        other = await session.scalar(
-            select(WatchTitle).where(WatchTitle.tmdb_id == 900002)
-        )
-        assert other is not None and other.item_id is not None
-        await session.delete(other)
-        await session.commit()
+        other = await _title_by_tmdb(session, 900002)
+        assert other.item_id is not None
     assert await _title_data(sessionmaker_for_test) == before
     await assert_nothing_published(sessionmaker_for_test)
 
@@ -953,3 +967,41 @@ async def test_a_private_bulk_disc_still_takes_private_title_data(
     )
     (title,) = await _titles(sessionmaker_for_test)
     assert str(title.item_id) == body["ids"][0]
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, title.item_id)
+        watches = (await session.scalars(select(Watch))).all()
+    assert item is not None
+    if data == "rating":
+        assert item.rating == 3
+    elif data == "finished":
+        (watch,) = watches
+        assert item.times_completed == 1
+        assert watch.playthrough_id is not None
+    else:
+        (watch,) = watches
+        assert (item.times_completed, watch.playthrough_id) == (0, None)
+
+
+@pytest.mark.parametrize("data", PRIVATE_DATA)
+async def test_a_rated_public_bulk_disc_keeps_its_own_rating(
+    sessionmaker_for_test, data
+):
+    await seed_private_title(sessionmaker_for_test, data)
+    before = await _title_data(sessionmaker_for_test)
+    await _bulk(
+        sessionmaker_for_test,
+        _item(
+            "Invented Disc",
+            external_source="tmdb",
+            external_id="900001",
+            is_public=True,
+            rating=9,
+        ),
+    )
+    assert await _title_data(sessionmaker_for_test) == before
+    (title,) = await _titles(sessionmaker_for_test)
+    assert (title.item_id, title.is_public) == (None, False)
+    item = (await _items(sessionmaker_for_test))["Invented Disc"]
+    assert (item.rating, item.times_completed) == (9, 0)
+    public = await _public_row(sessionmaker_for_test)
+    assert (public["rating"], public["finishes"]) == (9, [])
