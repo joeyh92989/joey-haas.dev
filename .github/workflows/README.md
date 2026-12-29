@@ -115,6 +115,38 @@ stops before any new code is live. It is safe because migrations are additive
 (`backend/migrations/README.md`): for the minutes the schema is ahead of the
 live code, the old API still boots.
 
+## When the Neon rehearsal is skipped
+
+```mermaid
+flowchart TD
+  C{PR changes a migration?} -->|no| N[nothing to rehearse]
+  C -->|yes| H[hash the inputs: merged tree and base]
+  H --> R[restore this PR's newest marker]
+  R -->|passed, same hash, first attempt| S[skip, log the run that passed]
+  R -->|anything else| P[save 'started']
+  P --> B[new branch, stamp, upgrade, schema diff comment]
+  B -->|every step succeeded| Q[save 'passed hash']
+```
+
+Child-branch writes count against the Neon free plan's monthly storage even after
+the branch is deleted, so `neon-rehearsal` does not repeat a rehearsal that
+already passed (#1336). The job stays green, its log says `Skipping the
+rehearsal` with the URL of the run that passed, and that run's schema diff
+comment still describes the same inputs. What counts as an input:
+`scripts/README.md` -> rehearsal-inputs.py.
+
+- **Force a rehearsal**: "Re-run all jobs" (or `gh run rerun <run-id>`). Any
+  attempt after the first rehearses.
+- **The marker** is one tiny Actions cache entry per save,
+  `neon-rehearsal-pr<N>-<run id>-<attempt>-started|passed`; the newest wins. A
+  failed or cancelled rehearsal leaves `started`, so the next push rehearses.
+- **Any doubt rehearses**: a hashing or restore error, an evicted or missing
+  entry (GitHub drops one unused for 7 days), an unreadable marker.
+- **One gap**: `actions/cache/save` only warns when it fails. If saving
+  `started` fails and that run then fails, a later push back to the last passed
+  inputs would skip. Re-run it.
+- A stacked PR gets CI only once it targets `main`, so it rehearses then.
+
 ## Settings these need
 
 | Name | Kind | Used by | Value |
