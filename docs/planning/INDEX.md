@@ -309,6 +309,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet: the weather sentence says "layer" only when the rules add one (#1316)](2026-12-23-layer-sentence-plan.md) | plan | done | #1316 | #1289 |
 
 ### No epic
 
