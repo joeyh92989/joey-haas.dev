@@ -345,8 +345,12 @@ only while its item is public. Admin routes stay keyed by id.
   washed or when none is left. A slot no piece fills on a day is a named gap; other days still
   plan. `day_pool(pieces, day, slot)` is one day's ranked pool for a slot (what a swap may choose
   from; `ValueError` for a slot the day lacks). **Weather** (#1291): `TripDay.wet` and `snow`
-  (default false) go into the typed `WeatherRead`; rain changes no pick. In the planner only (not
-  `day_pool`, so a swap still offers every fitting piece) a snow day's shoe pool narrows to boots
+  (default false) go into the typed `WeatherRead`; rain changes no pick. Shoe and outer pools reach past the
+  strict rules (`_slot_ranked`, so planner, `day_pool`, swap and `kept_swaps` agree): a snow day's
+  shoe pool with no boot adds boots by `slot_pool(<boots>, min_pool=1)`, and candidates (the boots
+  on a snow day with any) holding nothing warm enough add the warm ones the same way; the steps
+  join the day's `relaxed`, and a piece relaxing cannot admit stays out. Then, in the planner only (not
+  `day_pool`, so a swap still offers the whole pool), a snow day's shoe pool narrows to boots
   ("boot" in name or subtype) when it holds one, then shoe and outer pools narrow to pieces with a
   known warmth less than `SHOE_COLD_STEPS` (2) / `OUTER_COLD_STEPS` (1) below the day's target when
   any has. `too_cold(day, {slot: warmth})` names the shoes or outer slots that still fall short
@@ -366,7 +370,8 @@ only while its item is public. Admin routes stay keyed by id.
   booleans `wet` and `snow` (else 422; absent is false), stored on `days` and plan days only when
   true, so an older trip is not stale; read `days` and `day_plans` always carry both. Computed at
   read from the current garments, never stored: `day_plans[].cold` (`too_cold` on the effective
-  outfit) and `packing[].items[].needs_washing` (`in_hamper_since` set or `derived_dirty`, one
+  outfit) and `packing[].items[].needs_washing` (in `LAUNDRY_STATUSES` with `in_hamper_since` set or
+  `derived_dirty`, one
   call per `read_trips`; a missing piece is false; the planner still ignores the hamper). **Pack light** (#1290, no migration): a boolean on create and patch (else 422; a
   patch that omits it keeps it), stored as `"pack_light": true` on each `days` entry only when on
   (`DAY_KEYS` hides it from the read and the stale comparison). `TripSummary` carries `pack_light`;

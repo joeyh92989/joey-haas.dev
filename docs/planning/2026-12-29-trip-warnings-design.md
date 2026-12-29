@@ -62,6 +62,16 @@ flowchart LR
 3. **Boot before warmth on a snow day** when both cannot be had.
 4. Warnings and the wash mark are read from the current closet, never stored, so
    a swap or a wash clears them without a re-plan.
+5. **An explicit swap wins** over a day later marked snow; the row says
+   "Swapped".
+6. **A piece with no warmth tag never warns.**
+7. **The pool reaches past the strict rules for a boot or a warm pair.** A
+   sneaker inside the formality band would otherwise keep a warm boot just
+   outside it, or missing a tag, out of the plan and the swap sheet, with no way
+   to clear the warning.
+8. **A trip planned before this change can show a warning** although a re-plan
+   would pick a warmer piece. A re-plan or a swap clears it. Such plans are not
+   marked out of date: the acceptance criterion forbids that.
 
 ## UI
 

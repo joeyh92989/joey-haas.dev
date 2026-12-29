@@ -55,6 +55,7 @@ from closet.trips_schemas import (
     TripPatch,
     TripSummary,
 )
+from closet.wardrobe.base import LAUNDRY_STATUSES
 from closet.wardrobe.garment_out import _image_url, cutout_luma_of, photo_state
 from closet.wardrobe.wash import derived_dirty
 from core.auth import require_admin
@@ -396,7 +397,9 @@ async def read_trips(
     unwashed = {
         gid
         for gid, (row, _, _) in found.items()
-        if row.in_hamper_since is not None or row.id in dirty
+        # A listed or gone piece has no laundry, whatever stamp it still has.
+        if row.status in LAUNDRY_STATUSES
+        and (row.in_hamper_since is not None or row.id in dirty)
     }
     warmth = {gid: row.warmth for gid, (row, _, _) in found.items()}
     bodies = []

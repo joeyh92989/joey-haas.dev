@@ -59,7 +59,8 @@ function seedForm() {
   }
 }
 
-/** A stored day's fields; the API leaves out rain and snow when false. */
+/** A day's editable fields. Storage leaves rain and snow out when false and the
+ * API always returns both; Boolean() covers an older API. */
 const valuesOf = ({ occasion, low, high, wet, snow }) => ({
   occasion,
   low,

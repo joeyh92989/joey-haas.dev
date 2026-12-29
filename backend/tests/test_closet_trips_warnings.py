@@ -11,7 +11,8 @@ import pytest
 
 from closet.domain import Piece
 from closet.trip import TripDay, day_pool, plan_trip, too_cold
-from models import ClosetProfile, Garment, Wear
+from closet.wardrobe.base import LAUNDRY_STATUSES
+from models import ClosetProfile, Garment, GarmentStatus, Wear
 from tests.test_closet_trips import URL, body, client_for, days_for, make, record
 from tests.test_closet_trips_pack_light import patch, swap, worn
 from tests.test_closet_trips_plan import garment, plan_url, row_of
@@ -81,7 +82,12 @@ def test_warm_enough_shoes_and_outer_go_first(pack_light):
         piece("shell", "outer", warmth=4),
         piece("parka", "outer", warmth=5),
     ]
-    days = [day(0, -10, 5), day(1), day(2)]
+    # The sneaker and the shell have the better summed score over the trip.
+    days = [
+        day(0, -10, 5),
+        *(day(n) for n in range(1, 5)),
+        *(day(n, 45, 55) for n in (5, 6)),
+    ]
     plan = plan_trip(pieces, days, pack_light=pack_light)
     outfit = plan.days[0].outfit
     assert outfit is not None
@@ -111,8 +117,79 @@ def test_among_boots_the_warm_one_goes_first():
         piece("a", "shoes", name="Test ankle boot", warmth=2),
         piece("b", "shoes", name="Test winter boot", warmth=5),
     ]
+    # Over the six mild days the ankle boot has the better summed score.
+    days = [day(0, -10, 5, snow=True), *(day(n) for n in range(1, 7))]
+    plan = plan_trip(pieces, days)
+    assert shoes_worn(plan)[0] == "b"
+
+
+def pool_ids(pieces: list[Piece], trip_day: TripDay, slot: str) -> set[str]:
+    return {s.piece.id for s in day_pool(pieces, trip_day, slot)}
+
+
+@pytest.mark.parametrize(
+    ("boot", "step"),
+    [
+        ({"formality": 4}, "formality"),
+        ({"formality": None}, "untagged"),
+        ({"warmth": None, "formality": None}, "untagged"),
+    ],
+)
+def test_a_snow_day_reaches_past_the_strict_rules_for_a_boot(boot, step):
+    # A weekend asks formality 1 to 3, so the sneaker keeps the strict pool full.
+    pieces = [
+        *base(),
+        piece("sneaker", "shoes", name="Test sneaker"),
+        piece("boot", "shoes", name="Test boot", **boot),
+    ]
+    days = [day(0, snow=True), day(1)]
+    plan = plan_trip(pieces, days)
+    assert shoes_worn(plan) == ["boot", "sneaker"]
+    assert step in plan.days[0].relaxed["shoes"]
+    assert "shoes" not in plan.days[1].relaxed
+    assert pool_ids(pieces, days[0], "shoes") == {"sneaker", "boot"}
+    assert pool_ids(pieces, days[1], "shoes") == {"sneaker"}
+
+
+@pytest.mark.parametrize("slot", ["shoes", "outer"])
+@pytest.mark.parametrize("snow", [False, True])
+def test_a_cold_day_reaches_past_the_strict_rules_for_a_warm_piece(slot, snow):
+    pieces = [
+        *base(),
+        piece("m", "mid"),
+        piece("thin", slot, name="Test light", warmth=2),
+        piece("warm", slot, name="Test heavy", warmth=5, formality=4),
+    ]
+    cold = day(low=-10, high=5, snow=snow)
+    plan = plan_trip(pieces, [cold])
+    outfit = plan.days[0].outfit
+    assert outfit is not None
+    assert {s: p.id for s, p in outfit.pieces}[slot] == "warm"
+    assert plan.days[0].relaxed[slot] == ("formality",)
+    assert pool_ids(pieces, cold, slot) == {"thin", "warm"}
+
+
+def test_a_warm_boot_outside_the_band_beats_a_cold_one_inside_it():
+    pieces = [
+        *base(),
+        piece("thin", "shoes", name="Test rain boot", warmth=2),
+        piece("warm", "shoes", name="Test snow boot", warmth=5, formality=4),
+        piece("shoe", "shoes", name="Test winter shoe", warmth=5),
+    ]
     plan = plan_trip(pieces, [day(low=-10, high=5, snow=True)])
-    assert shoes_worn(plan) == ["b"]
+    assert shoes_worn(plan) == ["warm"]
+
+
+def test_a_piece_no_relaxation_admits_stays_out():
+    # Formality 5 is two steps outside a weekend's band.
+    pieces = [
+        *base(),
+        piece("sneaker", "shoes", name="Test sneaker"),
+        piece("boot", "shoes", name="Test boot", warmth=5, formality=5),
+    ]
+    cold = day(low=-10, high=5, snow=True)
+    assert shoes_worn(plan_trip(pieces, [cold])) == ["sneaker"]
+    assert pool_ids(pieces, cold, "shoes") == {"sneaker"}
 
 
 @pytest.mark.parametrize(
@@ -255,6 +332,50 @@ async def test_a_cold_day_with_only_sneakers_warns_until_a_warm_pair_is_swapped_
         assert swapped["day_plans"][0]["cold"] == []
         back = await swap(client, trip, DAY, "shoes", None)
     assert back["day_plans"][0]["cold"] == ["shoes"]
+
+
+@pytest.mark.asyncio
+async def test_a_warm_pair_outside_the_band_is_packed_and_can_be_swapped(
+    sessionmaker_for_test,
+):
+    ids = await dressed(sessionmaker_for_test, warmth=2)
+    warm = await garment(
+        sessionmaker_for_test, "shoes", "Test winter shoe", warmth=5, formality=4
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        trip = await make(client, count=1, days=days_for(DAY, 1, low=-10, high=5))
+        read = (await client.post(plan_url(trip))).json()
+        assert worn(read, "shoes") == [warm] and read["day_plans"][0]["cold"] == []
+        pool = await client.get(f"{URL}/{trip['id']}/pool?day={DAY}&slot=shoes")
+        assert {p["id"] for p in pool.json()} == {ids["shoes"], warm}
+        cold = await swap(client, trip, DAY, "shoes", ids["shoes"])
+        assert cold["day_plans"][0]["cold"] == ["shoes"]
+        back = await swap(client, trip, DAY, "shoes", warm)
+        assert back["day_plans"][0]["cold"] == []
+        again = (await client.post(plan_url(trip))).json()
+    assert worn(again, "shoes") == [warm]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "marked"),
+    [(s, s in LAUNDRY_STATUSES) for s in GarmentStatus],
+)
+async def test_a_hamper_stamp_counts_only_on_a_piece_that_is_laundered(
+    sessionmaker_for_test, status, marked
+):
+    ids = await dressed(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        trip = await make(client)
+        await client.post(plan_url(trip))
+        async with sessionmaker_for_test() as session:
+            top = await session.get(Garment, uuid.UUID(ids["top"]))
+            assert top is not None
+            top.in_hamper_since = date(2027, 2, 1)
+            top.status = status
+            await session.commit()
+        read = (await client.get(f"{URL}/{trip['id']}")).json()
+    assert item(read, ids["top"])["needs_washing"] is marked
 
 
 @pytest.mark.asyncio
