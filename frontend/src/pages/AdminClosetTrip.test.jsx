@@ -329,6 +329,14 @@ describe('AdminClosetTrip', () => {
       ).toBeInTheDocument()
     })
 
+    it('draws each tab ring outside the tab, not inset', async () => {
+      const { packing, days } = await open()
+      for (const tab of [packing, days]) {
+        expect(tab).toHaveClass('focus-visible:outline-offset-2')
+        expect(tab).not.toHaveClass('focus-visible:outline-offset-[-2px]')
+      }
+    })
+
     it('has only the selected tab in the Tab order', async () => {
       const { packing, days } = await open()
       expect(packing).toHaveAttribute('tabindex', '0')

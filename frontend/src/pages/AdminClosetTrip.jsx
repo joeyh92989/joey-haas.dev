@@ -315,7 +315,12 @@ export default function AdminClosetTrip() {
           <Tabs className="gap-4" value={tab} onValueChange={setTab}>
             <TabsList aria-label={words.tabsLabel}>
               {tabs.map(({ key, label }) => (
-                <TabsTrigger key={key} value={key}>
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  // The site's ring, outside the tab: the primitive's is inset.
+                  className="focus-visible:outline-offset-2"
+                >
                   {label}
                 </TabsTrigger>
               ))}
