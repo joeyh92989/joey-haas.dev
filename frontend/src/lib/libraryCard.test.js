@@ -3,6 +3,7 @@ import {
   CARD_HEIGHT,
   CARD_WIDTH,
   coverCrop,
+  drawBandCard,
   drawLibraryCard,
   drawYearCard,
   firstFamily,
@@ -396,5 +397,225 @@ describe('renderYearCard', () => {
     expect(canvases[0].ctx.drawImage).toHaveBeenCalled()
     expect(canvases[1].ctx.drawImage).not.toHaveBeenCalled()
     expect(result).toEqual({ blob, mode: 0 })
+  })
+})
+
+const COMICS = {
+  issues: 3,
+  books: 0,
+  latest: [1, 2, 3].map((n) => ({
+    title: `Lantern Ward #${n}`,
+    cover_url: `https://example.test/c${n}.jpg`,
+  })),
+}
+const COMICS_ONLY = {
+  year: 2026,
+  count: 0,
+  averageRating: null,
+  topFinishes: [],
+  favouriteTags: [],
+  comics: COMICS,
+}
+const BOTH = { ...YEAR, comics: COMICS }
+const textCalls = (ctx) => ctx.calls.filter((c) => c[0] === 'fillText')
+const at = (ctx, text) =>
+  textCalls(ctx)
+    .find((c) => c[1] === text)
+    ?.slice(2)
+// The tiles' boxes [x, y, w, h], drawn covers and accent panels alike.
+const boxes = (ctx) =>
+  ctx.calls.filter((c) => c[0] === 'drawImage').map((c) => c.slice(6))
+const ruleCtx = () => {
+  const ctx = stubCtx()
+  ctx.moveTo = vi.fn((...a) => ctx.calls.push(['moveTo', ...a]))
+  ctx.lineTo = vi.fn((...a) => ctx.calls.push(['lineTo', ...a]))
+  return ctx
+}
+const rules = (ctx) =>
+  ctx.calls.filter((c) => c[0] === 'moveTo').map((c) => c.slice(1))
+
+describe('drawYearCard with comics only', () => {
+  it('uses the one-type layout with no rating or tag line', () => {
+    const ctx = stubCtx()
+    const used = drawYearCard(ctx, {
+      data: COMICS_ONLY,
+      theme: THEME,
+      images: [IMG, IMG, IMG],
+    })
+    expect(used).toBe(3)
+    expect(at(ctx, '2026 in review')).toEqual([540, 280])
+    expect(at(ctx, '3 issues read')).toEqual([540, 344])
+    expect(boxes(ctx)).toEqual([
+      [72, 412, 296, 395],
+      [392, 412, 296, 395],
+      [712, 412, 296, 395],
+    ])
+    expect(textsOf(ctx).some((t) => t.includes('/ 10'))).toBe(false)
+    expect(textsOf(ctx).some((t) => t.includes('×'))).toBe(false)
+  })
+
+  it.each([
+    [3, 1, '3 issues read · 1 book read'],
+    [1, 0, '1 issue read'],
+    [0, 1, '1 book read'],
+    [0, 2, '2 books read'],
+  ])('summarises %i issues and %i books', (issues, books, summary) => {
+    const ctx = stubCtx()
+    const data = { ...COMICS_ONLY, comics: { ...COMICS, issues, books } }
+    delete data.count
+    drawYearCard(ctx, { data, theme: THEME, images: [] })
+    expect(textsOf(ctx)).toContain(summary)
+    expect(textsOf(ctx).some((t) => t.includes('finished'))).toBe(false)
+  })
+
+  it('titles a coverless read inside its panel', () => {
+    const ctx = stubCtx()
+    drawYearCard(ctx, { data: COMICS_ONLY, theme: THEME, images: [] })
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+    expect(textsOf(ctx)).toEqual(expect.arrayContaining(['Lantern Ward #1']))
+  })
+})
+
+describe('drawYearCard with two types', () => {
+  it('draws one band per type', () => {
+    const ctx = ruleCtx()
+    const used = drawYearCard(ctx, {
+      data: BOTH,
+      theme: THEME,
+      images: Array(6).fill(IMG),
+    })
+    expect(used).toBe(6)
+    expect(at(ctx, '2026 in review')).toEqual([540, 226])
+    expect(rules(ctx)).toEqual([
+      [96, 280],
+      [96, 750],
+    ])
+    expect(at(ctx, 'Games · 8 finished · 7.3 / 10 average')).toEqual([540, 330])
+    expect(at(ctx, 'Comics · 3 issues read')).toEqual([540, 800])
+    expect(boxes(ctx)).toEqual([
+      [157, 356, 234, 312],
+      [423, 356, 234, 312],
+      [689, 356, 234, 312],
+      [157, 826, 234, 312],
+      [423, 826, 234, 312],
+      [689, 826, 234, 312],
+    ])
+    expect(at(ctx, '9 / 10')).toEqual([274, 702])
+    expect(textsOf(ctx).filter((t) => /^\d+ \/ 10$/.test(t))).toHaveLength(3)
+    // No titles under covers and no tag line.
+    expect(textsOf(ctx)).not.toContain('Game 1')
+    expect(textsOf(ctx).some((t) => t.includes('×'))).toBe(false)
+  })
+
+  it('takes comics covers after at most three finishes', () => {
+    const ctx = ruleCtx()
+    const comicCover = { naturalWidth: 100, naturalHeight: 150 }
+    const data = { ...BOTH, topFinishes: [1, 2, 3, 4].map((n) => finish(n)) }
+    drawYearCard(ctx, {
+      data,
+      theme: THEME,
+      images: [IMG, IMG, IMG, comicCover, comicCover, comicCover],
+    })
+    const sources = ctx.drawImage.mock.calls.map((c) => c[0])
+    expect(sources.slice(3)).toEqual([comicCover, comicCover, comicCover])
+  })
+})
+
+describe('drawBandCard with three bands', () => {
+  const band = (name) => ({
+    name,
+    summary: '3 things',
+    tiles: [1, 2, 3].map((n) => ({ title: `${name} ${n}`, rating: 9 })),
+  })
+
+  it('shrinks the tiles and drops the ratings', () => {
+    const ctx = ruleCtx()
+    drawBandCard(ctx, {
+      year: 2026,
+      bands: [band('A'), band('B'), band('C')],
+      theme: THEME,
+      images: Array(9).fill(IMG),
+    })
+    expect(rules(ctx).map(([, y]) => Math.round(y))).toEqual([280, 593, 907])
+    expect(boxes(ctx)[0]).toEqual([269, 356, 162, 216])
+    expect(boxes(ctx)[1][0]).toBe(269 + 162 + 28)
+    for (const [i, box] of boxes(ctx).entries()) {
+      const bandEnd = 280 + (Math.floor(i / 3) + 1) * (940 / 3)
+      expect(box[1] + box[3]).toBeLessThan(bandEnd)
+    }
+    expect(textsOf(ctx)).not.toContain('9 / 10')
+    expect(textsOf(ctx)).toContain('C · 3 things')
+  })
+
+  it.each([
+    ['many words', 'Word '.repeat(60).trim()],
+    ['one long word', 'x'.repeat(200)],
+  ])('keeps a panel title of %s inside its tile', (_, title) => {
+    const ctx = ruleCtx()
+    const long = (name) => ({ ...band(name), tiles: [{ title }] })
+    drawBandCard(ctx, {
+      year: 2026,
+      bands: [long('A'), long('B'), long('C')],
+      theme: THEME,
+      images: [],
+    })
+    const panel = textCalls(ctx).filter((c) => /^(W|x)/.test(c[1]))
+    expect(panel.length).toBeGreaterThan(0)
+    expect(panel.some((c) => c[1].endsWith('…'))).toBe(true)
+    for (const [, text, , y] of panel) {
+      expect(measure(text)).toBeLessThanOrEqual(162)
+      const top = 356 + Math.floor((y - 280) / (940 / 3)) * (940 / 3)
+      expect(y).toBeGreaterThan(top)
+      expect(y).toBeLessThan(top + 216)
+    }
+  })
+})
+
+describe('renderYearCard with comics', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function stubCanvases({ taintFirst = false } = {}) {
+    const loaded = []
+    class LoadedImage {
+      naturalWidth = 264
+      naturalHeight = 352
+      set src(url) {
+        loaded.push(url)
+        queueMicrotask(() => this.onload())
+      }
+    }
+    vi.stubGlobal('Image', LoadedImage)
+    const canvases = []
+    const real = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      if (tag !== 'canvas') return real(tag)
+      const ctx = ruleCtx()
+      const first = canvases.length === 0
+      canvases.push(ctx)
+      return {
+        getContext: () => ctx,
+        toBlob: (cb) => {
+          if (first && taintFirst) throw new Error('tainted')
+          cb(new Blob(['png']))
+        },
+      }
+    })
+    return { loaded, canvases }
+  }
+
+  it('loads and counts the covers of every band', async () => {
+    const { loaded } = stubCanvases()
+    const result = await renderYearCard(BOTH)
+    expect(loaded).toHaveLength(6)
+    expect(result.mode).toBe(6)
+  })
+
+  it('drops every cover when the canvas is tainted', async () => {
+    const { canvases } = stubCanvases({ taintFirst: true })
+    const result = await renderYearCard(COMICS_ONLY)
+    expect(canvases).toHaveLength(2)
+    expect(canvases[0].drawImage).toHaveBeenCalledTimes(3)
+    expect(canvases[1].drawImage).not.toHaveBeenCalled()
+    expect(result.mode).toBe(0)
   })
 })

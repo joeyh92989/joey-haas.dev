@@ -43,6 +43,7 @@ import {
   BAR_COUNT_FIGURE,
 } from '../components/overviewClasses.js'
 import {
+  readLabel,
   readYears,
   readsOf,
   undatedCount,
@@ -108,6 +109,14 @@ function plural(count, word, many = `${word}s`) {
 // A tab panel reads at the page's own text size, and shows its focus.
 const PANEL =
   'text-[length:inherit] leading-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring'
+
+/** A year's comic reads as the Library Card takes them. */
+function cardComics({ issues, books, rows }) {
+  const latest = rows
+    .slice(0, 3)
+    .map((row) => ({ title: readLabel(row), cover_url: row.cover_url }))
+  return { issues, books, latest }
+}
 
 /**
  * The comics snapshot body: `undefined` until the read settles, `null` when
@@ -506,7 +515,9 @@ export default function YearInReview() {
         title={`${year} in review`}
         className="mt-5 [&_h1]:[overflow-wrap:anywhere]"
         actions={
-          review.count > 0 && (
+          // Waits for the comics read, so a card never leaves them out.
+          comicsBody !== undefined &&
+          (hasGames || hasComics) && (
             <SaveCardButton
               fileName={libraryCard.yearFile(year)}
               draw={(mod) =>
@@ -516,6 +527,7 @@ export default function YearInReview() {
                   averageRating: review.averageRating,
                   topFinishes: highlights.topFinishes,
                   favouriteTags: highlights.favouriteTags,
+                  ...(hasComics && { comics: cardComics(comics) }),
                 })
               }
             />

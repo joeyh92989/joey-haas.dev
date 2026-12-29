@@ -694,3 +694,59 @@ describe('YearInReview with comics', () => {
     expect(await axeViolations(container)).toEqual([])
   })
 })
+
+describe('YearInReview Save card with comics', () => {
+  async function save() {
+    card.renderYearCard.mockReset()
+    card.renderYearCard.mockResolvedValue({ blob: new Blob(['png']), mode: 0 })
+    URL.createObjectURL = vi.fn(() => 'blob:card')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await userEvent.click(screen.getByRole('button', { name: 'Save card' }))
+    await waitFor(() => expect(card.renderYearCard).toHaveBeenCalledTimes(1))
+    return card.renderYearCard.mock.calls[0][0]
+  }
+
+  it('passes the counts and the three newest reads', async () => {
+    snapshot.comics = comicsBody([
+      ...READS,
+      read({ read_on: '2026-01-02', numbers: [9], cover_url: 'x.jpg' }),
+    ])
+    answer.value = loaded()
+    await renderAt('/shelf/year/2026')
+    const data = await save()
+    expect(data.count).toBeGreaterThan(0)
+    expect(data.comics).toEqual({
+      issues: 5,
+      books: 1,
+      latest: [
+        { title: 'Lantern Ward #2 to #3, #5', cover_url: null },
+        { title: 'Salt Road, Book One', cover_url: null },
+        { title: 'Lantern Ward #1', cover_url: null },
+      ],
+    })
+  })
+
+  it('offers Save card for a year with comics only', async () => {
+    snapshot.comics = comicsBody()
+    answer.value = loaded([])
+    await renderAt('/shelf/year/2026')
+    const data = await save()
+    expect(data).toMatchObject({ year: 2026, count: 0, topFinishes: [] })
+    expect(data.comics.latest).toHaveLength(3)
+  })
+
+  it('passes no comics for a year without reads', async () => {
+    snapshot.comics = comicsBody([read({ read_on: '2025-01-01' })])
+    answer.value = loaded()
+    await renderAt('/shelf/year/2026')
+    expect(await save()).not.toHaveProperty('comics')
+  })
+
+  it('offers no Save card before the comics read has settled', async () => {
+    snapshot.comics = new Promise(() => {})
+    answer.value = loaded()
+    await renderAt('/shelf/year/2026')
+    expect(screen.queryByRole('button', { name: 'Save card' })).toBeNull()
+  })
+})
