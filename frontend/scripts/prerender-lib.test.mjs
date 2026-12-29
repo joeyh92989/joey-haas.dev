@@ -867,6 +867,14 @@ describe('year in review routes with comics', () => {
     expect(lastmod('2026-06-01', '2026-05-02')).toBe('2026-06-01')
   })
 
+  it('adds no page for a year with no finish, issue or book', () => {
+    const years = yearRoutes({
+      items: [],
+      comics: { reads: [read('2026-02-01', { numbers: [] })] },
+    })
+    expect(years).toEqual([])
+  })
+
   it('keeps the games years without a comics snapshot', () => {
     for (const comics of [undefined, null, {}]) {
       const years = yearRoutes({

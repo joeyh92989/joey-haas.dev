@@ -65,7 +65,8 @@ export default function YearComics({
         <div className={cx('bar-column year-comic-bars', BAR_COLUMN)}>
           <div className={cx('month-bars mt-5', BARS, BARS_BASELINE)}>
             {byMonth.map((count, index) => {
-              const label = `${months[index]} ${year}: ${count} ${monthUnit} read`
+              const unit = count === 1 ? monthUnit.slice(0, -1) : monthUnit
+              const label = `${months[index]} ${year}: ${count} ${unit} read`
               return (
                 <span
                   key={months[index]}

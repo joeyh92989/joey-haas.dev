@@ -444,7 +444,7 @@ export function publicRoutes({
       })
     }
   }
-  // One page per year with a finish or a comic read, from the same pure
+  // One page per year with a finish, an issue or a book, from the same pure
   // functions the page uses, so the preview's counts are the page's counts.
   const reads = readsOf(comics)
   const years = [...new Set([...finishYears(items), ...readYears(reads)])].sort(
@@ -452,11 +452,14 @@ export function publicRoutes({
   )
   for (const year of years) {
     const { rows, issues, books } = yearReads(reads, year)
+    const games = yearInReview(items, year).count
+    // A read row can name no issue; a page must not say "0 games finished".
+    if (games === 0 && issues === 0 && books === 0) continue
     routes.push({
       ...page(
         `${spine.path}/year/${year}`,
         `${year} in review · ${spine.name}`,
-        yearDescription(year, yearInReview(items, year).count, issues, books),
+        yearDescription(year, games, issues, books),
       ),
       slash: true,
       feed: SPINE_FEED,

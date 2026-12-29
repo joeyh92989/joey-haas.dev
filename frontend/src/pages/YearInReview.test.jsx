@@ -598,7 +598,7 @@ describe('YearInReview with comics', () => {
       ),
     ).toBeInTheDocument()
 
-    const march = screen.getByRole('img', { name: 'Mar 2026: 1 issues read' })
+    const march = screen.getByRole('img', { name: 'Mar 2026: 1 issue read' })
     expect(march).toHaveAttribute('tabindex', '0')
     expect(march).toHaveTextContent('1')
     expect(
@@ -632,7 +632,7 @@ describe('YearInReview with comics', () => {
     expect(screen.queryByText('Issues read', { selector: 'dt' })).toBeNull()
     expect(tile('Books read')).toHaveTextContent('1')
     expect(
-      screen.getByRole('img', { name: 'Mar 2026: 1 books read' }),
+      screen.getByRole('img', { name: 'Mar 2026: 1 book read' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Key' })).toHaveTextContent(
       'Books read',

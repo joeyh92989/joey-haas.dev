@@ -130,8 +130,8 @@ for each year with a finish (`/shelf/year/<year>`). An item's preview image is i
 cover. Copy comes from
 `src/content/`, so a wording change there reaches the previews.
 
-**Year pages.** There is one for each year with a finished game or a dated
-comic read. The reads come from `comics.json`, through the same
+**Year pages.** There is one for each year with a finished game, or a dated
+comic read of an issue or a book. A year whose reads name neither gets none. The reads come from `comics.json`, through the same
 `src/lib/comicReads.js` the page uses; a build without that file, or with one
 written before reads had dates, writes the games years only. The description
 names only what the year has, and `lastmod` is its latest finish or read.
