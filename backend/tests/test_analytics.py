@@ -19,9 +19,9 @@ from analytics.domain import (
     daily_salt,
     is_automated,
     is_public_path,
-    is_public_referrer,
     normalise,
     normalise_path,
+    public_referrer_name,
     range_start,
     rollup_day,
     summarise,
@@ -504,26 +504,77 @@ def test_the_dark_3d_shelf_page_is_counted_as_its_own_path():
 
 
 @pytest.mark.parametrize(
-    "host, named",
+    "host, name",
     [
-        ("www.google.com", True),
-        ("google.de", True),
-        ("www.google.co.uk", True),
-        ("news.ycombinator.com", True),
-        ("old.reddit.com", True),
-        ("github.com", True),
-        ("bsky.app", True),
-        ("ycombinator.com", False),
-        ("notgoogle.com", False),
-        ("google.com.evil.example", False),
-        ("sites.google.com", False),
-        ("mail.google.com", False),
-        ("github.com.example", False),
-        ("someones-blog.example", False),
+        ("www.google.com", "google.com"),
+        ("google.de", "google.com"),
+        ("www.google.co.uk", "google.com"),
+        ("news.ycombinator.com", "news.ycombinator.com"),
+        ("old.reddit.com", "reddit.com"),
+        ("made-up-words.github.com", "github.com"),
+        ("a.b.search.brave.com", "search.brave.com"),
+        ("github.com", "github.com"),
+        ("bsky.app", "bsky.app"),
+        ("ycombinator.com", None),
+        ("notgoogle.com", None),
+        ("google.com.evil.example", None),
+        ("sites.google.com", None),
+        ("mail.google.com", None),
+        ("github.com.example", None),
+        ("someones-blog.example", None),
     ],
 )
-def test_only_known_public_referrers_are_named(host, named):
-    assert is_public_referrer(host) is named
+def test_a_public_referrer_is_named_only_by_its_listed_domain(host, name):
+    assert public_referrer_name(host) == name
+
+
+def _named(rows, **options):
+    return summarise(
+        rollup_day(DAY, rows),
+        DAY,
+        DAY,
+        name_referrer=public_referrer_name,
+        **options,
+    )
+
+
+def test_hosts_of_one_name_are_summed_before_the_fold():
+    # Neither host of a pair reaches the minimum alone.
+    rows = views(
+        *_referred("one.github.com", 3),
+        *_referred("two.github.com", 2),
+        *_referred("google.de", 2),
+        *_referred("www.google.co.uk", 3),
+        *_referred("intranet.example", 9),
+    )
+    summary = _named(rows, fold_referrers_below=5)
+    assert summary["referrers"] == [
+        {"value": "github.com", "count": 5},
+        {"value": "google.com", "count": 5},
+    ]
+    assert summary["referrers_other"] == 9
+
+
+def test_the_best_day_referrer_is_the_name_its_hosts_share():
+    # Each host began three of eight visits, under half; together six.
+    rows = views(
+        *_referred("one.github.com", 3),
+        *_referred("two.github.com", 3),
+        *_referred("", 2),
+    )
+    summary = _named(rows)
+    assert summary["best_day"]["referrer"] == "github.com"
+    assert summary["referrers"] == [
+        {"value": "", "count": 2},
+        {"value": "github.com", "count": 6},
+    ]
+
+
+def test_a_refused_hosts_visits_still_count_against_a_dominant_referrer():
+    rows = views(*_referred("github.com", 3), *_referred("intranet.example", 3))
+    summary = _named(rows)
+    assert summary["best_day"]["referrer"] is None
+    assert summary["referrers_other"] == 3
 
 
 def test_keep_path_hides_a_page_but_not_its_views():

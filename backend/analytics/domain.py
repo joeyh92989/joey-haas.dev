@@ -124,10 +124,11 @@ _PATTERNS = (
     re.compile(r"/shelf/journal/\d{4}-\d{2}"),
 )
 # Referrers the public /stats page may name: search engines and the big
-# public sites. A host is on the list when it is one of these domains or a
-# subdomain of one. Anything else (someone's blog, a company intranet, a
-# chat app's link host) is summed into "other" however many visitors it
-# brought; the admin read still names every host.
+# public sites. A host that is one of these domains or a subdomain of one is
+# shown as the domain listed here: the beacon is unauthenticated, so the
+# labels left of it are the caller's text. Anything else (someone's blog, a
+# company intranet, a chat app's link host) is summed into "other" however
+# many visitors it brought; the admin read still names every host.
 PUBLIC_REFERRER_DOMAINS = frozenset(
     {
         "bing.com",
@@ -408,15 +409,15 @@ def _ranked(totals: dict[str, int], first: str | None = None) -> list[dict]:
     return [{"value": value, "count": count} for value, count in rows[:LIST_SIZE]]
 
 
-def is_public_referrer(host: str) -> bool:
-    """True when the public /stats page may name `host`: a domain on
-    PUBLIC_REFERRER_DOMAINS, a subdomain of one, or a Google search host."""
+def public_referrer_name(host: str) -> str | None:
+    """What the public /stats page may call `host`: the domain on
+    PUBLIC_REFERRER_DOMAINS it is or sits under, "google.com" for a Google
+    search host, else None. Never any other part of `host`."""
     if _GOOGLE.fullmatch(host):
-        return True
+        return "google.com"
     labels = host.split(".")
-    return any(
-        ".".join(labels[i:]) in PUBLIC_REFERRER_DOMAINS for i in range(len(labels))
-    )
+    suffixes = (".".join(labels[i:]) for i in range(len(labels)))
+    return next((s for s in suffixes if s in PUBLIC_REFERRER_DOMAINS), None)
 
 
 def summarise(
@@ -425,7 +426,7 @@ def summarise(
     end: date,
     *,
     fold_referrers_below: int = 0,
-    keep_referrer: Callable[[str], bool] | None = None,
+    name_referrer: Callable[[str], str | None] | None = None,
     keep_path: Callable[[str], bool] | None = None,
 ) -> dict:
     """The Analytics page's body over `start`..`end` inclusive.
@@ -442,10 +443,12 @@ def summarise(
     intranet) is never named. Direct (`''`) never folds. Hosts the cap
     cuts are not "other": they are simply not listed.
 
-    `keep_referrer`, when given, folds every named host it refuses the same
-    way, whatever its count. `keep_path`, when given, leaves the paths it
-    refuses out of the page list (their views still count in the totals):
-    the public read uses it to keep private and hidden pages unnamed.
+    `name_referrer`, when given, renames every named host as the rows are
+    read, so hosts given one name are summed before the fold, the cap and the
+    best day's referrer. A host it answers None for goes to
+    `referrers_other`, whatever its count. `keep_path`, when given, leaves
+    the paths it refuses out of the page list (their views still count in the
+    totals): the public read uses it to keep private and hidden pages unnamed.
     """
     by_day: dict[date, int] = {}
     visitors = 0
@@ -455,6 +458,7 @@ def summarise(
     day_referrers: dict[date, dict[str, int]] = {}
     # Visits begun each day: the views that carried a referrer, '' included.
     day_entries: dict[date, int] = {}
+    other = 0
     for stat in stats:
         if not start <= stat.day <= end:
             continue
@@ -466,10 +470,18 @@ def summarise(
                 continue
             pages[stat.value] = pages.get(stat.value, 0) + stat.views
         elif stat.dimension == "referrer":
-            referrers[stat.value] = referrers.get(stat.value, 0) + stat.visitors
             day_entries[stat.day] = day_entries.get(stat.day, 0) + stat.views
-            if stat.value:
-                day_referrers.setdefault(stat.day, {})[stat.value] = stat.views
+            host = stat.value
+            if host and name_referrer is not None:
+                name = name_referrer(host)
+                if name is None:
+                    other += stat.visitors
+                    continue
+                host = name
+            referrers[host] = referrers.get(host, 0) + stat.visitors
+            if host:
+                named = day_referrers.setdefault(stat.day, {})
+                named[host] = named.get(host, 0) + stat.views
         elif stat.dimension == "device":
             devices[stat.value] = devices.get(stat.value, 0) + stat.views
 
@@ -494,18 +506,13 @@ def summarise(
         series.append({"day": day, "views": by_day.get(day, 0)})
         day += timedelta(days=1)
 
-    other = 0
-    if fold_referrers_below > 0 or keep_referrer is not None:
+    if fold_referrers_below > 0:
         small = [
             host
             for host, count in referrers.items()
-            if host
-            and (
-                count < fold_referrers_below
-                or (keep_referrer is not None and not keep_referrer(host))
-            )
+            if host and count < fold_referrers_below
         ]
-        other = sum(referrers.pop(host) for host in small)
+        other += sum(referrers.pop(host) for host in small)
 
     return {
         "start": start,

@@ -11,8 +11,8 @@ rollup is also on core.auth.JOB_ROUTES for the nightly workflow.
 
 `GET /api/public/site-stats` is the /stats page's read: the same summary
 for the last thirty days and for everything, with the public reductions
-(a host is named only when it is on analytics.PUBLIC_REFERRER_DOMAINS and
-has PUBLIC_REFERRER_MIN visitors, a page is listed only when
+(a referrer is named only as a domain on analytics.PUBLIC_REFERRER_DOMAINS or
+"google.com", and only with PUBLIC_REFERRER_MIN visitors, a page is listed only when
 analytics.domain.is_public_path accepts it, so never a private item's or
 list's or a hidden Kitchen page, no best-day referrer), cached
 for an hour on the cache the admin read shares, so the rollup clears both.
@@ -42,8 +42,8 @@ from analytics.domain import (
     daily_salt,
     is_automated,
     is_public_path,
-    is_public_referrer,
     normalise,
+    public_referrer_name,
     range_start,
     summarise,
     visitor_hash,
@@ -248,7 +248,7 @@ async def load_summary(
     today: date,
     *,
     fold_referrers_below: int = 0,
-    keep_referrer: Callable[[str], bool] | None = None,
+    name_referrer: Callable[[str], str | None] | None = None,
     keep_path: Callable[[str], bool] | None = None,
 ) -> dict:
     """analytics.summarise over the range `span` ending `today`."""
@@ -258,7 +258,7 @@ async def load_summary(
         start,
         today,
         fold_referrers_below=fold_referrers_below,
-        keep_referrer=keep_referrer,
+        name_referrer=name_referrer,
         keep_path=keep_path,
     )
 
@@ -341,7 +341,7 @@ async def site_stats(
     async def build() -> dict:
         reductions = {
             "fold_referrers_below": PUBLIC_REFERRER_MIN,
-            "keep_referrer": is_public_referrer,
+            "name_referrer": public_referrer_name,
             "keep_path": await public_path_filter(session),
         }
         summaries = await load_summaries(session, ["30d", "all"], today, **reductions)

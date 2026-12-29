@@ -454,9 +454,27 @@ async def test_site_stats_names_only_allowlisted_hosts(sessionmaker_for_test):
         public = (await client.get("/api/public/site-stats")).json()["thirty"]
     async with client_for(factory, signed_in=True) as client:
         admin = (await client.get("/api/analytics?range=30d")).json()
-    assert [row["value"] for row in public["referrers"]] == ["www.google.co.uk"]
+    assert [row["value"] for row in public["referrers"]] == ["google.com"]
     assert public["referrers_other"] == 9
     assert "intranet.example" in [row["value"] for row in admin["referrers"]]
+
+
+async def test_site_stats_never_repeats_a_callers_subdomain(sessionmaker_for_test):
+    """The beacon is unauthenticated, so the words left of a listed domain are
+    the caller's: the public body names the listed domain alone."""
+    factory = sessionmaker_for_test
+    today = date(2026, 10, 20)
+    await _referred(factory, today, "made-up-words.github.com", 6)
+    async with client_for(factory) as client:
+        response = await client.get("/api/public/site-stats")
+    async with client_for(factory, signed_in=True) as client:
+        admin = (await client.get("/api/analytics?range=30d")).json()
+    assert "made-up-words" not in response.text
+    for summary in response.json().values():
+        assert summary["referrers"] == [{"value": "github.com", "count": 6}]
+        assert summary["referrers_other"] == 0
+    assert admin["referrers"] == [{"value": "made-up-words.github.com", "count": 6}]
+    assert admin["best_day"]["referrer"] == "made-up-words.github.com"
 
 
 async def test_site_stats_never_lists_a_private_item_page(sessionmaker_for_test):
