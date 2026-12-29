@@ -2,6 +2,7 @@
 linked disc's playthroughs and rating in step."""
 
 import json
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +11,17 @@ from sqlalchemy import func, select
 
 import shelf.playthroughs as pt
 import watch_log as wl
-from models import Item, ItemStatus, ItemType, Playthrough, Watch, WatchTitle
+from models import (
+    Item,
+    ItemStatus,
+    ItemType,
+    Playthrough,
+    StreamingPool,
+    Watch,
+    WatchTitle,
+)
+from tests.test_watch_log_routes import client_for as items_client
+from tests.test_watch_routes import client_for as log_client
 
 FIXTURES = Path(__file__).parent / "fixtures" / "watching"
 TODAY = date(2026, 12, 14)
@@ -650,3 +661,221 @@ async def test_set_state_writes_a_show_and_refuses_a_film(sessionmaker_for_test)
         film = await wl.lock_title(session, "movie", 603, title="The Matrix")
         with pytest.raises(wl.WatchLogError):
             await wl.set_state(session, film, "watching")
+
+
+# --- The title's snapshot (#1283). -----------------------------------------
+
+DISC_META = {"genres": ["Science Fiction"], "runtime_minutes": 155}
+POOL_META = {"keywords": ["desert"], "runtime_minutes": 156}
+DUNE_LOG = {"tmdb_id": 438631, "title": "Dune"}
+
+
+async def _pool_row(factory, snapshot=POOL_META, media="movie", tmdb_id=438631):
+    async with factory() as session:
+        session.add(
+            StreamingPool(
+                media_type=media,
+                tmdb_id=tmdb_id,
+                snapshot=snapshot,
+                services=["prime"],
+            )
+        )
+        await session.commit()
+
+
+async def _disc(
+    factory,
+    *,
+    source="tmdb",
+    linked=True,
+    snapshot=None,
+    external_id="438631",
+    meta=DISC_META,
+) -> str:
+    """A disc item with TMDB metadata, and its title when `linked`."""
+    async with factory() as session:
+        item = Item(
+            type=ItemType.MOVIE,
+            title="Dune",
+            status=ItemStatus.BACKLOG,
+            external_source=source,
+            external_id=external_id,
+            source_metadata=meta,
+        )
+        session.add(item)
+        await session.flush()
+        if linked:
+            session.add(
+                WatchTitle(
+                    media_type="movie",
+                    tmdb_id=438631,
+                    title="Dune",
+                    item_id=item.id,
+                    snapshot=snapshot or {},
+                )
+            )
+        await session.commit()
+        return str(item.id)
+
+
+async def _snapshot(factory) -> dict:
+    async with factory() as session:
+        return (await session.scalars(select(WatchTitle.snapshot))).one()
+
+
+@pytest.mark.asyncio
+async def test_logging_a_film_fills_its_snapshot_from_the_pool(sessionmaker_for_test):
+    await _pool_row(sessionmaker_for_test)
+    async with log_client(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/watch/log", json={**DUNE_LOG, "mode": "watched"}
+        )
+    assert response.status_code == 200, response.text
+    assert await _snapshot(sessionmaker_for_test) == POOL_META
+
+
+@pytest.mark.asyncio
+async def test_logging_a_disc_film_merges_the_pool_over_the_disc_over_the_title(
+    sessionmaker_for_test,
+):
+    await _disc(sessionmaker_for_test, snapshot={"kept": 1, "runtime_minutes": 1})
+    await _pool_row(sessionmaker_for_test)
+    async with log_client(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/watch/log", json={**DUNE_LOG, "mode": "stopped", "minutes_in": 9}
+        )
+    assert response.status_code == 200, response.text
+    assert await _snapshot(sessionmaker_for_test) == {
+        "kept": 1,
+        "genres": ["Science Fiction"],
+        "keywords": ["desert"],
+        "runtime_minutes": 156,
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_disc_that_is_not_from_tmdb_gives_no_snapshot(sessionmaker_for_test):
+    await _disc(sessionmaker_for_test, source="manual")
+    async with log_client(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/watch/log", json={**DUNE_LOG, "mode": "watched"}
+        )
+    assert response.status_code == 200, response.text
+    assert await _snapshot(sessionmaker_for_test) == {}
+
+
+@pytest.mark.asyncio
+async def test_rating_a_film_seen_before_fills_its_snapshot(sessionmaker_for_test):
+    await _pool_row(sessionmaker_for_test)
+    async with log_client(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/watch/log", json={**DUNE_LOG, "mode": "seen_before", "rating": 7}
+        )
+    assert response.status_code == 200, response.text
+    assert await _snapshot(sessionmaker_for_test) == POOL_META
+
+
+@pytest.mark.asyncio
+async def test_rating_a_linked_disc_fills_its_title_snapshot(sessionmaker_for_test):
+    item_id = await _disc(sessionmaker_for_test)
+    async with items_client(sessionmaker_for_test) as client:
+        response = await client.patch(f"/api/items/{item_id}", json={"rating": 8})
+    assert response.status_code == 200, response.text
+    assert await _snapshot(sessionmaker_for_test) == DISC_META
+
+
+@pytest.mark.asyncio
+async def test_linking_a_disc_fills_the_title_snapshot(sessionmaker_for_test):
+    item_id = await _disc(sessionmaker_for_test, linked=False)
+    await _pool_row(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        item = await session.get(Item, uuid.UUID(item_id))
+        assert item is not None
+        await wl.link(session, title, item, today=TODAY)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {**DISC_META, **POOL_META}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("existing", [False, True])
+async def test_bulk_linking_a_new_disc_fills_the_title_snapshot(
+    sessionmaker_for_test, existing
+):
+    item_id = await _disc(sessionmaker_for_test, linked=False)
+    async with sessionmaker_for_test() as session:
+        if existing:
+            await _title(session)
+        item = await session.get(Item, uuid.UUID(item_id))
+        assert item is not None
+        await wl.link_new_items(session, [item], today=TODAY)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == DISC_META
+
+
+@pytest.mark.asyncio
+async def test_empty_values_never_overwrite_the_snapshot(sessionmaker_for_test):
+    held = {"genres": ["Drama"], "overview": "Sand.", "runtime_minutes": 1}
+    await _disc(
+        sessionmaker_for_test,
+        snapshot=held,
+        meta={"genres": [], "overview": "", "runtime_minutes": 155},
+    )
+    await _pool_row(sessionmaker_for_test, {"runtime_minutes": None, "genres": []})
+    async with sessionmaker_for_test() as session:
+        await wl.fill_snapshots(session)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {**held, "runtime_minutes": 155}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("batch", [False, True])
+async def test_a_disc_relinked_to_another_film_gives_no_snapshot(
+    sessionmaker_for_test, batch
+):
+    await _disc(sessionmaker_for_test, external_id="999")
+    async with sessionmaker_for_test() as session:
+        title = (await session.scalars(select(WatchTitle))).one()
+        if batch:
+            await wl.fill_snapshots(session)
+        else:
+            await wl.fill_snapshot(session, title)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_stale_title_does_not_overwrite_a_newer_snapshot(
+    sessionmaker_for_test,
+):
+    await _pool_row(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        await _title(session)
+        await session.commit()
+    async with sessionmaker_for_test() as session:
+        stale = (await session.scalars(select(WatchTitle))).one()
+        await session.commit()
+        async with sessionmaker_for_test() as other:
+            newer = (await other.scalars(select(WatchTitle))).one()
+            newer.snapshot = {"newer": 1}
+            await other.commit()
+        await wl.fill_snapshot(session, stale)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == {"newer": 1, **POOL_META}
+
+
+@pytest.mark.asyncio
+async def test_bulk_linking_fills_a_new_title_from_the_pool(sessionmaker_for_test):
+    item_id = await _disc(sessionmaker_for_test, linked=False, meta={})
+    await _pool_row(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        item = await session.get(Item, uuid.UUID(item_id))
+        assert item is not None
+        await wl.link_new_items(session, [item], today=TODAY)
+        await session.commit()
+    assert await _snapshot(sessionmaker_for_test) == POOL_META
+
+
+@pytest.mark.parametrize("key", ["runtime_minutes", "episode_runtime_minutes"])
+def test_a_zero_runtime_is_empty(key):
+    assert wl.stored_values({key: 0, "vote_count": 0}) == {"vote_count": 0}
