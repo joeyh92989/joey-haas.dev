@@ -59,6 +59,13 @@ function checkedOf(trip, garmentId) {
  */
 export default function AdminClosetTrip() {
   const { id } = useParams()
+  // A new id is a new page: no state or ref carries over. Writes already
+  // queued still go out, to the trip they were made on.
+  return <TripPage key={id} id={id} />
+}
+
+/** The page for one trip id, mounted afresh for each id. */
+function TripPage({ id }) {
   const [trip, setTrip] = useState(null)
   // 'loading' | 'ready' | 'failed' | 'missing'
   const [phase, setPhase] = useState(UUID.test(id) ? 'loading' : 'missing')
@@ -68,27 +75,14 @@ export default function AdminClosetTrip() {
   const [planning, setPlanning] = useState(false)
   const [message, setMessage] = useState('')
   const [target, setTarget] = useState(null)
-  // Counts trip ids shown: a response commits only while the id it was made
-  // for is still the one on screen. Writes are serialized, so within one
-  // trip every response is newer server state than the one before it.
-  const epoch = useRef(0)
   // The trip as last drawn, so a tick reads the value its click found.
   const tripRef = useRef(null)
   // Every write (tick, plan, swap) goes to the server one at a time, in the
-  // order made.
+  // order made, so every response is newer server state than the one before.
   const queue = useRef(Promise.resolve())
   // Per garment: the newest tick's number, the value the server last held,
   // the value wanted and how many of its ticks are still in flight.
   const ticks = useRef(new Map())
-
-  // A different trip starts with a clean slate: no queued ticks, no held
-  // values, and every earlier response out of date.
-  useEffect(() => {
-    epoch.current += 1
-    queue.current = Promise.resolve()
-    ticks.current = new Map()
-    tripRef.current = null
-  }, [id])
 
   /** Replace the trip, keeping the ref in step. */
   const show = useCallback((next) => {
@@ -130,16 +124,13 @@ export default function AdminClosetTrip() {
 
   /**
    * Send a plan or a swap behind every write already queued. Its trip shows
-   * with the ticks still waiting drawn on top, unless the page moved to
-   * another trip meanwhile.
+   * with the ticks still waiting drawn on top.
    */
   const enqueue = useCallback(
     (send) => {
-      const gen = epoch.current
       const run = queue.current.then(async () => {
         const result = await send()
-        if (result.ok && result.trip && gen === epoch.current)
-          show(overlay(result.trip))
+        if (result.ok && result.trip) show(overlay(result.trip))
         return result
       })
       queue.current = run.then(
@@ -169,7 +160,6 @@ export default function AdminClosetTrip() {
 
   const tick = useCallback(
     (garmentId, checked) => {
-      const gen = epoch.current
       const held = ticks.current.get(garmentId) ?? {
         pending: 0,
         base: null,
@@ -190,7 +180,7 @@ export default function AdminClosetTrip() {
         held.pending -= 1
         if (result.ok && result.trip) {
           held.base = checked
-          if (gen === epoch.current) show(overlay(result.trip))
+          show(overlay(result.trip))
           return
         }
         if (result.status === 401 || result.status === 403) {
