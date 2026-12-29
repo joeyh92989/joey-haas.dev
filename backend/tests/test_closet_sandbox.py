@@ -198,6 +198,33 @@ def test_every_combination_decodes_to_what_the_rules_say(doc: dict[str, Any]) ->
             ]
 
 
+def feel(temp: int) -> str:
+    for below, word in ((32, "freezing"), (45, "cold"), (60, "cool"), (75, "mild")):
+        if temp < below:
+            return word
+    return "warm" if temp < 85 else "hot"
+
+
+def test_the_sentence_says_layer_only_when_the_day_needs_one(
+    doc: dict[str, Any],
+) -> None:
+    seen: set[tuple[bool, bool]] = set()  # (needs a layer, swing of 15 or more)
+    for (_, b, i, j), request, read in combinations():
+        sentence = doc["days"][b][i][j]["sentence"]
+        layered = bool(d.layer_slots(read, request.bike))
+        seen.add((layered, read.swing >= 15))
+        where = f"low {read.low}, high {read.high}, bike {request.bike}"
+        if not layered:
+            assert "layer" not in sentence, where
+            continue
+        start, end = ("ride in", "ride home") if b else ("morning", "afternoon")
+        expected = f"{feel(read.low).capitalize()} {start}, {feel(read.high)} {end}"
+        if read.swing >= 15:
+            expected += f" — layer for a {read.swing}° swing"
+        assert sentence == expected + ".", where
+    assert seen == {(False, False), (False, True), (True, False), (True, True)}
+
+
 def test_the_grid_is_null_only_where_the_afternoon_is_colder(
     doc: dict[str, Any],
 ) -> None:

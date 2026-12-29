@@ -121,6 +121,8 @@ def test_wet_and_snow_are_read_over_the_waking_day(hours, wet, snow):
     [
         (33, 56, True, {}, "Cold ride in, cool ride home — layer for a 23° swing."),
         (58, 70, False, {}, "Cool morning, mild afternoon."),
+        # A 17° swing on a day that gets no layer says nothing about one.
+        (63, 80, False, {}, "Mild morning, warm afternoon."),
         (
             28,
             33,

@@ -21,7 +21,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from core.db_base import Base
 
@@ -37,6 +37,9 @@ class ComicIssue(Base):
     """
 
     __tablename__ = "comic_issues"
+    __table_args__ = (
+        CheckConstraint("read OR read_on IS NULL", name="comic_issues_read_on"),
+    )
 
     item_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -63,6 +66,8 @@ class ComicIssue(Base):
     skipped: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Migration 0052: the day it was read, when known; only on a read issue.
+    read_on: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
 class ComicVolume(Base):
@@ -83,6 +88,7 @@ class ComicVolume(Base):
             "kind IN ('trade', 'hardcover', 'omnibus', 'compendium', 'ogn')",
             name="comic_volumes_kind",
         ),
+        CheckConstraint("read OR read_on IS NULL", name="comic_volumes_read_on"),
         Index("ix_comic_volumes_item_position", "item_id", "position"),
         # Migration 0023: one volume per intake entry, so committing an entry
         # twice finds its volume. Volumes with no entry are left out.
@@ -118,6 +124,8 @@ class ComicVolume(Base):
     read: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Migration 0052: the day it was read, when known; only on a read book.
+    read_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Migration 0022: true once the admin edited the volume by hand; the
     # compat shim never overwrites, repositions or deletes such a volume.
     edited: Mapped[bool] = mapped_column(
@@ -131,6 +139,13 @@ class ComicVolume(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+    # The one choke point for every ORM write path: unread means no date.
+    @validates("read")
+    def _clear_read_on(self, _key: str, value: bool) -> bool:
+        if value is False:
+            self.read_on = None
+        return value
 
 
 class ComicVolumeCollect(Base):

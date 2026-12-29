@@ -586,7 +586,7 @@ jobs:
   # Inert until the NEON_PROJECT_ID repository variable and NEON_API_KEY secret
   # exist, and skipped for fork PRs (which get no secrets) and for PRs that do
   # not touch backend/migrations/versions. The branch is `pr-<number>`, replaced
-  # on each push and deleted by pr-closed.yml when the PR closes; the expiry is
+  # on each rehearsal and deleted by pr-closed.yml when the PR closes; the expiry is
   # a safety net. A schema-only branch is a ROOT branch, and a free project
   # allows three roots (production is one), so two migration PRs can rehearse
   # at once.
@@ -608,6 +608,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Here rather than in `scripts`: the rule it guards is this job's own.
+      - name: rehearsal-inputs tests
+        run: ./scripts/rehearsal-inputs.test.sh
+
       - name: Does this PR add or change a migration?
         id: changed
         env:
@@ -621,11 +625,73 @@ jobs:
             echo "No migration changed; nothing to rehearse."
           fi
 
-      # A fresh branch every push: a migration edited after its first rehearsal
+      # Child-branch writes count against the Neon plan's monthly storage even
+      # after deletion (#1336), so a push that changes nothing the rehearsal
+      # reads is not rehearsed again. The key of the newest marker cached for
+      # this PR says what happened last: `...-started`, or
+      # `...-passed-<hash of the inputs>`. Any doubt rehearses, hence
+      # continue-on-error and `!= 'false'`.
+      - name: Hash what the rehearsal reads
+        id: inputs
+        if: steps.changed.outputs.migrations == 'true'
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if hash="$(python3 scripts/rehearsal-inputs.py hash --head HEAD --base "origin/$BASE_REF" --salt "$NEON_PROJECT_ID")"; then
+            echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not hash the rehearsal inputs; rehearsing."
+          fi
+
+      # The key is never saved, so restore-keys matches this PR's newest marker.
+      # lookup-only: only the matched key is read. An extracted cache archive can
+      # write anywhere on the runner, and this job holds the Neon key.
+      - name: Look up this PR's last rehearsal marker
+        id: marker
+        if: steps.changed.outputs.migrations == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .rehearsal-marker
+          key: neon-rehearsal-pr${{ github.event.number }}-lookup
+          restore-keys: neon-rehearsal-pr${{ github.event.number }}-
+          lookup-only: true
+
+      - name: Has this exact rehearsal already passed?
+        id: decide
+        if: steps.changed.outputs.migrations == 'true'
+        continue-on-error: true
+        env:
+          MATCHED_KEY: ${{ steps.marker.outputs.cache-matched-key }}
+          KEY_PREFIX: neon-rehearsal-pr${{ github.event.number }}-
+          HASH: ${{ steps.inputs.outputs.hash }}
+          ATTEMPT: ${{ github.run_attempt }}
+          RUNS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs
+        run: |
+          python3 scripts/rehearsal-inputs.py decide --matched-key "$MATCHED_KEY" --prefix "$KEY_PREFIX" \
+            --hash "$HASH" --attempt "$ATTEMPT" --runs-url "$RUNS_URL" >> "$GITHUB_OUTPUT" \
+            || echo "rehearse=true" >> "$GITHUB_OUTPUT"
+
+      # Saved before Neon is touched: if this run fails or is cancelled, this is
+      # the newest marker and the next push rehearses.
+      - name: Write the 'started' marker
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
+        run: '[ -e .rehearsal-marker ] || [ -L .rehearsal-marker ] || : > .rehearsal-marker'
+
+      - name: Save the 'started' marker
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .rehearsal-marker
+          key: neon-rehearsal-pr${{ github.event.number }}-${{ github.run_id }}-${{ github.run_attempt }}-started
+
+      # A fresh branch every rehearsal: a migration edited after its first rehearsal
       # must not be judged against the earlier run's leftovers. Deleting a
       # branch that does not exist yet is expected.
       - name: Clear the previous rehearsal branch
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         continue-on-error: true
         # v3.2.1, pinned: this action receives the Neon API key.
         uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776
@@ -636,7 +702,7 @@ jobs:
 
       - name: Branch production, schema only
         id: branch
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         # v6, pinned: this action receives the Neon API key.
         uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c
         with:
@@ -649,7 +715,7 @@ jobs:
 
       # The connection string carries the branch's password.
       - name: Mask the branch URL and require a fresh branch
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         env:
           DB_URL: ${{ steps.branch.outputs.db_url }}
           CREATED: ${{ steps.branch.outputs.created }}
@@ -661,7 +727,7 @@ jobs:
           fi
 
       - uses: actions/setup-python@v7
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         with:
           python-version: '3.12'
           cache: pip
@@ -670,7 +736,7 @@ jobs:
             backend/constraints.txt
 
       - name: Install dependencies
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         working-directory: backend
         run: pip install -r requirements.txt -c constraints.txt
 
@@ -681,7 +747,7 @@ jobs:
       # only this PR's revisions run.
       - name: Find the base branch's head revision
         id: base
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -695,7 +761,7 @@ jobs:
 
       # env.py reads the direct URL only (the pooler cannot run Alembic).
       - name: Apply the migrations to the branch
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         working-directory: backend
         env:
           DATABASE_URL_DIRECT: ${{ steps.branch.outputs.db_url }}
@@ -708,7 +774,7 @@ jobs:
       # A schema-only branch is a root branch with no parent, so the base is
       # named: the diff is the branch against production's schema.
       - name: Comment the schema diff
-        if: steps.changed.outputs.migrations == 'true'
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false'
         # v1.0.1, pinned: this action receives the Neon API key.
         uses: neondatabase/schema-diff-action@80cfa8521628e890015b60f5291a7738926617dc
         with:
@@ -716,3 +782,28 @@ jobs:
           compare_branch: ${{ env.NEON_BRANCH }}
           base_branch: production
           api_key: ${{ secrets.NEON_API_KEY }}
+
+      # A merged migration is on the base before deploy.yml has run it on
+      # production, so a pass in that hour is rehearsed again next push.
+      - name: Has production had time to run the base's migrations?
+        id: settled
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false' && steps.inputs.outputs.hash != ''
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/rehearsal-inputs.py settled --base "origin/$BASE_REF" --seconds 3600 >> "$GITHUB_OUTPUT"
+
+      # These stay last: they run only when every step above succeeded. Nothing
+      # below may turn a passed rehearsal red.
+      - name: Write the 'passed' marker
+        if: steps.settled.outputs.settled == 'true'
+        continue-on-error: true
+        run: '[ -e .rehearsal-marker ] || [ -L .rehearsal-marker ] || : > .rehearsal-marker'
+
+      - name: Save the 'passed' marker
+        if: steps.settled.outputs.settled == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .rehearsal-marker
+          key: neon-rehearsal-pr${{ github.event.number }}-${{ github.run_id }}-${{ github.run_attempt }}-passed-${{ steps.inputs.outputs.hash }}

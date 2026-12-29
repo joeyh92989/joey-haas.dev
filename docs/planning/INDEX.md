@@ -51,7 +51,10 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |
+| 2026-12-29 | [Closet listing draft and sold price: spike findings (#1296)](2026-12-29-closet-listing-draft-spike-findings.md) | spike-findings | done | #1296 | #366 |
 | 2026-12-29 | [Public site stats name only listed referrer domains (#1321)](2026-12-29-public-referrer-names-plan.md) | plan | done | #1321 | #366 |
+| 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | done | #1336 | #366 |
 | 2026-12-23 | [Public site stats never name a private list or a hidden Kitchen page (#1280)](2026-12-23-site-stats-private-paths-plan.md) | plan | done | #1280 | #366 |
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
 | 2026-12-19 | [Check live Render routes against render.yaml (#1271)](2026-12-19-render-routes-diff-design.md) | plan | done | #1271 | #366 |
@@ -186,6 +189,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Watching: want-list links and empty title snapshots (#1277, #1283)](2026-12-23-watching-link-and-snapshot-plan.md) | plan | done | #1277, #1283 | #933 |
+| 2026-12-23 | [Watching: record movie discover and Apple TV, with the source's own query (#1284)](2026-12-23-watching-recorder-plan.md) | plan | done | #1284 | #933 |
 | 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |
 | 2026-12-18 | [Watching queue: follow-ups from #1070 and #1071 (#1255)](2026-12-18-watching-queue-followups-design.md) | design | done | #1255 | #933 |
 | 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
@@ -299,11 +303,18 @@
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
 | 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
+### Epic #1287
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
+
 ### Epic #1289
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet: the weather sentence says "layer" only when the rules add one (#1316)](2026-12-23-layer-sentence-plan.md) | plan | done | #1316 | #1289 |
 
 ### No epic
 

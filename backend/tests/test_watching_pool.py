@@ -1,8 +1,8 @@
 """The streaming pool (watching_pool.py, #1068): the pure build step, the writer,
 and `POST /api/watching/jobs/pool`.
 
-Discover answers are the recorded TV pages (fixtures/watching/discover_tv_*.json,
-see test_tmdb_discover.py for how the movie shape is built); details are the
+Discover answers are the recorded pages (fixtures/watching/discover_*.json: one
+per TV service, and the Netflix film page for every film query); details are the
 recorded detail fixtures. HTTP is a MockTransport, never the network.
 """
 
@@ -26,7 +26,6 @@ from sources.tmdb import TmdbSource
 from sources.tmdb_discover import DiscoverRow
 from sources.watching_providers import POOL_SERVICES
 from tests.test_sources_tmdb import _config
-from tests.test_tmdb_discover import _movie_page
 from watching_pool import Candidate, Existing, merge_discover, plan_details
 from watching_pool_routes import PoolDeps, install
 
@@ -344,7 +343,8 @@ def _transport(calls: list):
             name = tv_pages[request.url.params["with_watch_providers"]]
             return httpx2.Response(200, content=(FIXTURES / f"{name}.json").read_text())
         if path == "/3/discover/movie":
-            return httpx2.Response(200, json=_movie_page())
+            page = (FIXTURES / "discover_movie_netflix.json").read_text()
+            return httpx2.Response(200, content=page)
         if path.startswith("/3/season") or "/season/" in path:
             return httpx2.Response(200, json={"episodes": []})
         return httpx2.Response(200, content=_detail_body(path))
@@ -409,6 +409,9 @@ async def test_the_job_builds_the_pool_from_recorded_discover_pages(
     # Sesame Street is on HBO Max in the recorded page.
     sesame = next(r for r in rows if r.media_type == "tv" and r.tmdb_id == 502)
     assert "hbo_max" in sesame.services and sesame.snapshot["title"]
+    # Proxies leads the recorded film page.
+    film = next(r for r in rows if r.media_type == "movie" and r.tmdb_id == 1623160)
+    assert film.snapshot["title"]
 
 
 @pytest.mark.asyncio

@@ -19,6 +19,8 @@ header.
 | `install-chromium.sh` | `playwright install --with-deps chromium` with a time cap and retries (used by the browser shards in `ci.yml`) |
 | `install-chromium.test.sh` | tests for `install-chromium.sh` against a fake `npx` |
 | `docs-index.py` | check planning-doc frontmatter and ADR numbering, or (re)write `docs/planning/INDEX.md` (`check` / `write`; used by `ci.yml`'s `docs` job). Vendored from `~/.claude/skills/sdlc/scripts/`, whose README holds the schema; change it there and copy it back |
+| `rehearsal-inputs.py` | decide whether `ci.yml`'s `neon-rehearsal` would repeat a rehearsal that already passed (`hash` / `decide`) |
+| `rehearsal-inputs.test.sh` | tests for `rehearsal-inputs.py` on temporary git repos (run by `neon-rehearsal` itself; `PYTHON` picks the interpreter) |
 
 ## render-routes-diff.sh
 
@@ -215,3 +217,61 @@ INSTALL_TIMEOUT=60 INSTALL_TRIES=4 ../scripts/install-chromium.sh
   renamed to `<name>.disabled-by-install-chromium`, with a message on stderr. It
   is a no-op where the directory or a match is absent, and a failed rename only
   warns. The rename persists on the runner, which is thrown away after the job.
+
+## rehearsal-inputs.py
+
+### Why
+
+A rehearsal deletes the PR's Neon branch and branches production again, and
+child-branch writes count against the free plan's monthly storage allowance even
+after deletion (#1336). `neon-rehearsal` therefore skips a push that changes
+nothing the rehearsal reads. `.github/workflows/README.md` says how the job
+uses it and how to force a rehearsal.
+
+### Usage
+
+```sh
+# from the repository root
+python3 scripts/rehearsal-inputs.py hash --head HEAD --base origin/main --salt "$NEON_PROJECT_ID"
+python3 scripts/rehearsal-inputs.py hash --head HEAD --base origin/main --list   # which files
+python3 scripts/rehearsal-inputs.py decide --matched-key <key> --prefix neon-rehearsal-pr<N>- \
+  --hash <hex> --attempt 1 --runs-url https://github.com/<owner>/<repo>/actions/runs
+python3 scripts/rehearsal-inputs.py settled --base origin/main --seconds 3600
+```
+
+`hash` prints one sha256 over the path and blob id of, from `--head` and from
+`--base` separately:
+
+- `backend/migrations/` except `*.md`, `backend/alembic.ini`,
+  `backend/pyproject.toml`, `backend/requirements.txt`,
+  `backend/constraints.txt`;
+- every module under `backend/` reachable by `import` from
+  `migrations/env.py` and `migrations/versions/*.py`, parent packages included;
+
+plus, from `--head` only, `.github/workflows/ci.yml` and the script itself, and
+the salt. It exits 1 with nothing on stdout if a revision or a Python file
+cannot be read or parsed, anything under `backend/` (or any other input) is a
+symlink or a submodule, or a tree has no `backend/migrations/versions`.
+
+`decide` prints `rehearse=false` only when the matched cache key is exactly
+`<prefix><run id>-<attempt>-passed-<hash>` with that same sha256 hash and
+`--attempt` is `1`; anything else, bad arguments included, prints
+`rehearse=true`.
+
+`settled` prints `settled=true` only when the last first-parent commit on
+`--base` that touches `backend/migrations/versions` is at least `--seconds`
+old, so that `deploy.yml` has had time to migrate production. Any doubt prints
+`settled=false`. The job records a pass only when it says true.
+
+`decide` and `settled` put the reason on stderr and always exit 0.
+
+### Gotchas
+
+- It reads commits, not the working tree: commit before trying it.
+- A module loaded with `importlib`, or a data file a migration reads from
+  outside `backend/migrations/`, is not seen. Neither is a hand-applied change
+  to production's schema.
+- The hour `settled` waits does not cover a failed or slow deploy that leaves
+  production behind `main` for longer.
+- A skipped PR's Neon branch may already have expired; its schema-diff comment
+  remains.

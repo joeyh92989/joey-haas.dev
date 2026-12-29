@@ -1,0 +1,454 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": "/bJWp7qjkzXEicqZl09N4BdFQhNt.jpg",
+      "first_air_date": "2024-08-13",
+      "genre_ids": [
+        35,
+        80
+      ],
+      "id": 130853,
+      "name": "Bad Monkey",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Bad Monkey",
+      "overview": "A detective turned restaurant inspector in Southern Florida is pulled into a world of greed and corruption after a tourist finds a severed arm while fishing. And yes, there's a monkey.",
+      "popularity": 92.6215,
+      "poster_path": "/6M74FnsJEB2cl6w5tUMKgxvmUSm.jpg",
+      "softcore": false,
+      "vote_average": 7.184,
+      "vote_count": 256
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/gPQppUnLx9vqPDLz3WwZ2HJsNbt.jpg",
+      "first_air_date": "2022-04-01",
+      "genre_ids": [
+        80,
+        18,
+        9648
+      ],
+      "id": 95480,
+      "name": "Slow Horses",
+      "origin_country": [
+        "GB"
+      ],
+      "original_language": "en",
+      "original_name": "Slow Horses",
+      "overview": "Follow a dysfunctional team of MI5 agents\u2014and their obnoxious boss, the notorious Jackson Lamb\u2014as they navigate the espionage world's smoke and mirrors to defend England from sinister forces.",
+      "popularity": 71.521,
+      "poster_path": "/AdYr4DjOgXvDUMwu6vEhZy1Rnxk.jpg",
+      "softcore": false,
+      "vote_average": 8.098,
+      "vote_count": 1207
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/lfxJ4XNXClsJTKhweJtV4644lya.jpg",
+      "first_air_date": "2023-05-04",
+      "genre_ids": [
+        10765,
+        18
+      ],
+      "id": 125988,
+      "name": "Silo",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Silo",
+      "overview": "In a ruined and toxic future, thousands live in a giant silo deep underground. After its sheriff breaks a cardinal rule and residents die mysteriously, engineer Juliette starts to uncover shocking secrets and the truth about the silo.",
+      "popularity": 67.3238,
+      "poster_path": "/r2QXomqKjkKHVtYGGtkf2l2Y7go.jpg",
+      "softcore": false,
+      "vote_average": 8.2,
+      "vote_count": 3013
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/nE94ejEbzNCU48bW1oju0dqBONz.jpg",
+      "first_air_date": "2020-08-14",
+      "genre_ids": [
+        18,
+        35
+      ],
+      "id": 97546,
+      "name": "Ted Lasso",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Ted Lasso",
+      "overview": "Ted Lasso, an American football coach, moves to England when he's hired to manage a soccer team\u2014despite having no experience. With cynical players and a doubtful town, will he get them to see the Ted Lasso Way?",
+      "popularity": 64.1183,
+      "poster_path": "/uRHsiw1wLxPHFXkkv4Ix1s0O6f4.jpg",
+      "softcore": false,
+      "vote_average": 8.367,
+      "vote_count": 2948
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/sGbaYFECaPLnwSsYijbek9UsTGY.jpg",
+      "first_air_date": "2026-10-29",
+      "genre_ids": [
+        80,
+        18,
+        9648
+      ],
+      "id": 292741,
+      "name": "Nocturne",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Nocturne",
+      "overview": "When a victim of notorious serial killer Jurek Walter unexpectedly turns up alive, detective Jonah Lynn races against time to find the one person still missing, while his prot\u00e9g\u00e9 Saga Bauer goes undercover to get answers from the killer himself.",
+      "popularity": 56.3001,
+      "poster_path": "/nyvXVcPnHEwVmqCdzjjCsu1jqhm.jpg",
+      "softcore": false,
+      "vote_average": 7.597,
+      "vote_count": 103
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/ixgFmf1X59PUZam2qbAfskx2gQr.jpg",
+      "first_air_date": "2022-02-17",
+      "genre_ids": [
+        18,
+        9648,
+        10765
+      ],
+      "id": 95396,
+      "name": "Severance",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Severance",
+      "overview": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs.",
+      "popularity": 44.5978,
+      "poster_path": "/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+      "softcore": false,
+      "vote_average": 8.385,
+      "vote_count": 3227
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/9OQ5BIITkJwRJo9JA6AlCfJIGBQ.jpg",
+      "first_air_date": "2019-11-01",
+      "genre_ids": [
+        18,
+        10765,
+        10768
+      ],
+      "id": 87917,
+      "name": "For All Mankind",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "For All Mankind",
+      "overview": "Explore an aspirational world where NASA and the space program remained a priority and a focal point of our hopes and dreams as told through the lives of NASA astronauts, engineers, and their families.",
+      "popularity": 39.0684,
+      "poster_path": "/JP3DItWMbrrLiKR5AYUfpsNf2b.jpg",
+      "softcore": false,
+      "vote_average": 7.741,
+      "vote_count": 1109
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/2Bt2uXrIOQASBAsni2AGGqCCF14.jpg",
+      "first_air_date": "2025-06-03",
+      "genre_ids": [
+        35,
+        18
+      ],
+      "id": 248830,
+      "name": "Stick",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Stick",
+      "overview": "Pryce Cahill was headed for golf greatness when an on-course meltdown derailed his career. Now struggling to stay afloat, he goes all in to mentor Santi\u2014a teenage phenom with immense potential\u2014and maybe save himself.",
+      "popularity": 38.4222,
+      "poster_path": "/3zkHz1s4PpukMJRs3npzbGK10iV.jpg",
+      "softcore": false,
+      "vote_average": 7.345,
+      "vote_count": 164
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/yx0sfeYOoXol2fjT22SXo9YyviI.jpg",
+      "first_air_date": "2026-04-28",
+      "genre_ids": [
+        18,
+        35,
+        9648
+      ],
+      "id": 270476,
+      "name": "Widow's Bay",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Widow's Bay",
+      "overview": "The mayor of a New England town resolves to turn it into the next tourist hot spot, despite local warnings that it's cursed.",
+      "popularity": 32.8227,
+      "poster_path": "/5lcxWLVAEICkFpuAiV1aMy7ZZj3.jpg",
+      "softcore": false,
+      "vote_average": 8.005,
+      "vote_count": 670
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/7NNNXo0qG2SqH4JoG7GPvJ2hzes.jpg",
+      "first_air_date": "2021-09-23",
+      "genre_ids": [
+        10765,
+        18
+      ],
+      "id": 93740,
+      "name": "Foundation",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Foundation",
+      "overview": "Follow a band of exiles on their monumental journey to save humanity and rebuild civilization amid the fall of the Galactic Empire.",
+      "popularity": 31.5507,
+      "poster_path": "/tg9I5pOY4M9CKj8U0cxVBTsm5eh.jpg",
+      "softcore": false,
+      "vote_average": 7.707,
+      "vote_count": 1916
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/ckCaOSGPdM2FqYyMqKlZxGqlGI1.jpg",
+      "first_air_date": "2026-11-12",
+      "genre_ids": [
+        10759,
+        80,
+        18
+      ],
+      "id": 254630,
+      "name": "12 12 12",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "12 12 12",
+      "overview": "A heist takes 12 months to plan, 12 hours to execute\u2014and a thief not caught within 12 days won't be caught at all. Across three pulse-pounding timelines, an FBI agent and a career criminal face off in a deadly game of cat and mouse through Europe.",
+      "popularity": 31.0435,
+      "poster_path": "/8q6BvFQuKM1Rud4E9NQDaMGy9EL.jpg",
+      "softcore": false,
+      "vote_average": 6.119,
+      "vote_count": 59
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/uMsTtNaUEWOE2q64m8zthBIMgen.jpg",
+      "first_air_date": "2019-11-01",
+      "genre_ids": [
+        18
+      ],
+      "id": 90282,
+      "name": "The Morning Show",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The Morning Show",
+      "overview": "A behind-the-scenes look at the lives of the people who help America wake up in the morning, exploring the unique challenges faced by the men and women who carry out this daily televised ritual.",
+      "popularity": 31.0133,
+      "poster_path": "/y9x2R87yt2U616736NJrP0d56dt.jpg",
+      "softcore": false,
+      "vote_average": 7.7,
+      "vote_count": 990
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/8lWcmMKvIbilcIMaTNTk5nEcYYS.jpg",
+      "first_air_date": "2023-01-26",
+      "genre_ids": [
+        18,
+        35
+      ],
+      "id": 136311,
+      "name": "Shrinking",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Shrinking",
+      "overview": "Jimmy is struggling to grieve the loss of his wife while being a dad, friend, and therapist. He decides to try a new approach with everyone in his path: unfiltered, brutal honesty. Will it make things better\u2014or unleash uproarious chaos?",
+      "popularity": 27.4761,
+      "poster_path": "/zEFKMNPBKq6JG7uuDkzTQ9WwErn.jpg",
+      "softcore": false,
+      "vote_average": 7.823,
+      "vote_count": 797
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/u5N8tXgGDY6jS7R8Xn42LDeL0Dk.jpg",
+      "first_air_date": "2019-11-01",
+      "genre_ids": [
+        18,
+        10765,
+        10759
+      ],
+      "id": 80752,
+      "name": "See",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "See",
+      "overview": "A virus has decimated humankind. Those who survived emerged blind. Centuries later when twins are born with the mythic ability to see, their father must protect his tribe against a threatened queen.",
+      "popularity": 24.7274,
+      "poster_path": "/lKDIhc9FQibDiBQ57n3ELfZCyZg.jpg",
+      "softcore": false,
+      "vote_average": 8.078,
+      "vote_count": 3004
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/n5FGEUmId87nZAdFiOFmCKXynmT.jpg",
+      "first_air_date": "2023-11-16",
+      "genre_ids": [
+        10765,
+        18,
+        10759
+      ],
+      "id": 202411,
+      "name": "Monarch: Legacy of Monsters",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Monarch: Legacy of Monsters",
+      "overview": "After surviving Godzilla's attack on San Francisco, Cate is shaken yet again by a shocking secret. Amid monstrous threats, she embarks on a globetrotting adventure to learn the truth about her family\u2014and the mysterious organization known as Monarch.",
+      "popularity": 24.2692,
+      "poster_path": "/7LBbaEaLSbqdviBYaSS1rRPMnrs.jpg",
+      "softcore": false,
+      "vote_average": 7.703,
+      "vote_count": 1459
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/maOzDEEudq82nN9lRTumrGo9MvJ.jpg",
+      "first_air_date": "2026-06-04",
+      "genre_ids": [
+        80,
+        18
+      ],
+      "id": 277439,
+      "name": "Cape Fear",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Cape Fear",
+      "overview": "When convicted murderer Max Cady is released from prison, he begins infiltrating the family of the married attorneys who helped put him behind bars.",
+      "popularity": 23.9309,
+      "poster_path": "/3ZLy3cfQa9prahoRq1teMmr5pvW.jpg",
+      "softcore": false,
+      "vote_average": 7.141,
+      "vote_count": 223
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/i9IEOD1Li1y89xRHKH9kiE8dt9z.jpg",
+      "first_air_date": "2021-10-21",
+      "genre_ids": [
+        10765,
+        18
+      ],
+      "id": 127235,
+      "name": "Invasion",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Invasion",
+      "overview": "Earth is visited by an alien species that threatens humanity's existence. Events unfold in real time through the eyes of five ordinary people across the globe as they struggle to make sense of the chaos unraveling around them.",
+      "popularity": 22.6744,
+      "poster_path": "/1PdNB3rYTcf8VXc8rcmZ0SeYxSq.jpg",
+      "softcore": false,
+      "vote_average": 7.033,
+      "vote_count": 1269
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/wFEAy4xRes1eeclsu7Z73Vzz7ET.jpg",
+      "first_air_date": "2024-05-07",
+      "genre_ids": [
+        10765,
+        18
+      ],
+      "id": 196322,
+      "name": "Dark Matter",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Dark Matter",
+      "overview": "Jason Dessen is abducted into an alternate version of his life. To get back to his real family, he embarks on a harrowing journey to save them from the most terrifying foe imaginable: himself.",
+      "popularity": 20.6242,
+      "poster_path": "/3Q6IF6vMeurpZE0hytEoqRueQpM.jpg",
+      "softcore": false,
+      "vote_average": 7.8,
+      "vote_count": 919
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/e0mloha4ZQfLVZj0nsUtU7AoRs4.jpg",
+      "first_air_date": "2025-04-10",
+      "genre_ids": [
+        18,
+        80
+      ],
+      "id": 241609,
+      "name": "Your Friends & Neighbors",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Your Friends & Neighbors",
+      "overview": "When a financial titan suddenly finds himself divorced and jobless, he starts robbing his wealthy neighbors to stay afloat. Stealing from his own social circle strangely exhilarates him\u2014but he gradually gets tangled in a deadly web.",
+      "popularity": 18.991,
+      "poster_path": "/lcp63INKEsVHUly9eayx7gEEOcG.jpg",
+      "softcore": false,
+      "vote_average": 7.72,
+      "vote_count": 387
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/qzi8rTS2KpkrYNWxC1tt7xkRlTY.jpg",
+      "first_air_date": "2024-06-11",
+      "genre_ids": [
+        18,
+        9648
+      ],
+      "id": 156933,
+      "name": "Presumed Innocent",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Presumed Innocent",
+      "overview": "A horrific murder upends the Chicago Prosecuting Attorney's Office when one of its own is suspected of the crime\u2014leaving the accused fighting to keep his family together.",
+      "popularity": 18.7638,
+      "poster_path": "/7MXg0BxuSRWz2yKc03M40du2mrc.jpg",
+      "softcore": false,
+      "vote_average": 7.809,
+      "vote_count": 750
+    }
+  ],
+  "total_pages": 12,
+  "total_results": 229
+}
