@@ -131,6 +131,10 @@ async def test_trip_routes_leave_home_history_untouched(sessionmaker_for_test):
         assert r.status_code == 200, r.text
         replan = await client.post(plan_url(trip))
         assert replan.status_code == 200, replan.text
+        r = await client.patch(f"{URL}/{trip['id']}", json={"pack_light": True})
+        assert r.status_code == 200, r.text
+        light = await client.post(plan_url(trip))
+        assert light.status_code == 200, light.text
         gone = await client.delete(f"{URL}/{trip['id']}")
         assert gone.status_code == 204, gone.text
     assert await snapshot(sessionmaker_for_test) == before

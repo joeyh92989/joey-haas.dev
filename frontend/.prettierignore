@@ -17,6 +17,10 @@ src/content/maps
 # output, never edited by hand.
 src/content/intake-demo.json
 
+# The closet sandbox's answers (backend/scripts/record_closet_sandbox.py):
+# generated, held current by a backend test, never edited by hand.
+src/content/closet-sandbox.json
+
 # Playwright output
 test-results
 playwright-report

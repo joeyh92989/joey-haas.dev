@@ -19,6 +19,10 @@ Abuse is bounded four ways: every field is validated and anything unexpected
 is dropped; one IP (an IPv6 /64) counts at most DAILY_CAP views a day; the
 whole site stores at most DAILY_TOTAL views a day (both in memory, which is
 enough on one free dyno); and the body is capped at MAX_BODY_BYTES.
+
+The public read names a page only when `is_public_path` accepts it, so a
+private item's or list's page, a hidden Kitchen page, and any path no rule
+covers stay unnamed. The admin read names every path.
 """
 
 from __future__ import annotations
@@ -28,7 +32,7 @@ import hmac
 import ipaddress
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -79,6 +83,18 @@ _EXACT_PATHS = frozenset(
         "/shelf/taste",
         "/shelf/watched",
         "/shelf/queue",
+    }
+)
+# Kitchen as the frontend builds it: `enabled` in content/kitchen.js and the
+# slugs under content/recipes/. Copied here because the API service
+# (rootDir: backend) cannot read them; tests/test_analytics.py fails when the
+# two differ.
+KITCHEN_ENABLED = False
+KITCHEN_RECIPES = frozenset(
+    {
+        "cast-iron-skillet-cornbread",
+        "sheet-pan-harissa-chickpeas-and-carrots",
+        "weeknight-chili-crisp-noodles",
     }
 )
 # An item's key in its URL: its id, or its slug (item_slugs.py; #479). A slug
@@ -141,6 +157,27 @@ _GOOGLE = re.compile(r"(?:www\.)?google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2
 # volume (/vol-<n>).
 # The group is the item's id or slug.
 ITEM_PATH = re.compile(rf"/(?:shelf|spine)/({_ITEM_KEY})(?:/{_ITEM_PART})?")
+_LIST_PATH = re.compile(r"/shelf/lists/([a-z0-9]+(?:-[a-z0-9]+)*)")
+_RECIPE_PATH = re.compile(r"/kitchen/([a-z0-9]+(?:-[a-z0-9]+)*)")
+# Year and month pages, before and after the rename: digits, naming nothing.
+_DATED_PATH = re.compile(
+    r"/(?:shelf|spine)/(?:year/[0-9]{4}|journal/[0-9]{4}-[0-9]{2})"
+)
+# Fixed pages an older site counted: before the /spine -> /shelf rename, and in
+# sections since removed. Their slug pages (/blog/<slug>, /til/<slug>,
+# /travel/<slug>) stay unnamed: the slug was caller text nothing can now verify.
+_LEGACY_PATHS = frozenset(
+    {
+        "/spine",
+        "/spine/next",
+        "/spine/how",
+        "/spine/year",
+        "/blog",
+        "/til",
+        "/travel",
+        "/denver",
+    }
+)
 _HOSTNAME = re.compile(
     r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*"
 )
@@ -290,6 +327,34 @@ def normalise(body: bytes) -> Event | None:
     return Event(path=path, ref=ref, device=device)
 
 
+def is_public_path(
+    path: str,
+    *,
+    item_keys: Container[str],
+    list_slugs: Container[str],
+    kitchen_enabled: bool,
+    recipes: Container[str],
+) -> bool:
+    """True when the public /stats page may name the stored `path`.
+
+    An allowlist: anything no rule accepts is False. `item_keys` are the
+    public items' ids and slugs, `list_slugs` the public lists' slugs.
+    """
+    if path == "/kitchen":
+        return kitchen_enabled
+    if path in _EXACT_PATHS or path in _LEGACY_PATHS:
+        return True
+    if _DATED_PATH.fullmatch(path):
+        return True
+    if item := ITEM_PATH.fullmatch(path):
+        return item.group(1) in item_keys
+    if ranked := _LIST_PATH.fullmatch(path):
+        return ranked.group(1) in list_slugs
+    if recipe := _RECIPE_PATH.fullmatch(path):
+        return kitchen_enabled and recipe.group(1) in recipes
+    return False
+
+
 @dataclass(frozen=True)
 class Stat:
     """One day's counts for one value of one dimension: a daily_stats row."""
@@ -380,7 +445,7 @@ def summarise(
     `keep_referrer`, when given, folds every named host it refuses the same
     way, whatever its count. `keep_path`, when given, leaves the paths it
     refuses out of the page list (their views still count in the totals):
-    the public read uses it to keep a private item's page unnamed.
+    the public read uses it to keep private and hidden pages unnamed.
     """
     by_day: dict[date, int] = {}
     visitors = 0

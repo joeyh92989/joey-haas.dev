@@ -208,13 +208,16 @@ async def list_to_rate(
 
 
 async def _unlinked_disc(session: AsyncSession, tmdb_id: int) -> Item | None:
-    """An owned film disc carrying this TMDB id that no title is linked to."""
+    """An owned film disc carrying this TMDB id that no title is linked to.
+    A want-list row (`owned_format` none) is not a disc; unset counts as
+    owned."""
     return await session.scalar(
         select(Item)
         .where(
             Item.type == ItemType.MOVIE,
             Item.external_source == "tmdb",
             Item.external_id == str(tmdb_id),
+            or_(Item.owned_format.is_(None), Item.owned_format != OwnedFormat.NONE),
             ~exists().where(WatchTitle.item_id == Item.id),
         )
         .order_by(Item.created_at, Item.id)
