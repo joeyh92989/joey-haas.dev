@@ -187,6 +187,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Watching: a link never puts a private title's data on a public item (#1318)](2026-12-29-private-rating-links-design.md) | plan | done | #1318 | #933 |
 | 2026-12-23 | [Watching: want-list links and empty title snapshots (#1277, #1283)](2026-12-23-watching-link-and-snapshot-plan.md) | plan | done | #1277, #1283 | #933 |
 | 2026-12-23 | [Watching: record movie discover and Apple TV, with the source's own query (#1284)](2026-12-23-watching-recorder-plan.md) | plan | done | #1284 | #933 |
 | 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |

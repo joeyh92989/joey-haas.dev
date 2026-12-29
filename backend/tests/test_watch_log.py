@@ -567,6 +567,28 @@ async def test_linking_never_widens_a_titles_visibility(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("data", ["rating", "finished", "stopped"])
+async def test_link_refuses_private_data_onto_a_public_item(
+    sessionmaker_for_test, data
+):
+    async with sessionmaker_for_test() as session:
+        title, item = await _linkable(session, title_public=False, item_public=True)
+        if data == "rating":
+            title.rating = 3
+        else:
+            minutes_in = 40 if data == "stopped" else None
+            session.add(
+                Watch(title_id=title.id, watched_on=TODAY, minutes_in=minutes_in)
+            )
+        await session.flush()
+        rating = title.rating
+        with pytest.raises(wl.WatchLogError, match="private"):
+            await wl.link(session, title, item, today=TODAY)
+        assert title.item_id is None
+        assert (title.rating, item.rating, item.times_completed) == (rating, None, 0)
+
+
+@pytest.mark.asyncio
 async def test_a_new_title_is_private_by_default(sessionmaker_for_test):
     async with sessionmaker_for_test() as session:
         title = await _title(session)
