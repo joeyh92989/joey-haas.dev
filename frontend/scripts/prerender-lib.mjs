@@ -453,8 +453,6 @@ export function publicRoutes({
   for (const year of years) {
     const { rows, issues, books } = yearReads(reads, year)
     const games = yearInReview(items, year).count
-    // A read row can name no issue; a page must not say "0 games finished".
-    if (games === 0 && issues === 0 && books === 0) continue
     routes.push({
       ...page(
         `${spine.path}/year/${year}`,

@@ -12,8 +12,8 @@ const YEAR = 2025
 const THEMES = ['light', 'dark']
 const STATES = ['games', 'both', 'comics', 'nothing']
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-const LONG_TITLE =
-  'The Extraordinarily Protracted Chronicle of the Lighthouse Keeper’s Antidisestablishmentarianistically Overlong Apprenticeship and the Seventeen Tides'
+// Ends in one word of 60+ characters, which wraps only if it may break inside.
+const LONG_TITLE = `The Extraordinarily Protracted Chronicle of the Lighthouse Keeper’s Overlong Apprenticeship ${'Antidisestablishment'.repeat(4)}`
 
 const comicsFixture = JSON.parse(
   readFileSync(

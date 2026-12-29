@@ -334,6 +334,28 @@ describe('Now', () => {
     ).toHaveTextContent(new RegExp(`^${meta}$`))
   })
 
+  it.each([
+    ['the series row', [{ item_id: 'c1', read: 0, owned: 0 }], undefined],
+    ['the pick alone', [], { read: 0, of: 0 }],
+  ])('never says 0 of 0 read, from %s', async (_, series, progress) => {
+    snapshots.next = { tonight: { read_next: [pick({ progress })] } }
+    snapshots.comics = { series }
+    renderPage()
+    await loaded()
+
+    expect(screen.queryByText(/0 of 0/)).toBeNull()
+  })
+
+  it('wraps a long unbroken title anywhere on the page', async () => {
+    snapshots.items = [playingGame()]
+    const { container } = renderPage()
+    await loaded()
+
+    expect(container.querySelector('section.now')).toHaveClass(
+      '[overflow-wrap:anywhere]',
+    )
+  })
+
   it('leaves the Read next meta out when nothing is known', async () => {
     snapshots.next = { tonight: { read_next: [pick({ progress: null })] } }
     renderPage()

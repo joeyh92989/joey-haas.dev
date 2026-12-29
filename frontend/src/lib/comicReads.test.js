@@ -53,9 +53,19 @@ describe('readsOf', () => {
       issues({ numbers: [1, '2'] }),
       issues({ numbers: [1.5] }),
       issues({ title: undefined }),
+      issues({ numbers: [] }),
+      issues({ item_id: undefined }),
+      issues({ item_id: '' }),
+      issues({ item_id: 7 }),
+      book({ item_id: null }),
       good,
     ]
     expect(readsOf({ reads })).toEqual([good])
+  })
+
+  it('keeps a book that lists no issue', () => {
+    const row = book({ numbers: [] })
+    expect(readsOf({ reads: [row] })).toEqual([row])
   })
 
   it('orders newest first and keeps the given order within a day', () => {
@@ -153,6 +163,15 @@ describe('readLabel', () => {
   it('names a book by its label, else its title', () => {
     expect(readLabel(book())).toBe('Paper Moons, Vol. 1')
     expect(readLabel(book({ label: null }))).toBe('Paper Moons')
+  })
+
+  it('puts the title before a bare volume label', () => {
+    expect(readLabel(book({ label: ' Vol. 3 ' }))).toBe('Paper Moons, Vol. 3')
+    expect(readLabel(book({ label: '' }))).toBe('Paper Moons')
+    expect(readLabel(book({ label: '  ' }))).toBe('Paper Moons')
+    expect(readLabel(book({ label: 'PAPER MOONS Omnibus' }))).toBe(
+      'PAPER MOONS Omnibus',
+    )
   })
 
   it('names issues by title and run', () => {

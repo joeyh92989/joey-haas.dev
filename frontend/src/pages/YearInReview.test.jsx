@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { flaky } from '../lib/flaky.test-util.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -422,9 +423,7 @@ describe('YearInReview', () => {
   it('says so when a year has no finishes', async () => {
     answer.value = { data: ITEMS, live: true, failed: false }
     await renderAt('/shelf/year/2023')
-    expect(
-      screen.getByText(/Nothing finished or read in 2023/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Nothing finished in 2023 yet/)).toBeInTheDocument()
     // The way back to a year that has some, as every January needs.
     expect(screen.getByRole('link', { name: 'See 2026' })).toHaveAttribute(
       'href',
@@ -677,6 +676,44 @@ describe('YearInReview with comics', () => {
     ).toHaveTextContent('Nothing finished or read in 2023 yet. See 2027.')
   })
 
+  it.each([
+    ['no snapshot', null, 'Nothing finished in 2023 yet.'],
+    ['a snapshot from before reads', {}, 'Nothing finished in 2023 yet.'],
+    ['reads', comicsBody(), 'Nothing finished or read in 2023 yet.'],
+  ])('words an empty year with %s', async (_, body, line) => {
+    snapshot.comics = body
+    answer.value = loaded()
+    await renderAt('/shelf/year/2023')
+    expect(screen.getByText(/^Nothing finished/)).toHaveTextContent(line)
+  })
+
+  it('keeps the comics and year links drawn while items are retried', async () => {
+    snapshot.comics = comicsBody([
+      ...READS,
+      read({ read_on: '2025-06-01', numbers: [9] }),
+    ])
+    // A retry clears the failure while there is still no data.
+    answer.value = function useRetrying() {
+      const [failed, setFailed] = useState(true)
+      return {
+        data: null,
+        live: false,
+        failed,
+        retry: () => setFailed(false),
+      }
+    }
+    await renderAt('/shelf/year/2026')
+    const heading = screen.getByRole('heading', { name: 'Read' })
+    const nav = screen.getByRole('navigation', { name: 'Years' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
+    expect(heading).toBeInTheDocument()
+    expect(nav).toBeInTheDocument()
+  })
+
   it('links back to the shelf when no year has anything', async () => {
     answer.value = loaded([])
     await renderAt('/shelf/year/2026')
@@ -752,6 +789,14 @@ describe('YearInReview Save card with comics', () => {
 })
 
 describe('YearInReview Save card while items load', () => {
+  it('offers no Save card when the items read failed', async () => {
+    snapshot.comics = comicsBody()
+    answer.value = { data: null, live: false, failed: true }
+    await renderAt('/shelf/year/2026')
+    expect(screen.getByRole('heading', { name: 'Read' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save card' })).toBeNull()
+  })
+
   it('offers no Save card while items are pending, though comics settled', async () => {
     snapshot.comics = comicsBody()
     answer.value = { data: null, live: false, failed: false }

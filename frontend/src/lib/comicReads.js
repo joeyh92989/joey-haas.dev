@@ -28,10 +28,14 @@ function isRead(row) {
     row !== null &&
     typeof row === 'object' &&
     (row.kind === 'issues' || row.kind === 'book') &&
+    typeof row.item_id === 'string' &&
+    row.item_id !== '' &&
     typeof row.read_on === 'string' &&
     DATE.test(row.read_on) &&
     Array.isArray(row.numbers) &&
     row.numbers.every(Number.isInteger) &&
+    // Only a book can list no issue.
+    (row.kind === 'book' || row.numbers.length > 0) &&
     typeof row.title === 'string'
   )
 }
@@ -122,14 +126,20 @@ export function runLabel(numbers) {
 }
 
 /**
- * What a row is called: a book's label (else its title), or the title and the
- * run of issues read.
+ * What a row is called: a book's title and volume label, or the title and the
+ * run of issues read. A label that already names the title stands alone.
  *
  * @param {ComicRead} row
  * @returns {string}
  */
 export function readLabel(row) {
-  if (row.kind === 'book') return row.label ?? row.title
+  if (row.kind === 'book') {
+    const label = row.label?.trim()
+    if (!label) return row.title
+    return label.toLowerCase().includes(row.title.toLowerCase())
+      ? label
+      : `${row.title}, ${label}`
+  }
   return [row.title, runLabel(row.numbers)].filter(Boolean).join(' ')
 }
 

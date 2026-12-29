@@ -88,7 +88,8 @@ function PlayingCard({ item }) {
 /**
  * "Issue #N · R of O read" for the Read next pick. The series' row of the
  * comics snapshot says all three; without one the pick's own progress gives R
- * and O. An unknown part is left out.
+ * and O. An unknown part is left out, as is a count of a series with no owned
+ * issue (one read only in books).
  */
 function readNextMeta(pick, comics) {
   const row = comics?.series?.find((series) => series.item_id === pick.item_id)
@@ -96,7 +97,7 @@ function readNextMeta(pick, comics) {
   const owned = row?.owned ?? pick.progress?.of
   return [
     row?.read_next != null && `Issue #${row.read_next}`,
-    read != null && owned != null && `${read} of ${owned} read`,
+    read != null && owned > 0 && `${read} of ${owned} read`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -163,7 +164,7 @@ export default function Now() {
   const nextMeta = readNext && readNextMeta(readNext, comics)
 
   return (
-    <section className="now">
+    <section className="now [overflow-wrap:anywhere]">
       <h1 className={PROSE_H1}>Now</h1>
       <p className="prose mt-4">
         <Link to={spine.path}>{spine.name}</Link> writes this page every night,

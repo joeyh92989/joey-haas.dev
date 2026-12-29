@@ -169,6 +169,13 @@ export default function YearInReview() {
   const year = Number(param)
   const { data, failed, retry } = useSnapshotThenLive('items')
   const comicsBody = useComicsSnapshot()
+  // The year is drawn once both reads have settled, so a tab row never pushes
+  // content down. It then stays drawn: a retry clears `failed` while there may
+  // still be no items.
+  const settled = comicsBody !== undefined && (!!data || failed)
+  const [drawn, setDrawn] = useState(false)
+  if (settled && !drawn) setDrawn(true)
+  const ready = settled || drawn
   // Hooks run before the not-found return below; an invalid year asks for
   // nothing.
   const diary = usePublicDiaryState(valid ? year : null)
@@ -187,9 +194,6 @@ export default function YearInReview() {
   const years = [...new Set([...finishYears(items), ...readYears(reads)])].sort(
     (a, b) => b - a,
   )
-  // The year is drawn once both reads have settled, so a tab row never pushes
-  // content down.
-  const ready = comicsBody !== undefined && (!!data || failed)
   const hasGames = review.count > 0
   const hasComics = comics.rows.length > 0
   const most = Math.max(...review.byMonth, 1)
@@ -515,8 +519,9 @@ export default function YearInReview() {
         title={`${year} in review`}
         className="mt-5 [&_h1]:[overflow-wrap:anywhere]"
         actions={
-          // Waits for both reads, so a card never leaves a type out.
+          // Needs both reads, so a card never leaves a type out.
           ready &&
+          !!data &&
           (hasGames || hasComics) && (
             <SaveCardButton
               fileName={libraryCard.yearFile(year)}
@@ -558,7 +563,7 @@ export default function YearInReview() {
       )}
 
       <LoadState
-        loading={!ready}
+        loading={!ready || (!data && !failed)}
         failed={failed}
         stale={!!data}
         onRetry={retry}
@@ -566,7 +571,9 @@ export default function YearInReview() {
 
       {ready && data && !hasGames && !hasComics && (
         <p className="muted text-muted-foreground">
-          Nothing finished or read in {year} yet.{' '}
+          {Array.isArray(comicsBody?.reads)
+            ? `Nothing finished or read in ${year} yet.`
+            : `Nothing finished in ${year} yet.`}{' '}
           {years.length > 0 ? (
             <Link to={yearPath(years[0])}>See {years[0]}</Link>
           ) : (
