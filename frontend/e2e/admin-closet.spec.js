@@ -340,6 +340,25 @@ for (const route of ROUTES) {
   })
 }
 
+// #1335: a checkbox's label is its tap target, and no class the check above
+// selects on names these, so each one is measured.
+test('Profile: every checkbox label is 44px on a phone', async ({ page }) => {
+  await open(page, '/admin/closet/profile', WIDTHS[1])
+  const labels = await page
+    .locator('main label:has(input[type=checkbox])')
+    .evaluateAll((all) =>
+      all.map((label) => ({
+        name:
+          label.querySelector('input').getAttribute('aria-label') ??
+          label.textContent.trim(),
+        height: label.getBoundingClientRect().height,
+      })),
+    )
+  // Seven weekdays' Bike, and photo ranking.
+  expect(labels).toHaveLength(8)
+  expect(labels.filter((l) => l.height < 43.5)).toEqual([])
+})
+
 // The ring's room in a narrow chip row (the first chip's left ring) must not
 // move rows that reset their padding: a public row's start margin is 0.
 // Pick for me's row and the tag picker's carry their reset as utilities on the

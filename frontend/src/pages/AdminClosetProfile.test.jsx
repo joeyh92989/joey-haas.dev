@@ -87,6 +87,20 @@ describe('AdminClosetProfile', () => {
     expect(calls.find((c) => c.method === 'PATCH').body.rank_images).toBe(false)
   })
 
+  it('gives the photo-ranking label a phone tap target (#1335)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json(PROFILE)),
+    )
+    renderWithAdminClient(
+      <MemoryRouter>
+        <AdminClosetProfile />
+      </MemoryRouter>,
+    )
+    const box = await screen.findByLabelText(adminCopy.closetProfile.rankImages)
+    expect(box.closest('label')).toHaveClass('tap-phone')
+  })
+
   it('shows the plan budget and sends a change as plan_budget', async () => {
     const calls = []
     vi.stubGlobal(
