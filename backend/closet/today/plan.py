@@ -442,6 +442,10 @@ async def store(
     )
     if existing is not None:
         if auto and existing.state != OutfitPlanState.PROJECTED:
+            # Ends the transaction, so the row lock is not held until the
+            # caller's next commit (#1330). Not a rollback, which would
+            # expire what the caller has loaded.
+            await session.commit()
             return None
         if skip_worn and existing.state == OutfitPlanState.WORN:
             await session.commit()

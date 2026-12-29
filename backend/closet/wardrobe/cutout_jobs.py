@@ -5,8 +5,10 @@ the garments still waiting (`pending`), fetches each stored photo, and posts bac
 either the cut-out WebP (`result=ready`) or a rejection (with the WebP when
 the cutout only failed the gate, so it can be previewed). A result carries the md5
 of the photo it was made from; if the photo was replaced meanwhile the answer is
-a 409 and the runner skips it. A rejected photo stays rejected until it is
-replaced (#850 resets it to `none`), so one bad photo never takes a slot twice.
+a 409 and the runner skips it. The photo route answers only while the cutout is
+undecided (`none`), else 409, which the runner also skips. A rejected photo stays
+rejected until it is replaced (#850 resets it to `none`), so one bad photo never
+takes a slot twice.
 The cutout bytes are only ever served by `GET /garments/{id}/image?variant=cutout`
 (ready only) and `?variant=preview` (any state that holds them).
 """
@@ -23,7 +25,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, HTTPException, Query, Request, Response
 from PIL import Image, ImageStat, UnidentifiedImageError
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import product as closet_product
@@ -34,6 +36,7 @@ from closet.wardrobe.garment_out import found_garment
 from closet.wardrobe.schemas import CutoutStateOut
 from closet.wardrobe.validation import unprocessable
 from core.deps import put_setting
+from db import release_transaction
 from models import ClosetSetting, Garment, GarmentImage
 
 logger = logging.getLogger(__name__)
@@ -46,6 +49,9 @@ BODY_SLACK = 4096
 LUMA_BACKFILL_CAP = 50
 # The gate's foreground rule: a pixel counts when its alpha is above 50%.
 FOREGROUND_ALPHA = 127
+# `cutout_luma` of a cutout that cannot be measured (#1286): a real luma is 0..1.
+# Payloads read a negative value as null (`cutout_luma_of`).
+UNMEASURABLE_LUMA = -1.0
 
 
 def luma_of_image(cut: Image.Image) -> float | None:
@@ -61,12 +67,19 @@ def luma_of_image(cut: Image.Image) -> float | None:
 
 
 def luma_of_webp(body: bytes) -> float | None:
-    """`luma_of_image` of stored cutout bytes; None for bytes that do not decode."""
+    """`luma_of_image` of stored cutout bytes; None for bytes that do not decode
+    or that PIL refuses as a decompression bomb."""
     try:
         with Image.open(io.BytesIO(body)) as cut:
             cut.load()
             return luma_of_image(cut)
-    except (UnidentifiedImageError, OSError):
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        EOFError,
+        Image.DecompressionBombError,
+    ):
         return None
 
 
@@ -127,7 +140,6 @@ async def cutout_summary(
     await session.commit()
     try:
         await _backfill_luma(session)
-        await session.commit()
     except Exception:
         # The summary is already stored; a bad stored cutout must not fail the run.
         await session.rollback()
@@ -138,12 +150,12 @@ async def cutout_summary(
 
 async def _backfill_luma(session: AsyncSession) -> int:
     """Measures up to `LUMA_BACKFILL_CAP` stored `ready` or `off` cutouts with no
-    luma, writing only `cutout_luma` (no `updated_at`, no other column). A
-    `rejected` cutout is left out: it may be unmeasurable (no opaque pixel) and
-    would come back every night."""
-    rows = (
-        await session.execute(
-            select(GarmentImage.garment_id, GarmentImage.cutout)
+    luma, one row (and one 2 MB blob) at a time, writing only `cutout_luma` (no
+    `updated_at`, no other column). A row that raises stays NULL for the next
+    night and does not stop the rest. A `rejected` cutout is left out."""
+    ids = (
+        await session.scalars(
+            select(GarmentImage.garment_id)
             .where(
                 GarmentImage.cutout_luma.is_(None),
                 GarmentImage.cutout.is_not(None),
@@ -154,35 +166,74 @@ async def _backfill_luma(session: AsyncSession) -> int:
         )
     ).all()
     filled = 0
-    for garment_id, body in rows:
-        if body is None:
-            continue
-        luma = await asyncio.to_thread(luma_of_webp, body)
-        if luma is None:
-            continue
-        await session.execute(
-            update(GarmentImage)
-            .where(
-                GarmentImage.garment_id == garment_id,
-                GarmentImage.cutout_luma.is_(None),
-                GarmentImage.cutout.is_not(None),
+    for garment_id in ids:
+        try:
+            filled += await _backfill_row(session, garment_id)
+        except Exception as error:
+            await session.rollback()
+            logger.warning(
+                "closet cutouts: luma backfill of %s raised %s",
+                garment_id,
+                type(error).__name__,
             )
-            .values(cutout_luma=luma)
-        )
-        filled += 1
     return filled
+
+
+async def _backfill_row(session: AsyncSession, garment_id: uuid.UUID) -> bool:
+    """Fetches, measures, writes and commits one cutout's luma, storing
+    `UNMEASURABLE_LUMA` when there is none to measure; the bytes are dropped on
+    return. False when the row no longer waits for one. No transaction is held
+    across the decode."""
+    body = await session.scalar(
+        select(GarmentImage.cutout).where(
+            GarmentImage.garment_id == garment_id,
+            GarmentImage.cutout_luma.is_(None),
+            GarmentImage.cutout_state.in_(("ready", "off")),
+        )
+    )
+    await release_transaction(session)
+    if body is None:
+        return False
+    luma = await asyncio.to_thread(luma_of_webp, body)
+    await session.execute(
+        update(GarmentImage)
+        .where(
+            GarmentImage.garment_id == garment_id,
+            GarmentImage.cutout_luma.is_(None),
+            GarmentImage.cutout.is_not(None),
+        )
+        .values(cutout_luma=UNMEASURABLE_LUMA if luma is None else luma)
+    )
+    await session.commit()
+    return True
 
 
 @router.get("/jobs/cutouts/{garment_id}/photo", response_model=None)
 async def cutout_source_photo(
     garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
 ) -> Response:
-    """The stored photo, WebP bytes."""
+    """The stored photo, WebP bytes, only while no cutout decision exists
+    (409 otherwise): all the job token may read. Never cached."""
     await found_garment(session, garment_id)
-    image = await session.get(GarmentImage, garment_id)
-    if image is None:
+    # One statement: the bytes leave Postgres only for an undecided cutout.
+    found = (
+        await session.execute(
+            select(
+                GarmentImage.cutout_state,
+                case((GarmentImage.cutout_state == "none", GarmentImage.webp)),
+            ).where(GarmentImage.garment_id == garment_id)
+        )
+    ).one_or_none()
+    if found is None:
         raise HTTPException(status_code=404, detail="That garment has no photo")
-    return Response(content=image.webp, media_type="image/webp")
+    state, webp = found
+    if state != "none":
+        raise HTTPException(status_code=409, detail="That garment is already decided")
+    return Response(
+        content=webp,
+        media_type="image/webp",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _validated(body: bytes, width: int, height: int) -> float | None:
@@ -194,15 +245,16 @@ def _validated(body: bytes, width: int, height: int) -> float | None:
         raise unprocessable("The cutout is over 2 MB")
     try:
         with Image.open(io.BytesIO(body)) as cut:
-            cut.load()
+            # Header checks first: a refused image is never decoded.
             if cut.format != "WEBP":
                 raise unprocessable("The cutout must be a WebP")
             if "A" not in cut.getbands():
                 raise unprocessable("The cutout has no alpha channel")
             if cut.size != (width, height):
                 raise unprocessable("The cutout is not the photo's size")
+            cut.load()
             return luma_of_image(cut)
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise unprocessable("The cutout must be a WebP") from None
 
 

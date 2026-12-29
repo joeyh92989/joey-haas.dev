@@ -94,3 +94,11 @@ async def test_session_middleware_is_inner_to_public_cache(main_app):
 
     order = [m.cls for m in main_app.user_middleware]
     assert order.index(PublicCacheMiddleware) < order.index(SessionMiddleware)
+
+
+async def test_a_visibility_change_clears_the_public_stats_cache(main_app):
+    """The real wiring (#1280): the items and lists routers both empty the
+    summary cache the public stats read from."""
+    clear = main_app.state.analytics.cache.clear
+    assert main_app.state.lists.on_visibility_change == clear
+    assert main_app.state.items.on_visibility_change == clear

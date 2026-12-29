@@ -26,7 +26,7 @@ SMOKE = Path(__file__).resolve().parents[2] / "scripts" / "smoke.sh"
 async def client_for(factory, signed_in=True):
     app = FastAPI()
     app.state.session_factory = factory
-    app.include_router(shelf_lists.router)
+    shelf_lists.install(app, shelf_lists.ListsDeps())
     install_public(app, factory)
     app.state.session_factory = factory
     items_routes.install(app, items_routes.ItemsDeps())

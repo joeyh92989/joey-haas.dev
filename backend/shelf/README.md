@@ -17,7 +17,7 @@ The shelf domain: items, Play Next, play journal, lists, and the routes and writ
 | `picker.py` | The pure Play Next scoring engine (pyright strict). |
 | `picker_routes.py` | The admin Play Next routes: loads rows and events (and the watch log's titles, for the profile only), records picks. Session-only `router` on `/api/picker`. |
 | `journal_routes.py` | The play journal routes (sessions and runs). Session-only `router`. |
-| `lists.py` | The shelf lists routes under `/api/lists` (was `shelf_lists.py`; the tables keep the name `shelf_lists`). Session-only `router`. |
+| `lists.py` | The shelf lists routes under `/api/lists` (was `shelf_lists.py`; the tables keep the name `shelf_lists`). `ListsDeps(on_visibility_change)`, `router`, `get_deps`, `install(app, deps)` (ADR 0012). The hook runs after a commit that changes a list's `is_public` or `slug`, or deletes a list. |
 | `items_routes.py` | `ItemsDeps`, the admin `router` under `/api/items`, `get_deps`, `install(app, deps)`, and every handler and route helper. Route registration order fixes the `/openapi.json` path order. |
 
 ## Dependency rule
