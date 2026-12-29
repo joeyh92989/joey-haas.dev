@@ -20,11 +20,13 @@ item in step in the same transaction, through `playthroughs`:
   film), then the `streaming_pool` snapshot over it, both over what the title
   holds (`fill_snapshot`, `fill_snapshots`). No key is removed, an empty value
   never overwrites, and nothing calls TMDB. It is never public.
+- A link never copies a private title's rating or watches onto a public item
+  (#1318, `link_would_publish`): every caller skips such a link and `link`
+  refuses it.
 - A want-list film (`owned_format` none) is never linked (#1277). The item's
   PATCH unlinks one that becomes a want row and links one that becomes owned
-  (`link_owned_item`), never changing what is public and never copying a
-  private title's rating or watches onto a public item. A link it skips is
-  not retried on its own (see `link_owned_item`).
+  (`link_owned_item`), never changing what is public. A link it skips is not
+  retried on its own (see `link_owned_item`).
 - The rating is one value: `set_rating` writes the title and the item.
 - Linking a title to an item pushes the title's rating and its unlinked
   finished watches onto the item (`link`).
@@ -569,6 +571,22 @@ async def delete_watch(session: AsyncSession, watch: Watch) -> None:
     await session.flush()
 
 
+async def link_would_publish(
+    session: AsyncSession, title: WatchTitle, item: Item
+) -> bool:
+    """Whether linking would copy private data onto a public item: the item is
+    public, and the title is private and holds a rating or any watch, finished
+    or stopped. A fresh or empty private title publishes nothing. Call it with
+    both rows locked or otherwise committed state."""
+    if not item.is_public or title.is_public:
+        return False
+    if title.rating is not None:
+        return True
+    return bool(
+        await session.scalar(select(exists().where(Watch.title_id == title.id)))
+    )
+
+
 async def link(
     session: AsyncSession,
     title: WatchTitle,
@@ -580,8 +598,9 @@ async def link(
     """Links a film title to its disc item. Does not commit.
 
     Refuses a show, an item that is not a film, a want-list row
-    (`owned_format` none), a title already linked and an item another title
-    holds. The title's rating, if any, is written onto the
+    (`owned_format` none), a title already linked, an item another title holds
+    and a public item for a private title with data (`link_would_publish`).
+    The title's rating, if any, is written onto the
     item (a title with none takes the item's), and its finished watches with
     no run become the item's runs in date order (`push_order`), each keeping
     its run's id. `fill=False` leaves the snapshot to the caller
@@ -605,6 +624,10 @@ async def link(
         raise WatchLogError("This title is already linked to a disc.")
     if await title_for_item(session, item) is not None:
         raise WatchLogError("That disc is already linked to another title.")
+    if await link_would_publish(session, title, item):
+        raise WatchLogError(
+            "Linking would publish this title's private rating or watches."
+        )
     # Never widens: a private item makes the title private; a public item
     # leaves the title's own choice alone (#1153).
     title.is_public = title.is_public and item.is_public
@@ -676,15 +699,15 @@ async def link_owned_item(session: AsyncSession, item: Item) -> WatchTitle | Non
     flushed its changes. Does not commit.
 
     Answers the title it linked, or None: not a TMDB film, already linked, the
-    title holds another disc, or the title and the item differ in `is_public`
-    and the title is public (linking would hide it) or holds a rating or a
-    watch, finished or stopped (linking would copy private data onto a public
-    item). A fresh or empty private title links.
+    title holds another disc, the title is public and the item is not (linking
+    would hide it), or linking would copy private data onto a public item
+    (`link_would_publish`). A fresh or empty private title links.
 
     Nothing retries a skipped link on its own, publishing the item included.
     The owner retries by setting the item to the want list and back to owned
     once the two visibilities match; rating the title through
-    `POST /api/watching/rate` also links an unlinked disc, with no such check.
+    `POST /api/watching/rate` also links an unlinked disc, unless
+    `link_would_publish`.
     """
     tmdb_id = tmdb_movie_id(item)
     if tmdb_id is None or await title_for_item(session, item) is not None:
@@ -705,10 +728,8 @@ async def link_owned_item(session: AsyncSession, item: Item) -> WatchTitle | Non
     )
     if title.item_id is not None:
         return None
-    if title.is_public != refreshed.is_public and (
-        title.is_public
-        or title.rating is not None
-        or await session.scalar(select(exists().where(Watch.title_id == title.id)))
+    if (title.is_public and not refreshed.is_public) or await link_would_publish(
+        session, title, refreshed
     ):
         return None
     await link(session, title, refreshed)
@@ -799,6 +820,10 @@ async def link_new_items(
     the title stays public (#1236; it was made private per #1153). Private
     titles, titles this call created, and manual `link` are unchanged.
 
+    A public disc is not linked to a private title that holds a rating or a
+    watch (`link_would_publish`, #1318): the item is still created, the title is
+    untouched and the rest of the batch links as usual.
+
     Lock order: inserts go in `tmdb_id` order, then every title is locked in
     one ordered pass, so two concurrent batches take title locks in the same
     order. The new items are uncommitted and invisible to other transactions,
@@ -856,6 +881,11 @@ async def link_new_items(
             # because `link` reloads the item's committed state.
             item.is_public = True
             await session.flush()
+        # A title this call created is empty, so it can publish nothing.
+        if tmdb_id not in created_ids and await link_would_publish(
+            session, title, item
+        ):
+            continue
         try:
             if tmdb_id in created_ids and not _has_finished_run(item, today):
                 title.is_public = title.is_public and item.is_public

@@ -3,12 +3,15 @@
 from datetime import date
 
 import pytest
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import event, select
 
 import watch_log as wl
 from models import Item, ItemStatus, ItemType, OwnedFormat, Watch, WatchTitle
 from shelf.commit import RowRefused, commit_items
 from shelf.schemas import ItemIn
+from tests.public_support import install_public
 from tests.test_intake_add import client_for as intake_client
 from tests.test_items_bulk import _item
 from tests.test_items_bulk import client_for as bulk_client
@@ -860,3 +863,93 @@ async def test_an_owned_format_patch_locks_the_item_before_it_writes(
     assert response.status_code == 200, response.text
     reads = [s for s in statements if s.startswith("SELECT") and "FROM items" in s]
     assert reads[0].endswith("FOR UPDATE"), reads[0]
+
+
+# --- #1318: a link never puts a private title's data on a public item. -------
+
+PRIVATE_DATA = ["rating", "finished", "stopped"]
+
+
+async def seed_private_title(factory, data, tmdb_id=900001):
+    """A private film title holding one kind of private data (None: empty)."""
+    async with factory() as session:
+        title = WatchTitle(media_type="movie", tmdb_id=tmdb_id, title="Invented Film")
+        session.add(title)
+        await session.flush()
+        if data == "rating":
+            title.rating = 3
+        elif data is not None:
+            minutes_in = 40 if data == "stopped" else None
+            session.add(Watch(title_id=title.id, watched_on=D1, minutes_in=minutes_in))
+        await session.commit()
+
+
+async def assert_nothing_published(factory, name="Invented Disc"):
+    """The public read and the item carry nothing from the title, and the title
+    is still unlinked."""
+    app = FastAPI()
+    install_public(app, factory)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.get("/api/public/items")
+    assert response.status_code == 200, response.text
+    (public,) = [row for row in response.json() if row["title"] == name]
+    assert public["rating"] is None
+    assert public["finished_at"] is None
+    assert public["status"] == "backlog"
+    item = (await _items(factory))[name]
+    assert (item.rating, item.times_completed, item.finished_at) == (None, 0, None)
+    (title,) = await _titles(factory)
+    assert title.item_id is None
+    assert title.is_public is False
+
+
+async def _title_data(factory):
+    async with factory() as session:
+        title = (await session.scalars(select(WatchTitle))).one()
+        watches = (await session.scalars(select(Watch))).all()
+    return title.rating, [
+        (w.watched_on, w.minutes_in, w.playthrough_id) for w in watches
+    ]
+
+
+@pytest.mark.parametrize("data", PRIVATE_DATA)
+async def test_a_public_bulk_disc_does_not_take_private_title_data(
+    sessionmaker_for_test, data
+):
+    await seed_private_title(sessionmaker_for_test, data)
+    before = await _title_data(sessionmaker_for_test)
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item(
+            "Invented Disc",
+            external_source="tmdb",
+            external_id="900001",
+            is_public=True,
+        ),
+        _item("Invented Other", external_source="tmdb", external_id="900002"),
+    )
+    assert body["created"] == 2
+    async with sessionmaker_for_test() as session:
+        other = await session.scalar(
+            select(WatchTitle).where(WatchTitle.tmdb_id == 900002)
+        )
+        assert other is not None and other.item_id is not None
+        await session.delete(other)
+        await session.commit()
+    assert await _title_data(sessionmaker_for_test) == before
+    await assert_nothing_published(sessionmaker_for_test)
+
+
+@pytest.mark.parametrize("data", PRIVATE_DATA)
+async def test_a_private_bulk_disc_still_takes_private_title_data(
+    sessionmaker_for_test, data
+):
+    await seed_private_title(sessionmaker_for_test, data)
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item("Invented Disc", external_source="tmdb", external_id="900001"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert str(title.item_id) == body["ids"][0]

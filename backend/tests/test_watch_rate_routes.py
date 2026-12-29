@@ -24,6 +24,11 @@ from models import (
     WatchTitle,
 )
 from sources.tmdb_discover import parse_discover
+from tests.test_watch_link_intake import (
+    PRIVATE_DATA,
+    assert_nothing_published,
+    seed_private_title,
+)
 from watch_rate_routes import PAGE_SIZE, install
 
 pytestmark = pytest.mark.asyncio
@@ -426,3 +431,77 @@ async def test_a_pool_row_without_a_title_is_skipped(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         cards = (await client.get("/api/watching/rate")).json()["cards"]
     assert [c["tmdb_id"] for c in cards] == [6]
+
+
+# --- #1318: a public disc is not linked to a private title holding data. ----
+
+
+async def _public_disc(factory, is_public=True):
+    item_id = await _disc(factory, tmdb_id=900001, title="Invented Disc")
+    async with factory() as session:
+        item = await session.get(Item, item_id)
+        assert item is not None
+        item.is_public = is_public
+        await session.commit()
+    return item_id
+
+
+@pytest.mark.parametrize("data", PRIVATE_DATA)
+async def test_rating_does_not_link_a_public_disc_to_private_data(
+    sessionmaker_for_test, data
+):
+    await seed_private_title(sessionmaker_for_test, data)
+    await _public_disc(sessionmaker_for_test)
+    body = {"media_type": "movie", "tmdb_id": 900001, "title": "x", "rating": 8}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.status_code == 200, res.text
+    assert res.json()["rating"] == 8
+    async with sessionmaker_for_test() as session:
+        title = await session.scalar(select(WatchTitle))
+        assert title is not None and title.rating == 8
+    await assert_nothing_published(sessionmaker_for_test)
+
+
+@pytest.mark.parametrize("data", PRIVATE_DATA)
+async def test_clearing_a_rating_does_not_link_a_public_disc(
+    sessionmaker_for_test, data
+):
+    await seed_private_title(sessionmaker_for_test, data)
+    await _public_disc(sessionmaker_for_test)
+    body = {"media_type": "movie", "tmdb_id": 900001, "title": "x", "rating": None}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    # A rating alone clears; a title with watches keeps its rating (422).
+    assert res.status_code == (200 if data == "rating" else 422), res.text
+    await assert_nothing_published(sessionmaker_for_test)
+
+
+async def test_rating_links_a_public_disc_to_an_empty_private_title(
+    sessionmaker_for_test,
+):
+    await seed_private_title(sessionmaker_for_test, None)
+    item_id = await _public_disc(sessionmaker_for_test)
+    body = {"media_type": "movie", "tmdb_id": 900001, "title": "x", "rating": 8}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.status_code == 200, res.text
+    async with sessionmaker_for_test() as session:
+        title = await session.scalar(select(WatchTitle))
+        item = await session.get(Item, item_id)
+        assert title is not None and title.item_id == item_id
+        assert item is not None and item.rating == 8
+
+
+async def test_rating_links_a_private_disc_to_private_data(sessionmaker_for_test):
+    await seed_private_title(sessionmaker_for_test, "finished")
+    item_id = await _public_disc(sessionmaker_for_test, is_public=False)
+    body = {"media_type": "movie", "tmdb_id": 900001, "title": "x", "rating": 8}
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.post("/api/watching/rate", json=body)
+    assert res.status_code == 200, res.text
+    async with sessionmaker_for_test() as session:
+        title = await session.scalar(select(WatchTitle))
+        item = await session.get(Item, item_id)
+        assert title is not None and title.item_id == item_id
+        assert item is not None and (item.rating, item.times_completed) == (8, 1)

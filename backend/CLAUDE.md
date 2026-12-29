@@ -1059,10 +1059,12 @@ only while its item is public. Admin routes stay keyed by id.
   (also when it was already `none`, the repair for an old wrong link). A `none` film that becomes
   owned (or unset) links through `watch_log.link_owned_item` to its title, made private when new,
   except when the title already holds a disc, or title and item differ in `is_public` and the title is public
-  or holds a rating or any watch (a fresh or empty private title links). Nothing retries a skipped link on its
+  or holds a rating or any watch (a fresh or empty private title links). No new link puts a private title's
+  rating or watches on a public item (`watch_log.link_would_publish`, #1318): bulk create and Rate a few
+  skip that link, and `link` refuses it. Nothing retries a skipped link on its
   own (publishing the item later does not): the owner sets the item to the want list and back to owned once the
-  visibilities match, or `POST /api/watching/rate` with a rating links an unlinked owned disc (no visibility
-  check there; the Rate a few page hides titles already rated or watched). So a public disc on a private title with
+  visibilities match, or `POST /api/watching/rate` with a rating links an unlinked owned disc (under the
+  same #1318 rule; the Rate a few page hides titles already rated or watched). So a public disc on a private title with
   data, patched to the want list and back, ends unlinked on purpose: it keeps its rating and runs, and later log
   entries do not sync to it until it is linked again. A stop leaves the item alone; the next finish closes it.
   `set_rating` writes the title and the item. `link` pushes a title's rating and finished
@@ -1143,7 +1145,8 @@ only while its item is public. Admin routes stay keyed by id.
   lists 24 unrated cards a page (owned TMDB film discs, `owned_format` NULL or not `none`, first, then `streaming_pool` rows by snapshot `popularity`;
   `{cards[], has_more, pool_empty}`). A title with a rating, `seen_before` or any watch, or a rated disc, is left out; a pool film
   that is also a disc shows once, as the disc, with its services. Stored rows only. `POST` `{media_type, tmdb_id, title, year,
-  poster_url, rating}` locks the disc item then the title (as the film log), links an unlinked disc (also for a known title with no disc), and calls
+  poster_url, rating}` locks the disc item then the title (as the film log), links an unlinked disc (also for a known title with no disc; not a public disc whose private title holds
+  a rating or a watch, #1318: the rating stays on the title), and calls
   `mark_seen_before` (a show rates too), or `set_rating` only when the title has dated watches (a disc's finished runs); the answer is
   `TitleOut` plus `undoable` (false then); `rating: null` clears it, refused (422) once the title has a watch.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
