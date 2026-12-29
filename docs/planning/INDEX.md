@@ -308,6 +308,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
+| 2026-12-23 | [Publish dated comic reads (#1302)](2026-12-23-public-comic-reads-plan.md) | plan | done | #1302 | #1287 |
 
 ### Epic #1289
 

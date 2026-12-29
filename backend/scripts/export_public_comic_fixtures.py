@@ -19,7 +19,9 @@ are built by the real `public_comics._row` (`kind`, `volumes_owned` and
 `volume_numbers` included) over unattached `Item` rows, and the whole body is
 validated through `PublicComicsOut`; its `stats` (`books_owned`,
 `volumes_missing`, `issues_read` included) come from the real `comic_stats`
-over the same books. All data is invented.
+over the same books; `reads` and `undated_issues_read` come from the real
+`comic_reads` over invented read issues, whose count per title is also the
+rows' and the stats' read marks. All data is invented.
 """
 
 import json
@@ -30,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from comics.domain import owned_line_numbers, sort_series, title_kind
+from comics.domain import VolumeHold, owned_line_numbers, sort_series, title_kind
 from models import (
     ComicShelfFormat,
     ComicVolume,
@@ -39,6 +41,7 @@ from models import (
     ItemType,
     OwnedFormat,
 )
+from public.comic_reads import ReadIssue, comic_reads
 from public.comics import (
     PublicComicDetail,
     PublicComicsOut,
@@ -104,6 +107,21 @@ BOOKS = {
     ],
 }
 LOOSE = {"run": 6, "book_line": 0, "single_book": 0, "both": 4}
+# The shelf body's reads: each title's read-to marker, the (number, date) of its
+# read issues, and its dated books by slug with the issues each one collects.
+# Every issue up to a title's marker is read. Paper Moons also has 4 read, so its
+# issues row has a gap (1, 2 and 4); Harbor Lights' first book takes issue 1, and
+# issue 2 has no date.
+READ_TO = {"run": 2, "both": 2}
+READ_ISSUES = {
+    "run": [(n, date(2026, 11, 1)) for n in (1, 2, 4)],
+    "both": [(1, date(2026, 10, 28)), (2, None)],
+}
+BOOK_DATES = {
+    ("book_line", "vol-1"): date(2026, 10, 20),
+    ("both", "vol-1"): date(2026, 10, 28),
+}
+BOOK_RANGES = {("both", "vol-1"): ((1, 2),)}
 
 
 def comic_block(kind):
@@ -206,7 +224,7 @@ def shelf_item(kind):
         following=False,
         issues_owned=f"1-{loose}" if loose else None,
         issues_skipped=None,
-        read_to=2 if loose else None,
+        read_to=READ_TO.get(kind),
         source_metadata={"released": 8, "ongoing": True} if loose else None,
         shelf_format="trades" if BOOKS[kind] else "singles",
         tags=[],
@@ -219,7 +237,31 @@ def shelf():
     today = date(2026, 11, 10)
     items = {kind: shelf_item(kind) for kind in IDS}
     series = {kind: series_of(item) for kind, item in items.items()}
-    marks = {item.id: 2 if LOOSE[k] else 0 for k, item in items.items()}
+    issues = [
+        ReadIssue(items[kind].id, number, read_on, None)
+        for kind, read in READ_ISSUES.items()
+        for number, read_on in read
+    ]
+    marks = {item.id: len(READ_ISSUES.get(k, [])) for k, item in items.items()}
+    holds = {
+        item.id: [
+            VolumeHold(
+                volume_id=v.id,
+                slug=v.slug,
+                label=v.label,
+                owned=v.owned,
+                read=v.read or (kind, v.slug) in BOOK_DATES,
+                own=True,
+                ranges=BOOK_RANGES.get((kind, v.slug), ()),
+                line_number=v.line_number,
+                cover_url=v.cover_url,
+                read_on=BOOK_DATES.get((kind, v.slug)),
+            )
+            for v in BOOKS[kind]
+        ]
+        for kind, item in items.items()
+    }
+    reads, undated = comic_reads(items.values(), issues, holds)
     by_id = {s.id: kind for kind, s in series.items()}
     books = {}
     rows = []
@@ -248,6 +290,8 @@ def shelf():
         series=rows,
         stats=comic_stats(list(items.values()), today, marks, books),
         this_week=comic_weeks(items.values(), today),
+        reads=reads,
+        undated_issues_read=undated,
     )
 
 
