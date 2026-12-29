@@ -417,7 +417,8 @@ export default function AdminClosetProfile() {
               </span>
             </label>
             <div className={`${GARMENT_LABEL} ${PROFILE_RANK}`}>
-              <label>
+              {/* A 44px row on a phone only (#1335); flex drops the space. */}
+              <label className="tap-phone [@media(max-width:700px)]:flex [@media(max-width:700px)]:items-center [@media(max-width:700px)]:gap-2">
                 <input
                   type="checkbox"
                   checked={form.rank_images}
