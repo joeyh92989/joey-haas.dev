@@ -252,4 +252,66 @@ check "an unknown flag rehearses" "rehearse=true exit 0" "$(decide --bogus) exit
 check "an abbreviated flag rehearses" "rehearse=true exit 0" "$(decide --matched "${p}1-1-passed-$h" --prefix "$p" --hash "$h" --attempt 1 --runs-url "$runs") exit $?"
 check "--help rehearses" "rehearse=true exit 0" "$(decide --help) exit $?"
 
+# settled: has production had time to run the base's last migration?
+settled() { "$PYTHON" "$script" settled "$@" 2>"$tmp/reason"; }
+is_settled() { # name expected base [seconds]
+  out="$(settled --base "$3" --seconds "${4-3600}")"
+  check "$1" "settled=$2 exit 0" "$out exit $?"
+}
+ago() { echo "@$(($(date +%s) - $1)) +0000"; }
+# A repo whose last change to migrations/versions was committed $1 seconds ago.
+aged_repo() {
+  repo="$(mktemp -d "$tmp/repo.XXXXXX")"
+  cd "$repo" || exit 1
+  git init -q
+  git symbolic-ref HEAD refs/heads/main
+  put backend/migrations/versions/0001_first.py 'revision = "1"'
+  git add -A && GIT_COMMITTER_DATE="$(ago "$1")" git commit -qm base
+}
+
+aged_repo 7200
+is_settled "a migration from two hours ago is settled" true main
+put README.md 'just now'
+commit
+is_settled "a newer commit that touches no migration keeps it settled" true main
+
+aged_repo 60
+is_settled "a migration from a minute ago is not settled" false main
+reason_has "the reason names the age rule" "3600"
+put README.md 'just now'
+GIT_COMMITTER_DATE="$(ago 0)" commit
+is_settled "an older migration under a newer commit is still not settled" false main
+
+aged_repo 7200
+git rm -q backend/migrations/versions/0001_first.py
+commit
+is_settled "a migration removed just now is not settled" false main
+
+# A merge commit brings in an old branch commit: the merge is what counts.
+aged_repo 90000
+git checkout -qb feature
+put backend/migrations/versions/0002_second.py 'revision = "2"'
+git add -A && GIT_COMMITTER_DATE="$(ago 80000)" git commit -qm feature
+git checkout -q main
+git merge -q --no-ff -m merge feature
+is_settled "a migration merged just now is not settled" false main
+
+aged_repo -7200
+is_settled "a commit dated in the future is not settled" false main
+
+aged_repo 7200
+is_settled "an unreadable base is not settled" false origin/nope
+is_settled "a base that looks like an option is not settled" false --all
+is_settled "zero seconds is not settled" false main 0
+is_settled "seconds that are no number is not settled" false main soon
+check "settled without arguments is not settled" "settled=false exit 0" "$(settled) exit $?"
+new_repo
+git rm -qr backend/migrations/versions
+git commit -qm gone
+git checkout -q --orphan empty
+git rm -qrf .
+put README.md 'no migrations ever'
+commit
+is_settled "a base that never had a migration is not settled" false empty
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

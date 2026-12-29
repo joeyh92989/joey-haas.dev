@@ -4,11 +4,13 @@
   rehearsal-inputs.py hash --head <rev> --base <rev> [--salt <text>] [--list]
   rehearsal-inputs.py decide --matched-key <key> --prefix <p> --hash <hex>
                              --attempt <n> --runs-url <url>
+  rehearsal-inputs.py settled --base <rev> --seconds <n>
 
 Run from the repository root. `hash` reads git objects, never the working tree,
 and exits non-zero with nothing on stdout when it cannot be sure of the inputs.
-`decide` prints `rehearse=true|false` on stdout, the reason on stderr, and
-always exits 0. Every doubt says true. See scripts/README.md. Stdlib, 3.9+.
+`decide` prints `rehearse=true|false` and `settled` prints `settled=true|false`
+on stdout, each with its reason on stderr, and both always exit 0. Every doubt
+says rehearse, and not settled. See scripts/README.md. Stdlib, 3.9+.
 """
 
 import argparse
@@ -18,6 +20,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import time
 
 BACKEND = "backend/"
 MIGRATIONS = "backend/migrations/"
@@ -175,6 +178,36 @@ def decide(matched_key, prefix, digest, attempt, runs_url):
     return False, f"nothing the rehearsal reads has changed since it passed in {url}"
 
 
+def settled(base, seconds):
+    """(settled, reason). True once the base's last migration is old enough.
+
+    A merged migration is on the base before deploy.yml has applied it to
+    production, so a pass measured in that window may be against the old schema.
+    --first-parent dates a merge commit by the merge, not by the branch.
+    """
+    if seconds <= 0:
+        return False, f"--seconds must be positive, not {seconds}"
+    stamp = git(
+        "log",
+        "-1",
+        "--first-parent",
+        "--format=%ct",
+        "--end-of-options",
+        base,
+        "--",
+        VERSIONS,
+    ).strip()
+    if not stamp:
+        return False, f"no commit on {base} touches {VERSIONS}"
+    age = int(time.time()) - int(stamp)
+    if age < seconds:
+        return False, (
+            f"{base} last changed a migration {age}s ago, less than {seconds}s: "
+            "production may not have run it yet"
+        )
+    return True, f"{base} last changed a migration {age}s ago"
+
+
 class Parser(argparse.ArgumentParser):
     """An ArgumentParser that accepts no abbreviated flags.
 
@@ -207,10 +240,29 @@ def run_decide(argv):
     print(f"rehearse={'true' if rehearse else 'false'}")
 
 
+def run_settled(argv):
+    """`settled`'s command line. Prints a verdict whatever goes wrong."""
+    parser = Parser(prog="rehearsal-inputs.py settled", add_help=False)
+    parser.add_argument("--base", required=True)
+    parser.add_argument("--seconds", required=True, type=int)
+    try:
+        args = parser.parse_args(argv)
+        done, reason = settled(args.base, args.seconds)
+    except SystemExit:  # argparse has already said what was wrong
+        done, reason = False, "bad arguments"
+    except Exception as error:  # any doubt is not settled
+        done, reason = False, f"could not tell: {error}"
+    print(f"{'Settled' if done else 'Not settled'}: {reason}", file=sys.stderr)
+    print(f"settled={'true' if done else 'false'}")
+
+
 def main(argv):
     """Run one subcommand and return the exit status."""
     if argv[:1] == ["decide"]:
         run_decide(argv[1:])
+        return 0
+    if argv[:1] == ["settled"]:
+        run_settled(argv[1:])
         return 0
     parser = Parser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

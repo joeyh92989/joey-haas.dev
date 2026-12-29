@@ -783,15 +783,25 @@ jobs:
           base_branch: production
           api_key: ${{ secrets.NEON_API_KEY }}
 
+      # A merged migration is on the base before deploy.yml has run it on
+      # production, so a pass in that hour is rehearsed again next push.
+      - name: Has production had time to run the base's migrations?
+        id: settled
+        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false' && steps.inputs.outputs.hash != ''
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/rehearsal-inputs.py settled --base "origin/$BASE_REF" --seconds 3600 >> "$GITHUB_OUTPUT"
+
       # These stay last: they run only when every step above succeeded. Nothing
       # below may turn a passed rehearsal red.
       - name: Write the 'passed' marker
-        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false' && steps.inputs.outputs.hash != ''
+        if: steps.settled.outputs.settled == 'true'
         continue-on-error: true
         run: '[ -e .rehearsal-marker ] || [ -L .rehearsal-marker ] || : > .rehearsal-marker'
 
       - name: Save the 'passed' marker
-        if: steps.changed.outputs.migrations == 'true' && steps.decide.outputs.rehearse != 'false' && steps.inputs.outputs.hash != ''
+        if: steps.settled.outputs.settled == 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
