@@ -436,12 +436,14 @@ def summarise(
     with the most views (the latest on a tie), with the referrer that
     brought more than half of its visits, when one did.
 
-    With `fold_referrers_below`, every named host with fewer visitors than
+    With `fold_referrers_below`, every referrer name with fewer visitors than
     that leaves the referrer list before it is cut to `LIST_SIZE`, and
-    their visitors are summed into `referrers_other`. The public read uses
-    it so a host with a handful of visitors (someone's own blog, a company
-    intranet) is never named. Direct (`''`) never folds. Hosts the cap
-    cuts are not "other": they are simply not listed.
+    their visitors are summed into `referrers_other`. The minimum applies to
+    the name after any renaming (a domain's total across its subdomains), not
+    to a single host. The public read uses it so a name with a handful of
+    visitors (someone's own blog, a company intranet) is never shown. Direct
+    (`''`) never folds. Names the cap cuts are not "other": they are simply
+    not listed.
 
     `name_referrer`, when given, renames every named host as the rows are
     read, so hosts given one name are summed before the fold, the cap and the

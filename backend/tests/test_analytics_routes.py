@@ -477,6 +477,53 @@ async def test_site_stats_never_repeats_a_callers_subdomain(sessionmaker_for_tes
     assert admin["best_day"]["referrer"] == "made-up-words.github.com"
 
 
+async def test_site_stats_sums_a_domains_subdomains_before_the_minimum(
+    sessionmaker_for_test,
+):
+    """The minimum applies to the name shown, so two hosts each below it are
+    one row once their total reaches it."""
+    factory = sessionmaker_for_test
+    today = date(2026, 10, 20)
+    await _referred(factory, today, "made-up-one.github.com", 3)
+    await _referred(factory, today, "made-up-two.github.com", 2)
+    async with client_for(factory) as client:
+        response = await client.get("/api/public/site-stats")
+    assert "made-up" not in response.text
+    for summary in response.json().values():
+        assert summary["referrers"] == [{"value": "github.com", "count": 5}]
+        assert summary["referrers_other"] == 0
+
+
+async def test_site_stats_renames_referrers_from_rolled_up_days(
+    sessionmaker_for_test,
+):
+    """A day past the thirty-day range lives only in daily_stats, and "all"
+    names its referrers as it does raw ones."""
+    factory = sessionmaker_for_test
+    clock = Clock(datetime(2026, 12, 15, 12, tzinfo=UTC))
+    day = date(2026, 10, 25)
+    assert ANALYTICS_LIVE_SINCE <= day < clock().date() - timedelta(days=30)
+    async with factory() as session:
+        session.add_all(
+            DailyStat(day=day, dimension=dimension, value=value, views=6, visitors=6)
+            for dimension, value in (
+                ("total", ""),
+                ("referrer", "made-up-words.github.com"),
+            )
+        )
+        await session.commit()
+    async with client_for(factory, clock) as client:
+        response = await client.get("/api/public/site-stats")
+    async with client_for(factory, clock, signed_in=True) as client:
+        admin = (await client.get("/api/analytics?range=all")).json()
+    assert "made-up-words" not in response.text
+    public = response.json()
+    assert public["all"]["referrers"] == [{"value": "github.com", "count": 6}]
+    assert public["all"]["referrers_other"] == 0
+    assert public["thirty"]["referrers"] == []
+    assert admin["referrers"] == [{"value": "made-up-words.github.com", "count": 6}]
+
+
 async def test_site_stats_never_lists_a_private_item_page(sessionmaker_for_test):
     factory = sessionmaker_for_test
     today = date(2026, 10, 20)

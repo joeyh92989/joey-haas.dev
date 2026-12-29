@@ -60,9 +60,10 @@ from request_body import read_capped
 
 logger = logging.getLogger(__name__)
 
-# A referrer host with fewer visitors than this in the range is folded into
+# A referrer name with fewer visitors than this in the range is folded into
 # `referrers_other` on the public read: a handful of visitors can name a
-# person's own blog or a company's intranet host.
+# person's own blog or a company's intranet host. It applies to the name after
+# any renaming (a domain's total across its subdomains), not to a single host.
 PUBLIC_REFERRER_MIN = 5
 # The public body changes once a day (the rollup) and a little through the
 # day (today's raw rows); an hour of staleness is fine for a public page.
