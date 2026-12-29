@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | active | #1336 | #366 |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
@@ -52,6 +51,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | done | #1336 | #366 |
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
 | 2026-12-19 | [Check live Render routes against render.yaml (#1271)](2026-12-19-render-routes-diff-design.md) | plan | done | #1271 | #366 |
 | 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | done | #1200, #1201 | #366 |
