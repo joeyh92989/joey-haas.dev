@@ -51,6 +51,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | done | #1336 | #366 |
 | 2026-12-23 | [Public site stats never name a private list or a hidden Kitchen page (#1280)](2026-12-23-site-stats-private-paths-plan.md) | plan | done | #1280 | #366 |
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
 | 2026-12-19 | [Check live Render routes against render.yaml (#1271)](2026-12-19-render-routes-diff-design.md) | plan | done | #1271 | #366 |
