@@ -39,6 +39,12 @@ class H(http.server.BaseHTTPRequestHandler):
                 body = open(d + "/queue.body", "rb").read()
             except FileNotFoundError:
                 body = b'{"entries":[]}'
+        elif self.path == "/shelf/closet":
+            kind = "text/html"
+            try:
+                body = open(d + "/closet.body", "rb").read()
+            except FileNotFoundError:
+                body = b"<title>Joey Haas</title>"
         elif self.path == "/snapshot/status.json":
             kind = open(d + "/snap.type").read().strip()
             body = open(d + "/snap.body", "rb").read()
@@ -143,6 +149,16 @@ echo '{"entries":[{"title":"id","state":"up_next"}]}' >"$tmp/queue.body"
 run_smoke queuevalue
 expect queuevalue "$queue_pass" PASS
 rm -f "$tmp/queue.body"
+
+# 7. The closet sandbox's prerendered title (#1299): its own passes, the
+# shell's (no file, or no rewrite) fails.
+closet_line="GET /shelf/closet has its own prerendered title"
+echo '<title>Try the closet · My Shelf</title>' >"$tmp/closet.body"
+run_smoke closetown
+expect closetown "$closet_line" PASS
+rm -f "$tmp/closet.body"
+run_smoke closetshell
+expect closetshell "$closet_line" FAIL
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures assertion(s) failed"

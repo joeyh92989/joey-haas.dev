@@ -15,6 +15,8 @@
 //    ADMIN_QUERY_GZIP_BUDGET (about 9.2 KB gzip measured, 8,925 + 249 bytes;
 //    budget 12 KB, 12,288 bytes; 5.108.7, #1076).
 //    No chunk carrying the markers fails too: the guard would be blind.
+// 6. The entry must not carry the closet sandbox's answers (#1299), found by
+//    piece names (SANDBOX_MARKERS); a marker no chunk carries fails too.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -88,11 +90,55 @@ export function findThreeMarkers(text) {
 }
 
 /**
+ * Piece names only content/closet-sandbox.json carries (#1299), and that
+ * survive minification: the closet sandbox's recorded answers (about 140 KB)
+ * belong to its lazy chunk alone. A renamed piece fails the guard rather than
+ * blinding it.
+ */
+export const SANDBOX_MARKERS = [
+  'Comet tee',
+  'Merino turtleneck',
+  'Wide wool trousers',
+]
+
+/**
+ * The problems with where the sandbox answers were built (#1299): the entry
+ * chunk or another public route chunk carrying a marker, itself or through a
+ * static import, or a marker no chunk carries (a blind guard). `files` are the built chunk names,
+ * `read(file)` a chunk's text (null when absent). Empty when all is well.
+ */
+export function sandboxProblems(entry, files, read) {
+  const problems = markerLeaks(entry, read, SANDBOX_MARKERS).map(
+    ({ marker, file }) =>
+      `the entry chunk carries the closet sandbox answers ("${marker}" in ${file}): only the lazy ClosetSandbox page may import content/closet-sandbox.json (#1299)`,
+  )
+  for (const file of files) {
+    const name = chunkName(file)
+    if (name === 'ClosetSandbox' || !PUBLIC_CHUNKS.includes(name)) continue
+    // The entry's own leak is reported above, once.
+    const leak = markerLeaks(file, read, SANDBOX_MARKERS).find(
+      (l) => l.file !== entry,
+    )
+    if (leak)
+      problems.push(
+        `${file} carries the closet sandbox answers ("${leak.marker}" in ${leak.file}): only the ClosetSandbox chunk may (#1299)`,
+      )
+  }
+  for (const marker of SANDBOX_MARKERS)
+    if (!files.some((file) => read(file)?.includes(marker)))
+      problems.push(
+        `no chunk carries "${marker}": the closet sandbox guard is blind. Check SANDBOX_MARKERS against content/closet-sandbox.json (#1299)`,
+      )
+  return problems
+}
+
+/**
  * Public route chunks, by the name Vite gives them (`Item-<hash>.js`): every
  * lazy page in App.jsx that is not an admin page (#877). The test reads
  * App.jsx and fails when a lazy public page is missing here.
  */
 export const PUBLIC_CHUNKS = [
+  'ClosetSandbox',
   'ComicIssue',
   'ComicVolume',
   'Comics',
@@ -279,6 +325,23 @@ function checkQueryBudget(dist) {
   )
 }
 
+function checkSandbox(dist, entryPath) {
+  const assets = join(dist, 'assets')
+  const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
+  const read = (f) =>
+    existsSync(join(assets, f)) ? readFileSync(join(assets, f), 'utf8') : null
+  const problems = sandboxProblems(
+    entryPath.replace(/^\/assets\//, ''),
+    files,
+    read,
+  )
+  if (problems.length > 0) {
+    console.error(problems.join('\n'))
+    process.exit(1)
+  }
+  console.log('closet sandbox answers: in no other public chunk')
+}
+
 function checkPublicChunks(dist, entryPath) {
   const assets = join(dist, 'assets')
   const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
@@ -352,6 +415,7 @@ function main(dist) {
     `${path}: no tailwind-merge, no three.js, no changelog, no full spine copy`,
   )
   checkPublicChunks(dist, path)
+  checkSandbox(dist, path)
   checkQueryBudget(dist)
 }
 
