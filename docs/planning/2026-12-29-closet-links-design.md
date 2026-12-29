@@ -1,6 +1,7 @@
 ---
 type: design
-status: planned
+status: done
+pr: 1355
 issue: 1300
 epic: 1289
 kind: UI / UX (two links on public pages, static copy only)
@@ -28,11 +29,11 @@ Second opinion: not run (low-risk)
 
 ## Tasks
 
-- [ ] Copy from the `writer` agent, checked against the page.
-- [ ] Failing tests in `projects.test.js`, `HowItWorks.test.jsx` (and `Projects.test.jsx` for the rendering),
+- [x] Copy from the `writer` agent, checked against the page.
+- [x] Failing tests in `projects.test.js`, `HowItWorks.test.jsx` (and `Projects.test.jsx` for the rendering),
       then the two changes (Sonnet implementer).
-- [ ] Targeted tests, lint, format, build, entry-chunk check, screenshots at 390 px and desktop.
-- [ ] Projects visual baselines from `update-visual-baselines.yml` on this branch.
+- [x] Targeted tests, lint, format, build, entry-chunk check, screenshots at 390 px and desktop.
+- [x] Projects visual baselines from `update-visual-baselines.yml` on this branch.
 
 ## Ship notes
 
