@@ -1,10 +1,12 @@
 // Filled Closet API answers for the browser tests (#535). The admin suite's
 // database has no garments, so the filled states are routed here, in the
 // page, over the signed-in session. The shapes are the ones the unit tests
-// use. Nothing is written: a PATCH, POST or DELETE answers with the body,
-// except Today's feedback and re-plan (#552), Wore this and its undo (#562,
-// #1332) and the profile (#1333), which answer as the API does and are
-// stateful per `mockCloset` call.
+// use. Nothing is written: most PATCH, POST and DELETE calls answer with the
+// body. Today's feedback and re-plan (#552), Wore this and its undo (#562,
+// #1332) and the profile (#1333) are stateful per `mockCloset` call, and their
+// shapes and success/404 status codes follow the API. Their input validation
+// (422/409) is not mocked, nor is a past day's Week marking or `moved`. The
+// Week edits follow the server's rules (see `weekServer`).
 
 import { NO_PHOTO, READ } from '../src/testing/fitCheckFixture.js'
 import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
@@ -954,13 +956,14 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     }
     if (pathname === '/api/closet/wore' && request.method() === 'POST') {
       // A second Wore this for a day replaces the first.
-      const { day = today, ...body } = request.postDataJSON()
+      const { day: posted, ...body } = request.postDataJSON()
+      const day = posted ?? today
       history.set(day, { day, ...body, editable: true })
       const outfit = { id: `o${nextOutfit++}`, ...body }
       if (day === today) worn = outfit
       return route.fulfill({
         status: 201,
-        json: { worn: day === today ? outfit : worn, moved: [] },
+        json: { worn: outfit, moved: [] },
       })
     }
     if (/\/wore\/[\d-]+$/.test(pathname) && request.method() === 'DELETE') {

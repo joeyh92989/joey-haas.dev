@@ -708,7 +708,15 @@ test('History: a missed day does not mark today worn', async ({ page }) => {
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('button', { name: /^Top/ }).click()
   await sheet.getByRole('button', { name: /^Navy oxford/ }).click()
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/wore'),
+  )
   await sheet.getByRole('button', { name: 'Record as worn' }).click()
+  const response = await answered
+  // The answer is the posted day's outfit, whichever day that is.
+  expect((await response.json()).worn?.garments).toEqual(
+    response.request().postDataJSON().garments,
+  )
   await expect(sheet).toBeHidden()
   await open(page, '/admin/closet/week', WIDTHS[2])
   await expect(page.getByRole('button', { name: 'Wore this' })).toHaveCount(1)
