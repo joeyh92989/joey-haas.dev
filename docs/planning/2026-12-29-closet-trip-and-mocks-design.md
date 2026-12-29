@@ -11,15 +11,15 @@ mode: auto
 ## Problem
 
 Five findings from a Gemini review (2026-12-27). Their suggested fixes were unverified, and
-reading the code already disputes two of the claims.
+checking them in code and tests disproved one claim and parts of two others.
 
-| Issue | Claim | Reading of the code (each to be proven by a test) |
+| Issue | Claim | Result |
 |---|---|---|
-| #1331 | A trip id change crashes a tick and keeps the old trip on screen | True: the `[id]` effect clears refs and leaves state |
+| #1331 | A trip id change crashes a tick and keeps the old trip on screen | False on the real route: `App.jsx` mounts the page with `key={id}`, and `AdminLayout` keys its error boundary by pathname. It reproduces only when the page is mounted without both |
 | #1332 | The `wore` mocks do not match the API | True |
-| #1333 | `PROFILE` omits fields; the PATCH echo throws a `TypeError` | Omission true. `TypeError` false: `profileBody` sends the whole form, so `weekly_occasions` and `weekly_bike` are in the echo. The echo still drops `occasions` and an unchanged `rank_images` |
+| #1333 | `PROFILE` omits fields; the PATCH echo throws a `TypeError` | Omission true. `TypeError` false: the page sends the whole form. The echo's real fault was dropping an unchanged `rank_images`, so the box read unchecked |
 | #1334 | Trip tabs lack keyboard support | True |
-| #1335 | Bike and photo-ranking checkboxes lack 44px on a phone | Bike false: `PROFILE_DAY` already sets `max-[700px]:[&_label]:min-h-11`. Photo-ranking true |
+| #1335 | Bike and photo-ranking checkboxes lack 44px on a phone | Bike false: `PROFILE_DAY` already gives 44px. Photo-ranking true (26px) |
 
 ## Scope
 
@@ -29,13 +29,15 @@ echoes.
 
 ## Decisions and tradeoffs (my call)
 
-- #1331: `AdminClosetTrip` reads the id and renders a child with `key={id}`. A new id is a new
-  instance, so no state or ref can carry over. The `epoch` counter and the reset effect become
-  dead and are removed. Queued writes of the old trip still go out, to the old id.
+- #1331: no app change. A keyed child was written and then reverted as a second key on the
+  same id. One test through the real route table guards the behaviour; it fails only if both
+  existing keys go.
 - #1334: use the design system's `Tabs` (`components/ui/tabs.jsx`, Base UI), which
   `docs/design-system.md` names for sections of one page. The look changes from chips to
   underline tabs. Selection follows focus (`activateOnFocus`) is **not** set: the design system
-  says Enter or Space selects.
+  says Enter or Space selects. Two overrides: the focus ring sits outside the tab, as on every
+  other closet control (the shared look draws it inside), and the panel keeps the page's text
+  size.
 - #1332, #1333: the mock copies `WoreOut`, the 201 and 204 status codes, the 404 for undoing a
   day with nothing worn, and `ProfileOut` with a PATCH merged onto a per-page profile.
 - #1335: fix only the photo-ranking label, with `tap-phone` and layout classes scoped to 700px
@@ -47,13 +49,12 @@ Second opinion: not run (low-risk).
 
 Each task is test first: write the test, watch it fail for the stated reason, then fix.
 
-1. **Trip id change (#1331).** Files: `src/pages/AdminClosetTrip.jsx` and its test. Tests: two
-   trips, navigate between them with the second read held; the first trip's name and checkboxes
-   are gone. Navigate to a malformed id; "No such trip" shows. A tick queued on the first trip
-   does not draw on the second.
+1. **Trip id change (#1331).** File: `src/pages/AdminClosetTrip.test.jsx`. Through the real
+   `App` routes, a new id with its read held drops the first trip's heading, and a malformed id
+   shows "No such trip".
 2. **Trip tabs (#1334).** Same files. Tests: only the selected tab is in the Tab order;
    ArrowRight, ArrowLeft, Home and End move focus; Enter selects; the panel is focusable and
-   shows a focus ring class.
+   shows a focus ring class. The browser suite measures the ring.
 3. **Mocks (#1332, #1333).** Files: `e2e/closet-mocks.js`, `e2e/admin-closet.spec.js`. Tests:
    Wore this on Today shows the worn state; undo from History answers 204; a profile Save keeps
    the photo-ranking box as it was. Run the closet specs before and after.
