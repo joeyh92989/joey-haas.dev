@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CLOSET_SANDBOX_PATH } from './closetSandbox.js'
 import { intake } from './intake.js'
 import { projects } from './projects.js'
 
@@ -15,7 +16,7 @@ describe('projects', () => {
   it('links the closet page from the My Shelf card', () => {
     expect(projects[0].closet).toEqual({
       text: 'The closet is my own tool that picks what I wear, based on the weather, the occasion and whether I’m biking. The demo’s clothes are invented.',
-      to: '/shelf/closet',
+      to: CLOSET_SANDBOX_PATH,
       label: 'Try the closet',
     })
     expect(projects[1].closet).toBeUndefined()

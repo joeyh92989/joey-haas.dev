@@ -1,4 +1,3 @@
-import { CLOSET_SANDBOX_PATH } from './closetSandbox.js'
 import { profile } from './profile.js'
 import { intake } from './intake.js'
 import { spineMeta as spine } from './spineMeta.js'
@@ -46,7 +45,7 @@ export const projects = [
     ],
     closet: {
       text: 'The closet is my own tool that picks what I wear, based on the weather, the occasion and whether I’m biking. The demo’s clothes are invented.',
-      to: CLOSET_SANDBOX_PATH,
+      to: '/shelf/closet',
       label: 'Try the closet',
     },
     tech: ['React', 'FastAPI', 'Postgres', 'Gemini', 'IGDB', 'GitHub Actions'],
