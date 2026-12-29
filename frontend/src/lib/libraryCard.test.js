@@ -562,11 +562,14 @@ describe('drawBandCard with three bands', () => {
     const panel = textCalls(ctx).filter((c) => /^(W|x)/.test(c[1]))
     expect(panel.length).toBeGreaterThan(0)
     expect(panel.some((c) => c[1].endsWith('…'))).toBe(true)
-    for (const [, text, , y] of panel) {
-      expect(measure(text)).toBeLessThanOrEqual(162)
+    // A 162 x 216 tile with round(162 / 12) = 14px of padding on every side.
+    const pad = 14
+    for (const [, text, x, y] of panel) {
       const top = 356 + Math.floor((y - 280) / (940 / 3)) * (940 / 3)
-      expect(y).toBeGreaterThan(top)
-      expect(y).toBeLessThan(top + 216)
+      expect(x).toBe(540)
+      expect(measure(text)).toBeLessThanOrEqual(162 - pad * 2)
+      expect(y).toBeGreaterThan(top + pad)
+      expect(y).toBeLessThan(top + 216 - pad)
     }
   })
 })

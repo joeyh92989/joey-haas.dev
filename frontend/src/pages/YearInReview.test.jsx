@@ -750,3 +750,13 @@ describe('YearInReview Save card with comics', () => {
     expect(screen.queryByRole('button', { name: 'Save card' })).toBeNull()
   })
 })
+
+describe('YearInReview Save card while items load', () => {
+  it('offers no Save card while items are pending, though comics settled', async () => {
+    snapshot.comics = comicsBody()
+    answer.value = { data: null, live: false, failed: false }
+    await renderAt('/shelf/year/2026')
+    expect(snapshot.read).toHaveBeenCalledWith('comics')
+    expect(screen.queryByRole('button', { name: 'Save card' })).toBeNull()
+  })
+})

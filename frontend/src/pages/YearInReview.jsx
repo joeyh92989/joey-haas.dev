@@ -515,8 +515,8 @@ export default function YearInReview() {
         title={`${year} in review`}
         className="mt-5 [&_h1]:[overflow-wrap:anywhere]"
         actions={
-          // Waits for the comics read, so a card never leaves them out.
-          comicsBody !== undefined &&
+          // Waits for both reads, so a card never leaves a type out.
+          ready &&
           (hasGames || hasComics) && (
             <SaveCardButton
               fileName={libraryCard.yearFile(year)}
