@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -299,6 +299,7 @@ describe('CoverWall Undo and focus', () => {
     expect(onMark).toHaveBeenNthCalledWith(2, 3, 'missing', {
       skip: true,
       restore: null,
+      dates: { read_on: null, restore: [] },
     })
   })
 
@@ -319,6 +320,7 @@ describe('CoverWall Undo and focus', () => {
     expect(onMark).toHaveBeenLastCalledWith(2, 'missing', {
       skip: false,
       restore: { owned_format: 'none' },
+      dates: { read_on: null, restore: [] },
     })
   })
 
@@ -363,4 +365,207 @@ describe('CoverWall Undo and focus', () => {
     owner()
     expect(screen.getByText(/The number opens the issue/)).toBeVisible()
   })
+})
+
+describe('CoverWall read dates (#1301)', () => {
+  const rows = issuesTo(4).map((row, i) => ({
+    ...row,
+    owned: i === 0,
+    read: false,
+  }))
+  const tapName = { name: 'Saga #1, Owned. Mark read' }
+
+  function owner(onMark) {
+    show(
+      { series_title: 'Saga', issues: rows, editions: [] },
+      detail({ owned_text: '', released: 4 }),
+      { onMark, skipped: new Set() },
+    )
+    return userEvent.setup()
+  }
+
+  it('offers Read earlier only when the mark saved a date', async () => {
+    const user = owner(vi.fn(async () => ({ dated: [] })))
+    await user.click(screen.getByRole('button', tapName))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  it('Read earlier re-posts the mark with no date, keeps Undo and focuses it', async () => {
+    const onMark = vi.fn(async () => ({ dated: [1], cleared: [] }))
+    const user = owner(onMark)
+    await user.click(screen.getByRole('button', tapName))
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    expect(onMark).toHaveBeenLastCalledWith(1, 'read', {
+      dates: { read_on: null, restore: [{ number: 1, read_on: null }] },
+    })
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Saga #1 marked read.')
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus()
+  })
+
+  it('Undo hands back every date the mark cleared', async () => {
+    const cleared = [{ number: 1, read_on: '2026-01-02' }]
+    const onMark = vi.fn(async () => ({ dated: [], cleared }))
+    const user = owner(onMark)
+    await user.click(screen.getByRole('button', tapName))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(onMark.mock.calls[1][2].dates).toEqual({
+      read_on: null,
+      restore: cleared,
+    })
+  })
+
+  it('disables the line’s buttons while a write is out, and shows a refusal', async () => {
+    let refuse
+    const onMark = vi.fn(async (n, state, undo) => {
+      if (!undo.dates) return { dated: [1] }
+      await new Promise((resolve, reject) => {
+        refuse = () => reject(new Error('A read date cannot be after today'))
+      })
+    })
+    const user = owner(onMark)
+    await user.click(screen.getByRole('button', tapName))
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Read earlier' })).toBeDisabled()
+    refuse()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A read date cannot be after today',
+    )
+  })
+})
+
+describe('CoverWall failed writes and races (#1301)', () => {
+  const rows = issuesTo(4).map((row) => ({
+    ...row,
+    owned: false,
+    read: false,
+  }))
+  const cover = (n) =>
+    screen.getByRole('button', { name: new RegExp(`^Saga #${n},`) })
+
+  function owner(onMark) {
+    show(
+      { series_title: 'Saga', issues: rows, editions: [] },
+      detail({ owned_text: '', released: 4 }),
+      { onMark, skipped: new Set() },
+    )
+    return userEvent.setup()
+  }
+
+  /** `onMark` that answers only when the test says so, in any order. */
+  function held() {
+    const calls = []
+    const onMark = vi.fn(
+      () =>
+        new Promise((resolve, reject) => {
+          calls.push({ resolve, reject })
+        }),
+    )
+    const answer = (i, body = {}) => act(async () => calls[i].resolve(body))
+    const refuse = (i, message) =>
+      act(async () => calls[i].reject(new Error(message)))
+    return { onMark, answer, refuse }
+  }
+
+  it('ignores a tap on a cover whose own write is still out', async () => {
+    const { onMark, answer } = held()
+    owner(onMark)
+    const button = cover(2)
+    button.focus()
+    // Twice in one tick: no render in between.
+    act(() => {
+      fireEvent.click(button)
+      fireEvent.click(button)
+    })
+    expect(onMark).toHaveBeenCalledTimes(1)
+    expect(cover(2)).toHaveAttribute('aria-disabled', 'true')
+    expect(cover(2)).toBeEnabled()
+    expect(cover(2)).toHaveFocus()
+    fireEvent.click(cover(2))
+    expect(onMark).toHaveBeenCalledTimes(1)
+    // Another cover is still live.
+    expect(cover(3)).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(cover(3))
+    expect(onMark).toHaveBeenCalledTimes(2)
+    await answer(0)
+    expect(cover(2)).not.toHaveAttribute('aria-disabled')
+    expect(cover(3)).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('ignores a tap on a cover while its Read earlier is out', async () => {
+    const { onMark, answer } = held()
+    const user = owner(onMark)
+    await user.click(cover(2))
+    await answer(0, { dated: [2] })
+    await user.click(screen.getByRole('button', { name: 'Read earlier' }))
+    await user.click(cover(2))
+    expect(onMark).toHaveBeenCalledTimes(2)
+    await answer(1)
+    await user.click(cover(2))
+    expect(onMark).toHaveBeenCalledTimes(3)
+  })
+
+  it('lets only the newest write set the line', async () => {
+    const { onMark, answer } = held()
+    const user = owner(onMark)
+    await user.click(cover(2))
+    await user.click(cover(3))
+    await answer(1)
+    await answer(0, { dated: [2] })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saga #3 marked owned.',
+    )
+    expect(screen.queryByRole('button', { name: 'Read earlier' })).toBeNull()
+  })
+
+  it.each([
+    ['before', [0, 1]],
+    ['after', [1, 0]],
+  ])(
+    'offers the first tap’s Undo when its answer lands %s a newer tap is refused',
+    async (_, order) => {
+      const { onMark, answer, refuse } = held()
+      const user = owner(onMark)
+      const cleared = [{ number: 2, read_on: '2026-01-02' }]
+      await user.click(cover(2))
+      await user.click(cover(3))
+      for (const i of order) {
+        if (i === 0) await answer(0, { dated: [], cleared })
+        else await refuse(1, 'That save was refused')
+      }
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Saga #2 marked owned.',
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'That save was refused',
+      )
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(onMark).toHaveBeenLastCalledWith(2, 'missing', {
+        skip: false,
+        restore: null,
+        dates: { read_on: null, restore: cleared },
+      })
+    },
+  )
+
+  it.each(['Undo', 'Read earlier'])(
+    'keeps both buttons when %s fails, and a retry sends the same',
+    async (name) => {
+      const onMark = vi.fn(async () => ({ dated: [2], cleared: [] }))
+      const user = owner(onMark)
+      await user.click(cover(2))
+      onMark.mockRejectedValueOnce(new Error('That save was refused'))
+      await user.click(screen.getByRole('button', { name }))
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'That save was refused',
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Read earlier' })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name }))
+      expect(onMark.mock.calls[2]).toEqual(onMark.mock.calls[1])
+      expect(screen.queryByRole('alert')).toBeNull()
+    },
+  )
 })

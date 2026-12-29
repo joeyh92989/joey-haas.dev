@@ -16,7 +16,7 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from collections.abc import Set as AbstractSet
 from dataclasses import asdict, dataclass
 from dataclasses import field as dc_field
@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -56,11 +56,13 @@ from comics.schemas import (
     ComicStateOut,
     ContentsParseIn,
     ContentsParseOut,
+    IssueDateIn,
     IssueHitOut,
     IssuesSyncOut,
     MarkOut,
     MetronProposalOut,
     PullListOut,
+    ReadOn,
     RefreshAllOut,
     TagsGenerateOut,
     UnfollowRemovedOut,
@@ -89,6 +91,7 @@ from comics.store import (
     sync_marks,
 )
 from core.auth import require_admin
+from core.clocks import owner_today
 from core.deps import get_session, get_session_factory, require_lock, state_of
 from core.item_helpers import _apply_detail, _copy_fields, _http_error_for
 from db import release_transaction, scalar_count
@@ -182,10 +185,24 @@ async def got_issues(
 
 
 class MarkBody(BaseModel):
+    # A misspelt `read_on` would otherwise date the issue today.
+    model_config = ConfigDict(extra="forbid")
+
     state: Literal[*MARK_STATES]  # pyright: ignore[reportInvalidTypeForm]
     # Through this number, for a whole book at once (the edition page's Read
     # to the end): every issue from the path's number to it gets the state.
     to: Annotated[int, Field(ge=1, le=MAX_ISSUE)] | None = None
+    # The day newly read issues take: left out means today, empty none.
+    read_on: ReadOn = None
+    # Undo: the dates an earlier mark returned in `cleared`.
+    restore: list[IssueDateIn] = Field(
+        default_factory=list[IssueDateIn], max_length=MAX_ISSUE
+    )
+
+
+def _refuse_future(today: date, days: Iterable[date | None]) -> None:
+    if any(day is not None and day > today for day in days):
+        raise HTTPException(status_code=422, detail="A read date cannot be after today")
 
 
 def _state(item: Item, run: dict) -> dict:
@@ -681,8 +698,12 @@ async def mark(
     """Sets one book to missing, owned or read: the one write behind every
     tap on a cover (the series page, the issue page, the admin page). The
     marks on the issue rows are the record; the range text and `read_to`
-    are kept in step from them. Undo posts the previous state back."""
+    are kept in step from them. Undo posts the previous state back, with no
+    date and the cleared ones as `restore`."""
+    today = owner_today()
+    _refuse_future(today, [body.read_on, *(r.read_on for r in body.restore)])
     item = await _comic(session, item_id)
+    skipped_before = expand(parse_ranges(item.issues_skipped))
     held = held_ranges(await load_holds(session, item.id))
     reads = set(
         await session.scalars(
@@ -719,7 +740,14 @@ async def mark(
         await apply_status(session, item, ItemStatus.BACKLOG, _today())
     for field, value in _copy_fields(body_fields, item, held=held).items():
         setattr(item, field, value)
-    await sync_marks(session, item, reads=set(change.reads))
+    result = await sync_marks(
+        session,
+        item,
+        reads=set(change.reads),
+        new_read_on=body.read_on if "read_on" in body.model_fields_set else today,
+        restore={r.number: r.read_on for r in body.restore},
+    )
+    unskipped = skipped_before - expand(parse_ranges(item.issues_skipped))
     await session.commit()
     await session.refresh(item)
     after = {
@@ -732,6 +760,13 @@ async def mark(
         "number": number,
         "state": body.state,
         "previous": {k: v for k, v in before.items() if after[k] != v} or None,
+        "cleared": [
+            {"number": n, "read_on": on} for n, on in sorted(result.cleared.items())
+        ],
+        "dated": list(result.dated),
+        "newly_read": list(result.newly_read),
+        "newly_owned": list(result.newly_owned),
+        "unskipped": sorted(unskipped),
     }
 
 
@@ -1243,42 +1278,112 @@ async def mark_volume(
     reloads. The marks follow (#326): every row the volume's linked
     collects touch is re-synced, its own title and any other series it
     links into, and a volume marked read marks those issues read (unread
-    takes them back, unless another read volume still covers them)."""
-    changes = body.model_dump(exclude_none=True)
+    takes them back, unless another read volume still covers them).
+
+    A book that becomes read is dated; a book already read keeps its own
+    date. The issues it covers that this press reads take its date (none if
+    it has none), never another book's. The answer names what was dated, cleared and
+    newly read or unread, for `restore` to put back."""
+    changes = body.model_dump(exclude_none=True, include={"owned", "read"})
     if not changes:
         raise HTTPException(status_code=422, detail="Send owned or read")
+    today = owner_today()
+    sent = "read_on" in body.model_fields_set
+    restore = body.restore
+    restores_book = restore is not None and "read_on" in restore.model_fields_set
+    restore_issues = restore.issues if restore else []
+    unread = restore.unread if restore else None
+    reread = restore.reread if restore else None
+    exact = unread is not None or reread is not None
+    _refuse_future(
+        today,
+        [
+            body.read_on,
+            restore.read_on if restore else None,
+            *(r.read_on for r in restore_issues),
+        ],
+    )
     # Items first, in id order, then the volume, re-checked after the
     # locks (409 when it moved or was relinked meanwhile).
     volume, locked = await _lock_volume(session, volume_id)
     items = list(locked.values())
     read_changed = "read" in changes and changes["read"] != volume.read
+    was_read, date_before = volume.read, volume.read_on
     for field, value in changes.items():
         setattr(volume, field, value)
+    if volume.read and not was_read:
+        if restore is not None and restores_book:
+            volume.read_on = restore.read_on
+        else:
+            volume.read_on = body.read_on if sent else today
+    elif (
+        volume.read
+        and restore is not None
+        and restores_book
+        # An already read book: fill a missing date or clear one, no more.
+        and (restore.read_on is None or volume.read_on is None)
+    ):
+        volume.read_on = restore.read_on
     await session.flush()
-    for item in items:
+    cleared: list[dict] = []
+    dated: list[dict] = []
+    newly_read: list[dict] = []
+    newly_unread: list[dict] = []
+    # Numbers are per title, so what each sync did is collected per title.
+    for item in sorted(items, key=lambda i: str(i.id)):
+        dates: dict[str, Any] = {
+            "restore": {
+                r.number: r.read_on for r in restore_issues if r.item_id == item.id
+            }
+        }
+        # Sent empty (Undo, "Read earlier"): no new date at all.
+        no_date = sent and body.read_on is None
+        if no_date:
+            dates["new_read_on"] = None
         holds = await load_holds(session, item.id)
         mine = next((h for h in holds if h.volume_id == volume.id), None)
-        if read_changed and mine is not None:
-            covered = expand(mine.ranges)
-            reads = set(
-                await session.scalars(
-                    select(ComicIssue.number).where(
-                        ComicIssue.item_id == item.id,
-                        ComicIssue.read.is_(True),
-                    )
+        covered = expand(mine.ranges) if mine else set[int]()
+        read_now = set(
+            await session.scalars(
+                select(ComicIssue.number).where(
+                    ComicIssue.item_id == item.id,
+                    ComicIssue.read.is_(True),
                 )
             )
-            if volume.read and volume.owned:
+        )
+        if volume.read and not no_date:
+            # What this book covers and is not yet read takes its date;
+            # anything else newly read keeps to the book covering it.
+            for number in covered - read_now:
+                dates["restore"].setdefault(number, volume.read_on)
+        if exact or (read_changed and mine is not None):
+            reads = set(read_now)
+            if exact:
+                # An undo names the marks itself; nothing is derived.
+                reads -= {r.number for r in unread or [] if r.item_id == item.id}
+                reads |= {r.number for r in reread or [] if r.item_id == item.id}
+            elif volume.read and volume.owned:
                 reads |= covered
             elif not volume.read:
                 # Only what nothing else still reads: a single of its own,
                 # or another owned volume that is read.
                 keep = expand(parse_ranges(item.issues_owned)) | volume_reads(holds)
                 reads -= covered - keep
-            result = await sync_marks(session, item, reads=reads)
+            result = await sync_marks(session, item, reads=reads, **dates)
         else:
-            result = await sync_marks(session, item)
+            result = await sync_marks(session, item, **dates)
         await _follow_read_to(session, item, result)
+        cleared += [
+            {"item_id": str(item.id), "number": n, "read_on": on}
+            for n, on in sorted(result.cleared.items())
+        ]
+        dated += [{"item_id": str(item.id), "number": n} for n in result.dated]
+        newly_read += [
+            {"item_id": str(item.id), "number": n} for n in result.newly_read
+        ]
+        newly_unread += [
+            {"item_id": str(item.id), "number": n} for n in result.newly_unread
+        ]
     own = next((i for i in items if i.id == volume.item_id), None)
     run = None
     if own is not None:
@@ -1296,6 +1401,17 @@ async def mark_volume(
         "read": volume.read,
         "comic_run": run,
         "touched": [str(i.id) for i in items],
+        "read_on": volume.read_on,
+        "cleared": {
+            "read_on": date_before if volume.read_on is None else None,
+            "issues": cleared,
+        },
+        "dated": {
+            "book": date_before is None and volume.read_on is not None,
+            "issues": dated,
+        },
+        "newly_read": newly_read,
+        "newly_unread": newly_unread,
     }
 
 

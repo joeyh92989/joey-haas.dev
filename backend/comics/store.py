@@ -8,7 +8,9 @@ for titles and writes `comic_issues` marks. The rules these feed on live in
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
+from enum import Enum
 from typing import Any, TypeVar
 
 from sqlalchemy import func, or_, select
@@ -24,6 +26,7 @@ from comics.domain import (
     held_ranges,
     mark_plan,
     merge,
+    read_dates,
     row_run,
     volume_counts,
     volume_reads,
@@ -34,6 +37,12 @@ _ItemId = TypeVar("_ItemId")
 
 # Rows per stub INSERT in sync_marks (5 binds each, far under asyncpg's 32767).
 INSERT_CHUNK = 1000
+
+
+class _LeftOut(Enum):
+    """`new_read_on` not passed, which is not the same as passing None."""
+
+    LEFT_OUT = 0
 
 
 async def issues_read_many(
@@ -117,6 +126,7 @@ async def load_holds_many(
                     kind=volume.kind,
                     kind_raw=volume.kind_raw,
                     cover_url=volume.cover_url,
+                    read_on=volume.read_on,
                 )
             )
     return out
@@ -134,9 +144,12 @@ async def sync_marks(
     *,
     from_read_to: bool = False,
     reads: set[int] | None = None,
+    new_read_on: date | _LeftOut | None = _LeftOut.LEFT_OUT,
+    restore: Mapping[int, date | None] | None = None,
 ) -> MarksResult:
     """Sets the marks on a comic's issue rows from its ranges, its owned
-    volumes and read_to: the one writer of `comic_issues.owned/read/skipped`.
+    volumes and read_to: the one writer of `comic_issues.owned/read/skipped`
+    and `read_on`.
 
     Volumes are the source of what a book holds (#326): the owned volumes'
     linked collects ranges count as held, and a volume marked read marks its
@@ -156,14 +169,25 @@ async def sync_marks(
     commits: every comic write path calls it in its own transaction. Raises
     RangeError on malformed stored ranges. A row that is not a comic has its
     marks cleared and its stubs removed.
+
+    Read dates (#1301): an issue that becomes read here takes `new_read_on`
+    (None for no date); left out, the date of a read, owned volume covering
+    it, the earliest first, else none. An issue already read keeps its date.
+    `restore` is `{number: date | None}` for issues read after this write: it
+    wins for a newly read one, and on an already read one may only set a
+    missing date or clear one, never replace it. A cleared mark or a deleted
+    stub loses its date. No clock is read here: the day is the caller's.
     """
     # A row that is not (or is no longer) a comic holds no marks: an empty
     # plan clears its rows and removes its stubs.
     await session.flush()  # the item has its id, and its ranges are written
+    restore = restore or {}
     volume_read: set[int] = set()
+    book_dates: dict[int, date] = {}
     if item.type == ItemType.COMIC:
         holds = await load_holds(session, item.id)
         volume_read = volume_reads(holds)
+        book_dates = read_dates(holds)
         plan = mark_plan(
             item.issues_owned,
             item.issues_skipped,
@@ -182,6 +206,11 @@ async def sync_marks(
             for n, m in plan.items()
         }
     added = 0
+    # Stubs this call inserted: they were neither owned nor read before it.
+    new_read: set[int] = set()
+    new_owned: set[int] = set()
+    # Read before this write and not after it, deleted stubs included.
+    new_unread: set[int] = set()
     if plan:
         # In chunks: one multi-row INSERT of a big range (a hand-typed
         # #1-9999) would pass asyncpg's 32767 bind-parameter limit.
@@ -202,9 +231,14 @@ async def sync_marks(
                     ]
                 )
                 .on_conflict_do_nothing(index_elements=["item_id", "number"])
-                .returning(ComicIssue.number)
+                .returning(ComicIssue.number, ComicIssue.owned, ComicIssue.read)
             )
-            added += len(inserted.all())
+            for number, owned, read in inserted:
+                added += 1
+                if owned:
+                    new_owned.add(number)
+                if read:
+                    new_read.add(number)
     rows = await session.scalars(
         select(ComicIssue)
         .where(ComicIssue.item_id == item.id)
@@ -212,10 +246,16 @@ async def sync_marks(
         .execution_options(populate_existing=True)
     )
     changed = removed = 0
+    cleared: dict[int, date] = {}
+    dated: list[int] = []
     for row in rows:
         want = plan.get(row.number)
         if want is None and row.cv_id is None:
             # Our own stub with nothing left to mark: never a Comic Vine row.
+            if row.read_on is not None:
+                cleared[row.number] = row.read_on
+            if row.read:
+                new_unread.add(row.number)
             await session.delete(row)
             removed += 1
             continue
@@ -224,11 +264,46 @@ async def sync_marks(
             want = Marks(want.owned, want.owned and row.number in reads, want.skipped)
         elif not from_read_to and want.owned and row.owned:
             want = Marks(True, row.read or row.number in volume_read, False)
+        if want.owned and not row.owned:
+            new_owned.add(row.number)
+        if want.read and not row.read:
+            new_read.add(row.number)
+        if row.read and not want.read:
+            new_unread.add(row.number)
+        before = row.read_on
+        after = before
+        if not want.read:
+            after = None
+        elif row.number in new_read:
+            if row.number in restore:
+                after = restore[row.number]
+            elif isinstance(new_read_on, _LeftOut):
+                after = book_dates.get(row.number)
+            else:
+                after = new_read_on
+        elif row.number in restore and (before is None or restore[row.number] is None):
+            after = restore[row.number]
+        if after != before:
+            row.read_on = after
+            if before is None:
+                dated.append(row.number)
+            elif after is None:
+                cleared[row.number] = before
         if (row.owned, row.read, row.skipped) != (want.owned, want.read, want.skipped):
             row.owned, row.read, row.skipped = want.owned, want.read, want.skipped
             changed += 1
     await session.flush()
-    return MarksResult(len(plan), added, changed, removed)
+    return MarksResult(
+        len(plan),
+        added,
+        changed,
+        removed,
+        cleared=cleared,
+        dated=tuple(sorted(dated)),
+        newly_read=tuple(sorted(new_read)),
+        newly_owned=tuple(sorted(new_owned)),
+        newly_unread=tuple(sorted(new_unread)),
+    )
 
 
 async def read_numbers_many(

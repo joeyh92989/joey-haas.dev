@@ -366,6 +366,8 @@ class VolumeHold:
     kind: str = "trade"
     kind_raw: str | None = None
     cover_url: str | None = None
+    # The day the book was read, when known (#1301).
+    read_on: date | None = None
 
 
 def held_ranges(holds: Iterable[VolumeHold] | None) -> list[JsonDict]:
@@ -406,6 +408,18 @@ def volume_reads(holds: Iterable[VolumeHold] | None) -> set[int]:
     return expand(
         pair for hold in holds or [] if hold.owned and hold.read for pair in hold.ranges
     )
+
+
+def read_dates(holds: Iterable[VolumeHold] | None) -> dict[int, date]:
+    """The date each issue takes from an owned, read and dated volume that
+    covers it; the earliest when several do."""
+    out: dict[int, date] = {}
+    for hold in holds or []:
+        if not (hold.owned and hold.read and hold.read_on):
+            continue
+        for number in expand(hold.ranges):
+            out[number] = min(out.get(number, hold.read_on), hold.read_on)
+    return out
 
 
 def volume_counts(
@@ -566,12 +580,21 @@ def mark_plan(
 @dataclass(frozen=True)
 class MarksResult:
     """What one `sync_marks` did: rows now carrying a mark, stub rows it
-    inserted, and existing rows whose marks it changed."""
+    inserted, and existing rows whose marks it changed. By issue number: the
+    read dates it removed, the numbers that gained one, those that became
+    read or owned, and those that stopped being read (what an exact undo
+    needs). Numbers are per title, so a sum
+    across titles only says that something happened to a number."""
 
     rows_marked: int = 0
     stubs_added: int = 0
     rows_changed: int = 0
     stubs_removed: int = 0
+    cleared: dict[int, date] = field(default_factory=dict[int, date])
+    dated: tuple[int, ...] = ()
+    newly_read: tuple[int, ...] = ()
+    newly_owned: tuple[int, ...] = ()
+    newly_unread: tuple[int, ...] = ()
 
     def __add__(self, other: MarksResult) -> MarksResult:
         return MarksResult(
@@ -579,6 +602,11 @@ class MarksResult:
             self.stubs_added + other.stubs_added,
             self.rows_changed + other.rows_changed,
             self.stubs_removed + other.stubs_removed,
+            self.cleared | other.cleared,
+            tuple(sorted({*self.dated, *other.dated})),
+            tuple(sorted({*self.newly_read, *other.newly_read})),
+            tuple(sorted({*self.newly_owned, *other.newly_owned})),
+            tuple(sorted({*self.newly_unread, *other.newly_unread})),
         )
 
 
