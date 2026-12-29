@@ -1,6 +1,7 @@
 ---
 type: plan
-status: planned
+status: done
+pr: 1354
 issue: [1303, 1304, 1305]
 epic: 1287
 kind: UI / UX
