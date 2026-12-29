@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1339
 issue: [1329, 1330]
 epic: 539
 kind: fix
@@ -87,6 +88,16 @@ Files: `backend/closet/today/jobs.py`, the same test file.
 - A row pinned in that window is not stripped by the projected branch.
 - A row already in the session's identity map is read again, not trusted.
 - The existing week-job tests stay green.
+
+## Review results
+
+Per-task review of task 1: approved. Opus whole-branch review and `/code-review medium`: no
+blocking bugs. Fixed: a test now pins the strip path's row lock; `pinned_notes` counts a day only
+when the locked row is still pinned (my call: the same act-before-lock defect in the same
+function); a comment that overstated the race was reworded. Left open: the stale line in
+`backend/CLAUDE.md`. No early return in `jobs.py` or `plan.py` besides #1330 leaves a row lock open.
+
+No changelog entry (my call): nothing visible changes.
 
 ## Ship notes
 

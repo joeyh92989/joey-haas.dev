@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-29 | [Closet: plan row locks in the weather check and in `store()` (#1329, #1330)](2026-12-29-closet-plan-row-locks-plan.md) | plan | active | #1329, #1330 | #539 |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
@@ -103,6 +102,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet: plan row locks in the weather check and in `store()` (#1329, #1330)](2026-12-29-closet-plan-row-locks-plan.md) | plan | done | #1329, #1330 | #539 |
 | 2026-12-17 | [Closet picker: record forecast history and replay it against the re-plan threshold (#826)](2026-12-17-forecast-history-design.md) | plan | done | #826 | #539 |
 | 2026-12-14 | [Closet plan locks: swap and day overrides lock the plan row (#1026, #1027)](2026-12-14-closet-plan-locks-design.md) | design | done | #1026, #1027 | #539 |
 | 2026-12-14 | [Closet: Today, the queue drain and the weekly job spare a concurrent Wore this (#1123)](2026-12-14-closet-wore-race-design.md) | design | done | #1123 | #539 |
