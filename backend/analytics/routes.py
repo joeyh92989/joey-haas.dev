@@ -12,8 +12,9 @@ rollup is also on core.auth.JOB_ROUTES for the nightly workflow.
 `GET /api/public/site-stats` is the /stats page's read: the same summary
 for the last thirty days and for everything, with the public reductions
 (a host is named only when it is on analytics.PUBLIC_REFERRER_DOMAINS and
-has PUBLIC_REFERRER_MIN visitors, a private item's page is never listed,
-no best-day referrer), cached
+has PUBLIC_REFERRER_MIN visitors, a page is listed only when
+analytics.domain.is_public_path accepts it, so never a private item's or
+list's or a hidden Kitchen page, no best-day referrer), cached
 for an hour on the cache the admin read shares, so the rollup clears both.
 """
 
@@ -30,8 +31,8 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, 
 from sqlalchemy import delete, distinct, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from analytics import domain
 from analytics.domain import (
-    ITEM_PATH,
     MAX_BODY_BYTES,
     RANGES,
     RETENTION_DAYS,
@@ -40,6 +41,7 @@ from analytics.domain import (
     client_ip,
     daily_salt,
     is_automated,
+    is_public_path,
     is_public_referrer,
     normalise,
     range_start,
@@ -52,7 +54,7 @@ from core.deps import get_session, get_session_factory, state_of
 from daily_cap import DailyCap
 from db import rowcount
 from misc_schemas import AdminSummaryOut, RollupOut
-from models import DailyStat, Item, PageView
+from models import DailyStat, Item, PageView, ShelfList
 from public.outputs import PublicSiteStatsOut
 from request_body import read_capped
 
@@ -262,24 +264,28 @@ async def load_summary(
 
 
 async def public_path_filter(session: AsyncSession) -> Callable[[str], bool]:
-    """A keep_path for the public read: an item page is listed only while
-    its item is public, so a private game's page is never named. A comic's
-    issue and edition pages (/shelf/<id>/<n>, /shelf/<id>/ed-...) follow
-    their series the same way. A page is named by id or slug (#479); either
-    counts as the item."""
-    public: set[str] = set()
+    """A keep_path for the public read: analytics.domain.is_public_path over
+    the public items and lists as they are now. A page is named by id or slug
+    (#479); either counts as the item."""
+    items: set[str] = set()
     for item_id, slug in (
         await session.execute(select(Item.id, Item.slug).where(Item.is_public))
     ).all():
-        public.add(str(item_id))
+        items.add(str(item_id))
         if slug:
-            public.add(slug)
+            items.add(slug)
+    lists = set(
+        (await session.scalars(select(ShelfList.slug).where(ShelfList.is_public))).all()
+    )
 
     def keep(path: str) -> bool:
-        # ITEM_PATH spells out the issue and edition suffix, so every form of
-        # an item page reaches the same check and nothing else does.
-        match = ITEM_PATH.fullmatch(path)
-        return match is None or match.group(1) in public
+        return is_public_path(
+            path,
+            item_keys=items,
+            list_slugs=lists,
+            kitchen_enabled=domain.KITCHEN_ENABLED,
+            recipes=domain.KITCHEN_RECIPES,
+        )
 
     return keep
 
