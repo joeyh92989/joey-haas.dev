@@ -1,0 +1,422 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": "/o8lwVSOsDpSrnxPi3C10lx1bPj3.jpg",
+      "genre_ids": [
+        9648,
+        53,
+        80
+      ],
+      "id": 1623160,
+      "original_language": "es",
+      "original_title": "En nombre de otro",
+      "overview": "A man walks into a police station with a confession, but soon reveals a larger scheme that sets off a twisted game connected to an impossible murder.",
+      "popularity": 198.3524,
+      "poster_path": "/3WZXLIvgxsz2S9DcGEgsg4mYa5l.jpg",
+      "release_date": "2026-12-11",
+      "softcore": false,
+      "title": "Proxies",
+      "video": false,
+      "vote_average": 7.859,
+      "vote_count": 334
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/un5fEbM3dDqe4V5i0z7VjKX6kmA.jpg",
+      "genre_ids": [
+        16,
+        878,
+        80,
+        9648
+      ],
+      "id": 940009,
+      "original_language": "en",
+      "original_title": "Ray Gunn",
+      "overview": "In Metropia, a gigantic city in an alternate future as seen from 1939, private eye Raymond Gunn is drawn into a case involving aliens, murder and a multimedia star named Venus Nova.",
+      "popularity": 192.8071,
+      "poster_path": "/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg",
+      "release_date": "2026-12-02",
+      "softcore": false,
+      "title": "Ray Gunn",
+      "video": false,
+      "vote_average": 7.875,
+      "vote_count": 279
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/rjZyftXMGmrMMxvbULQpacqhkSi.jpg",
+      "genre_ids": [
+        35
+      ],
+      "id": 1515392,
+      "original_language": "en",
+      "original_title": "Bad Day",
+      "overview": "On one of the worst and wildest days of her life, single mom Joy fights to keep one little promise to her daughter.",
+      "popularity": 71.2797,
+      "poster_path": "/73tLeWhmuXxpLvAIkhvy94h5HQ.jpg",
+      "release_date": "2026-12-11",
+      "softcore": false,
+      "title": "Bad Day",
+      "video": false,
+      "vote_average": 6.192,
+      "vote_count": 237
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5lTZyuBTNOfawsfPT8Q0cIg6qAF.jpg",
+      "genre_ids": [
+        27,
+        53
+      ],
+      "id": 1339713,
+      "original_language": "en",
+      "original_title": "Obsession",
+      "overview": "After breaking the mysterious \"One Wish Willow\" to win his crush's heart, a hopeless romantic finds himself getting exactly what he asked for but soon discovers that some desires come at a dark, sinister price.",
+      "popularity": 60.3342,
+      "poster_path": "/bRwnj8WEKBCvmfeUNOukJPwB43K.jpg",
+      "release_date": "2026-05-13",
+      "softcore": false,
+      "title": "Obsession",
+      "video": false,
+      "vote_average": 8.136,
+      "vote_count": 7106
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/hflmFzOxsxxBrHifrGfMiohqJEw.jpg",
+      "genre_ids": [
+        28,
+        18
+      ],
+      "id": 1417487,
+      "original_language": "hi",
+      "original_title": "\u091a\u094b\u0930 \u0928\u093f\u0915\u0932 \u0915\u0947 \u092d\u093e\u0917\u093e \u0968",
+      "overview": "Cornered and on the run, master thief Neha faces vengeful enemies who blackmail her into pulling off an impossible cruise heist: swiping a royal crown.",
+      "popularity": 48.9889,
+      "poster_path": "/9SmqfBuxlnybVeeV0IziY4N2rCv.jpg",
+      "release_date": "2026-12-16",
+      "softcore": false,
+      "title": "Chor Nikal Ke Bhaga 2",
+      "video": false,
+      "vote_average": 4.4,
+      "vote_count": 14
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5XVXXqwh4hTQuumWzALn3R3Yf89.jpg",
+      "genre_ids": [
+        18
+      ],
+      "id": 1559982,
+      "original_language": "en",
+      "original_title": "Give Me Some Sugah",
+      "overview": "A Chicago bakery owner is stunned by a miraculous discovery that challenges her to reclaim lost time, heal old wounds, and find purpose in the unexpected.",
+      "popularity": 44.4868,
+      "poster_path": "/vMKcxhnR9ZLpJZLADFsFA7D6TP8.jpg",
+      "release_date": "2026-12-16",
+      "softcore": false,
+      "title": "Give Me Some Sugah",
+      "video": false,
+      "vote_average": 7.688,
+      "vote_count": 64
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/wM4LLukeBIfhjn7LcVP6VIced4p.jpg",
+      "genre_ids": [
+        18,
+        10752
+      ],
+      "id": 1422041,
+      "original_language": "es",
+      "original_title": "La bola negra",
+      "overview": "The intertwined lives of three men in three different eras, three lives intimately linked by sexuality and desire, pain, and legacy.",
+      "popularity": 39.1456,
+      "poster_path": "/jT5SR5qc9KvVg7HUEmjMWEUYMce.jpg",
+      "release_date": "2026-09-25",
+      "softcore": false,
+      "title": "LA BOLA NEGRA",
+      "video": false,
+      "vote_average": 7.757,
+      "vote_count": 413
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5lWIYxYEqWi8j3ZloxXntw3ImBo.jpg",
+      "genre_ids": [
+        16,
+        35,
+        10751,
+        14
+      ],
+      "id": 360920,
+      "original_language": "en",
+      "original_title": "The Grinch",
+      "overview": "The Grinch hatches a scheme to ruin Christmas when the residents of Whoville plan their annual holiday celebration. But a certain little who might change things.",
+      "popularity": 39.0802,
+      "poster_path": "/Al7DMUp8bqUN4JwXVNxfJYyv5cH.jpg",
+      "release_date": "2018-11-08",
+      "softcore": false,
+      "title": "The Grinch",
+      "video": false,
+      "vote_average": 6.869,
+      "vote_count": 4675
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/fRGxZuo7jJUWQsVg9PREb98Aclp.jpg",
+      "genre_ids": [
+        18,
+        10402,
+        53
+      ],
+      "id": 244786,
+      "original_language": "en",
+      "original_title": "Whiplash",
+      "overview": "Under the direction of a ruthless instructor, a talented young drummer begins to pursue perfection at any cost, even his humanity.",
+      "popularity": 37.0528,
+      "poster_path": "/7fn624j5lj3xTme2SgiLCeuedmO.jpg",
+      "release_date": "2014-10-10",
+      "softcore": false,
+      "title": "Whiplash",
+      "video": false,
+      "vote_average": 8.4,
+      "vote_count": 17640
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/xUWf5xX0AnZgAnYXAMk03zTbsef.jpg",
+      "genre_ids": [
+        35,
+        10749,
+        18
+      ],
+      "id": 508,
+      "original_language": "en",
+      "original_title": "Love Actually",
+      "overview": "Eight very different London couples deal with their romantic lives in various loosely interrelated tales all set during a frantic month before Christmas.",
+      "popularity": 34.629,
+      "poster_path": "/7QPeVsr9rcFU9Gl90yg0gTOTpVv.jpg",
+      "release_date": "2003-09-07",
+      "softcore": false,
+      "title": "Love Actually",
+      "video": false,
+      "vote_average": 7.1,
+      "vote_count": 7826
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/j5jCctDZAN1uV0NJGnikQ9O38kr.jpg",
+      "genre_ids": [
+        80,
+        28,
+        53
+      ],
+      "id": 1384528,
+      "original_language": "ta",
+      "original_title": "\u0b93.\u0bae\u0bcd: \u0b86\u0baa\u0bb0\u0bc7\u0bb7\u0ba9\u0bcd \u0bae\u0bcb\u0bb2\u0bcd",
+      "overview": "Set across the temple corridors of Tirupati and Tiruvannamalai, an elite undercover operative infiltrates a sprawling transnational red sanders syndicate. As criminal politics escalate, a covert task force launches Operation Mole to dismantle the cartel from within.",
+      "popularity": 32.8215,
+      "poster_path": "/tFjTBrdLbl1zjbDXGeBNNYnGytz.jpg",
+      "release_date": "2026-11-19",
+      "softcore": false,
+      "title": "O.M: Operation Mole",
+      "video": false,
+      "vote_average": 7.6,
+      "vote_count": 17
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/1ntePsIqeklfmrQJqZPncCydsqY.jpg",
+      "genre_ids": [
+        16,
+        28,
+        12,
+        878
+      ],
+      "id": 324857,
+      "original_language": "en",
+      "original_title": "Spider-Man: Into the Spider-Verse",
+      "overview": "Struggling to find his place in the world while juggling school and family, Brooklyn teenager Miles Morales is unexpectedly bitten by a radioactive spider and develops unfathomable powers just like the one and only Spider-Man. While wrestling with the implications of his new abilities, Miles discovers a super collider created by the madman Wilson \"Kingpin\" Fisk, causing others from across the Spider-Verse to be inadvertently transported to his dimension.",
+      "popularity": 31.6601,
+      "poster_path": "/iiZZdoQBEYBv6id8su7ImL0oCbD.jpg",
+      "release_date": "2018-12-06",
+      "softcore": false,
+      "title": "Spider-Man: Into the Spider-Verse",
+      "video": false,
+      "vote_average": 8.404,
+      "vote_count": 18497
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/uCWVDfnITA1vemQ3WlPAafg4F5n.jpg",
+      "genre_ids": [
+        35,
+        53
+      ],
+      "id": 1402181,
+      "original_language": "ta",
+      "original_title": "\u0b9a\u0bc0\u0ba9\u0bcd",
+      "overview": "Inbaraj, a police officer, is forced to come back from retirement when a new case resembles one he closed years ago. This time, he must solve it with a chaotic and troublesome team. As they struggle to work together and deal with the twists and turns of the case, the investigation takes them on a chaotic and unpredictable ride.",
+      "popularity": 30.8397,
+      "poster_path": "/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg",
+      "release_date": "2026-11-05",
+      "softcore": false,
+      "title": "Scene",
+      "video": false,
+      "vote_average": 7.78,
+      "vote_count": 50
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/g1bEboMx1a8JCg1jXeDCh24RtgW.jpg",
+      "genre_ids": [
+        16,
+        10751,
+        35,
+        12,
+        14
+      ],
+      "id": 1595124,
+      "original_language": "en",
+      "original_title": "Steps",
+      "overview": "After being blamed for disrupting the Royal Ball with a stolen magic wand, a misunderstood stepsister accidentally turns her sister into a frog and must team up with Cinderella and an unlikely ally to save the kingdom and rewrite their fairytale ending.",
+      "popularity": 29.1602,
+      "poster_path": "/jtfCcWZ3ZyKdgi0u7JVOxEOSSJP.jpg",
+      "release_date": "2026-11-20",
+      "softcore": false,
+      "title": "Steps",
+      "video": false,
+      "vote_average": 7.451,
+      "vote_count": 266
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/AaV1YIdWKnjAIAOe8UUKBFm327v.jpg",
+      "genre_ids": [
+        28,
+        18
+      ],
+      "id": 361743,
+      "original_language": "en",
+      "original_title": "Top Gun: Maverick",
+      "overview": "After more than thirty years of service as one of the Navy\u2019s top aviators, and dodging the advancement in rank that would ground him, Pete \u201cMaverick\u201d Mitchell finds himself training a detachment of TOP GUN graduates for a specialized mission the likes of which no living pilot has ever seen.",
+      "popularity": 28.8783,
+      "poster_path": "/n0YuM4f5lvGAP6MAW2kBIzugXnc.jpg",
+      "release_date": "2022-05-21",
+      "softcore": false,
+      "title": "Top Gun: Maverick",
+      "video": false,
+      "vote_average": 8.151,
+      "vote_count": 12101
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/7s1ysyCATVEiDGLCRLWuC74U7K9.jpg",
+      "genre_ids": [
+        10749,
+        35
+      ],
+      "id": 1551025,
+      "original_language": "en",
+      "original_title": "Guarding Stars",
+      "overview": "When a no-nonsense bodyguard is assigned to protect a charming action star over the holidays, sparks fly, secrets unravel, and Christmas gets a whole lot more complicated.",
+      "popularity": 27.3334,
+      "poster_path": "/jqgeN5KDzk3HPUrQotXcKQHGq2M.jpg",
+      "release_date": "2026-11-18",
+      "softcore": false,
+      "title": "Guarding Stars",
+      "video": false,
+      "vote_average": 6.6,
+      "vote_count": 337
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/t5x49EhdIzWTn6VKZt94IFxYZd1.jpg",
+      "genre_ids": [
+        35
+      ],
+      "id": 1619544,
+      "original_language": "es",
+      "original_title": "Felicidades",
+      "overview": "Amid marital turmoil and a canceled birthday celebration, a couple faces unexpected guests, including a medium, who force everyone's secrets out.",
+      "popularity": 27.2488,
+      "poster_path": "/avegSVrGQvMyHlD4Bh0q3n10Yks.jpg",
+      "release_date": "2026-12-18",
+      "softcore": false,
+      "title": "Crappy Birthday to You",
+      "video": false,
+      "vote_average": 5.2,
+      "vote_count": 23
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/w2xDGa1252imRPgCbiY48AbkRBn.jpg",
+      "genre_ids": [
+        27,
+        53
+      ],
+      "id": 1291595,
+      "original_language": "en",
+      "original_title": "Insidious: Out of the Further",
+      "overview": "Gemma, a young mother raising her daughter in the house she grew up in, discovers she can travel into The Further, where she possesses an ability to bring what lives there back to the real world.",
+      "popularity": 26.8171,
+      "poster_path": "/8cT4UySP5VmojUyntoBhkQlfxVw.jpg",
+      "release_date": "2026-08-19",
+      "softcore": false,
+      "title": "Insidious: Out of the Further",
+      "video": false,
+      "vote_average": 7.608,
+      "vote_count": 1190
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/aKmWWZYCmMR5vyW2rAxeECgxsBU.jpg",
+      "genre_ids": [
+        28,
+        18,
+        14,
+        35
+      ],
+      "id": 1272405,
+      "original_language": "zh",
+      "original_title": "\u529f\u592b",
+      "overview": "Two loser high school students meet a wandering old man with unparalleled martial arts skills. Together, they not only strive to restore justice to their city but also unravel the mystery of the old man's identity.",
+      "popularity": 26.186,
+      "poster_path": "/cbb5NiOAbBkc5Qg39BAMyR7CYxZ.jpg",
+      "release_date": "2026-02-06",
+      "softcore": false,
+      "title": "Kungfu",
+      "video": false,
+      "vote_average": 6.8,
+      "vote_count": 9
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/2Biv1mSzaaxWOqvcnDZn4GcYEAb.jpg",
+      "genre_ids": [
+        16,
+        35,
+        14,
+        12,
+        10751
+      ],
+      "id": 808,
+      "original_language": "en",
+      "original_title": "Shrek",
+      "overview": "It ain't easy bein' green -- especially if you're a likable (albeit smelly) ogre named Shrek. On a mission to retrieve a gorgeous princess from the clutches of a fire-breathing dragon, Shrek teams up with an unlikely compatriot -- a wisecracking donkey.",
+      "popularity": 25.8207,
+      "poster_path": "/zscUsmzDJFZjUY8f8BQqMSWlmNQ.jpg",
+      "release_date": "2001-05-18",
+      "softcore": false,
+      "title": "Shrek",
+      "video": false,
+      "vote_average": 7.782,
+      "vote_count": 19797
+    }
+  ],
+  "total_pages": 248,
+  "total_results": 4952
+}
