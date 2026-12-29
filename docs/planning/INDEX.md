@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-29 | [Closet trip page, profile tap target and closet e2e mocks (#1331 to #1335)](2026-12-29-closet-trip-and-mocks-design.md) | design | active | #1331, #1332, #1333, #1334, #1335 | - |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
@@ -309,6 +308,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet trip page, profile tap target and closet e2e mocks (#1331 to #1335)](2026-12-29-closet-trip-and-mocks-design.md) | design | done | #1331, #1332, #1333, #1334, #1335 | - |
 | 2026-12-13 | [Gap finder counts one plan per day (#901)](2026-12-13-gap-finder-dedupe-design.md) | design | done | - | - |
 | 2026-12-13 | [Game Library Card fixes (#923, #924, #925)](2026-12-13-library-card-fixes-design.md) | design | done | - | - |
 | 2026-12-13 | [Non-feature backlog sweep: bugs, perf and hygiene](2026-12-13-nonfeature-sweep-design.md) | design | done | - | - |

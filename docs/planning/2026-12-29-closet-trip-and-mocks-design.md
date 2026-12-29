@@ -1,9 +1,10 @@
 ---
 type: design
-status: active
+status: done
 issue: [1331, 1332, 1333, 1334, 1335]
 kind: fix
 mode: auto
+pr: 1351
 ---
 
 # Closet trip page, profile tap target and closet e2e mocks (#1331 to #1335)
