@@ -1,6 +1,7 @@
 ---
 type: design
-status: planned
+status: done
+pr: 1356
 issue: 1291
 epic: 814
 kind: feature
