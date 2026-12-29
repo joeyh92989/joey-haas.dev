@@ -65,8 +65,20 @@ flowchart LR
 
 ## UI
 
-Mockups: `mockups/2026-12-29-trip-warnings/` (not in git). Chosen direction is
-recorded below.
+Mockups: `mockups/2026-12-29-trip-warnings/` (not in git). Chosen:
+`a-ruled-lines.html` (my call). It reuses the Days tab's note lines and one mono
+line, so it adds no new class shape to contrast-test.
+
+Rejected: `b-boxed-words.html` (boxes, a card edge and a shaded row). It scans
+faster but needs new styles and a new tint, and wraps the phone day header.
+
+- Form: native "Rain" and "Snow" checkboxes in a "Weather" column, stacked under
+  High on a phone.
+- Day header: "Rain" / "Snow" as mono words after the temperatures.
+- Cold day: a note line under the slots and a "Not warm enough" line under the
+  piece.
+- Packing: one line per cold slot at the top; a "Needs washing" line under the
+  name.
 
 ## Sources
 
