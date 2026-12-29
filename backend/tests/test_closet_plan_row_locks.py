@@ -6,15 +6,20 @@ for another writer, without changing the row or expiring what the caller had
 loaded (#1330).
 
 Covers `_weather_check` (closet/today/jobs.py): before it strips a leftover
-weather note it locks the row and reads it again, so a Wore this or a pin that
-committed since its first read is not written over, and a row the session had
-already loaded is read again rather than trusted (#1329).
+weather note it locks the row and reads it again, so a Wore this that committed
+since its first read is not written over, and a row the session had already
+loaded is read again rather than trusted (#1329). Wore this is the real race (it
+takes only `wore_lock`, so it can land when the run crosses midnight); a pin,
+swap, apply-a-look or override takes `job_lock`, which the job holds, so the
+other states are checked defensively. A pinned day is counted as noted only when
+the locked row is still pinned.
 """
 
 from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet.today import jobs
@@ -159,6 +164,8 @@ async def test_a_wore_this_between_the_read_and_the_write_is_kept(
 async def test_a_pin_between_the_read_and_the_write_gets_the_pinned_rules(
     sessionmaker_for_test, monkeypatch
 ):
+    """Defensive: the pin route takes `job_lock`, which the job holds, but a row
+    found pinned at the locked read still follows the pinned rules."""
     factory = sessionmaker_for_test
     before = await planned_day(factory, note=True)
 
@@ -187,3 +194,66 @@ async def test_a_row_the_session_had_loaded_is_read_again(sessionmaker_for_test)
     row = await stored_row(factory)
     assert row.body == {**before, "notes": [*before.get("notes", []), "kept", NEW_NOTE]}
     assert (moved, noted) == ([], 1)
+
+
+async def lock_checked_row(factory) -> None:
+    """Lock the checked row from another session, failing at once if it is held."""
+    async with factory() as other:
+        await other.get(OutfitPlan, CHECKED_KEY, with_for_update={"nowait": True})
+        await other.rollback()
+
+
+async def test_the_note_is_stripped_under_a_row_lock(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    await planned_day(factory, note=True)
+    reads: list[bool] = []
+
+    async with factory() as session:
+        real = AsyncSession.get
+
+        async def probed(self, entity, ident, **kwargs):
+            out = await real(self, entity, ident, **kwargs)
+            if self is session and entity is OutfitPlan and ident == CHECKED_KEY:
+                reads.append(True)
+                # The second read is the one the strip writes from.
+                if len(reads) == 2:
+                    with pytest.raises(DBAPIError, match="could not obtain lock"):
+                        await lock_checked_row(factory)
+            return out
+
+        monkeypatch.setattr(AsyncSession, "get", probed)
+        await check(session)
+        monkeypatch.undo()
+        assert len(reads) == 2
+        await lock_checked_row(factory)
+    assert OLD_NOTE not in (await stored_row(factory)).body.get("notes", [])
+
+
+@pytest.mark.parametrize("landed", ["wore", "unpin", "gone"])
+async def test_a_pinned_day_changed_before_the_locked_read_is_not_counted(
+    sessionmaker_for_test, monkeypatch, landed
+):
+    factory = sessionmaker_for_test
+    await planned_day(factory, note=False)
+    await pin_with_a_note(factory)
+
+    async def change():
+        if landed == "wore":
+            await wear_it(factory, (CHECKED - SEED_DAY).days)
+            return
+        async with factory() as other:
+            row = await other.get(OutfitPlan, CHECKED_KEY)
+            if landed == "unpin":
+                row.state = OutfitPlanState.PROJECTED
+            else:
+                await other.delete(row)
+            await other.commit()
+
+    async with factory() as session:
+        fired = after_first_read(monkeypatch, session, change)
+        assert await check(session) == ([], 0)
+    assert fired
+    row = await stored_row(factory)
+    assert row is None or NEW_NOTE not in row.body.get("notes", [])

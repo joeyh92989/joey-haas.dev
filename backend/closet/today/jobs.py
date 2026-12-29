@@ -421,8 +421,11 @@ async def _weather_check(
         ):
             # A note left from a pin (or an old night) on a day that is
             # not pinned: it no longer says anything true. Locked and read
-            # again first: a Wore this or a pin made since the read above
-            # must not be written over.
+            # again first, so a Wore this made since the read above is not
+            # written over: it takes only `wore_lock`, so it can land when
+            # this run crosses midnight. Pin, swap, apply-a-look and override
+            # take `job_lock`, which the job holds; the other states are
+            # checked defensively.
             row = await session.get(
                 OutfitPlan, key, with_for_update=True, populate_existing=True
             )
@@ -442,8 +445,6 @@ async def _weather_check(
         shifted, why = closet.weather_moved(before, after, bike)
         if row.state == OutfitPlanState.PINNED:
             note = weather_note(closet.weather_change(before, after))
-            if shifted:
-                noted += 1
             # Locked and read again, as `store()` does: a swap or an unpin
             # made since the read above must not be written over.
             fresh = await session.get(
@@ -456,6 +457,7 @@ async def _weather_check(
                 body = _without_weather_notes(fresh.body)
                 if shifted:
                     body["notes"] = [*body.get("notes", []), note]
+                    noted += 1
                 if body != fresh.body:
                     fresh.body = body
             await session.commit()
