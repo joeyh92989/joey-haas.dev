@@ -52,22 +52,27 @@ const dist = path.join(here, '..', 'dist')
 parseChangelog(await fs.readFile(path.join(here, '..', 'changelog.md'), 'utf8'))
 
 /**
- * One snapshot file as a list, or none when this build has none. `what`
- * names the pages it feeds, for the warning.
+ * One snapshot file's body, or null when this build has none. `what` names the
+ * pages it feeds, for the warning.
  */
-async function readList(file, what) {
+async function readBody(file, what) {
   try {
-    const body = JSON.parse(
+    return JSON.parse(
       await fs.readFile(path.join(dist, 'snapshot', file), 'utf8'),
     )
-    return Array.isArray(body) ? body : []
   } catch (error) {
     // No snapshot is normal (CI, local builds); a broken one is worth a line.
     if (error.code !== 'ENOENT') {
       console.warn(`prerender: snapshot unreadable, no ${what}: ${error}`)
     }
-    return []
+    return null
   }
+}
+
+/** One snapshot file as a list, or none. */
+async function readList(file, what) {
+  const body = await readBody(file, what)
+  return Array.isArray(body) ? body : []
 }
 
 async function write(route, html) {
@@ -106,6 +111,8 @@ const shell = await fs.readFile(path.join(dist, 'index.html'), 'utf8')
 const items = await readList('items.json', 'item pages')
 const comicIssues = await readList('comic-issues.json', 'issue pages')
 const lists = await readList('lists.json', 'list pages')
+// An object, not a list; its dated reads add year pages.
+const comics = await readBody('comics.json', 'comic read years')
 
 // No snapshot (CI, most local builds) means no pool to check: /daily then
 // shows its empty state, as it does whenever the snapshot is missing.
@@ -115,6 +122,7 @@ if (items.length > 0) {
 const routes = publicRoutes({
   items,
   comicIssues,
+  comics,
   lists,
   // Hidden Kitchen (#1262): no recipe heads or sitemap rows.
   recipes: kitchen.enabled ? await readRecipes() : [],

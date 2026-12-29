@@ -16,6 +16,7 @@ import {
 import { MIN_POOL, dailyPool } from '../src/lib/daily.js'
 import { finishDates, finishRows } from '../src/lib/finishes.js'
 import { clip } from '../src/lib/clip.js'
+import { readYears, readsOf, yearReads } from '../src/lib/comicReads.js'
 import { recipePath } from '../src/lib/kitchen.js'
 import { isHiddenPath } from '../src/lib/snapshotPresence.js'
 import {
@@ -220,6 +221,27 @@ export function itemLabels(items) {
   return labels
 }
 
+/** A year page's description: it names only what the year has. */
+function yearDescription(year, games, issues, books) {
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const read = [
+    issues > 0 && count(issues, 'comic issue'),
+    books > 0 && count(books, 'book'),
+  ]
+    .filter(Boolean)
+    .join(' and ')
+  const from = `from ${profile.name}’s ${spine.name}.`
+  const finished = `${count(games, 'game')} finished`
+  if (!read) {
+    return `${finished} in ${year}: the highlights, the months, the genres and every finish, ${from}`
+  }
+  if (games === 0) {
+    return `${read} read in ${year}: the months and every read, ${from}`
+  }
+  const joiner = issues > 0 && books > 0 ? ', ' : ' and '
+  return `${finished}${joiner}${read} read in ${year}: the highlights, the months and every finish and read, ${from}`
+}
+
 /**
  * Every public route and its head. Items come from the build-time snapshot,
  * which holds public items only, so nothing private can be prerendered.
@@ -229,6 +251,8 @@ export function itemLabels(items) {
  * @param {object[]} [input.comicIssues] The comic-issues snapshot: per public
  *   series, the issues and volumes (books) that have a page. Absent or empty adds
  *   no pages.
+ * @param {object} [input.comics] The comics snapshot body. Its dated reads add
+ *   year pages. Absent, or written before reads had dates, adds none.
  * @param {object[]} [input.lists] The lists snapshot: one row per public
  *   list. Each gets a head at `/shelf/lists/<slug>/`, on the catch-all like
  *   an item page. Absent or empty adds no pages.
@@ -245,6 +269,7 @@ export function itemLabels(items) {
 export function publicRoutes({
   items,
   comicIssues = [],
+  comics,
   lists = [],
   recipes = [],
   hidden = [],
@@ -419,24 +444,29 @@ export function publicRoutes({
       })
     }
   }
-  // One page per year with a finish, from the same pure function the page
-  // uses, so the preview's count is the page's count.
-  for (const year of finishYears(items)) {
-    const { count } = yearInReview(items, year)
+  // One page per year with a finish or a comic read, from the same pure
+  // functions the page uses, so the preview's counts are the page's counts.
+  const reads = readsOf(comics)
+  const years = [...new Set([...finishYears(items), ...readYears(reads)])].sort(
+    (a, b) => b - a,
+  )
+  for (const year of years) {
+    const { rows, issues, books } = yearReads(reads, year)
     routes.push({
       ...page(
         `${spine.path}/year/${year}`,
         `${year} in review · ${spine.name}`,
-        `${count} ${count === 1 ? 'game' : 'games'} finished in ${year}: the highlights, the months, the genres and every finish, from ${profile.name}’s ${spine.name}.`,
+        yearDescription(year, yearInReview(items, year).count, issues, books),
       ),
       slash: true,
       feed: SPINE_FEED,
       ...lastmod(
-        latest(
-          ownedFinishes(items)
+        latest([
+          ...ownedFinishes(items)
             .map((row) => row.finished_at)
             .filter((d) => d.startsWith(`${year}-`)),
-        ),
+          ...rows.map((row) => row.read_on),
+        ]),
       ),
     })
   }

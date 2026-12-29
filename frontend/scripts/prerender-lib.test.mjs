@@ -790,6 +790,94 @@ describe('year in review routes', () => {
   })
 })
 
+describe('year in review routes with comics', () => {
+  const read = (read_on, over) => ({
+    kind: 'issues',
+    item_id: 'c1',
+    title: 'Lantern Ward',
+    numbers: [1],
+    read_on,
+    ...over,
+  })
+  const book = (read_on) => read(read_on, { kind: 'book', numbers: [] })
+  const yearRoutes = (input) =>
+    publicRoutes(input).filter((route) => route.path.includes('/year/'))
+  const finished = (id, finished_at) => ({ ...ITEM, id, finished_at })
+
+  it('adds a page per year with a finish or a read', () => {
+    const years = yearRoutes({
+      items: [finished('a', '2025-03-01')],
+      comics: { reads: [read('2026-02-01'), read('2024-02-01')] },
+    })
+    expect(years.map((route) => route.path)).toEqual([
+      '/shelf/year/2026',
+      '/shelf/year/2025',
+      '/shelf/year/2024',
+    ])
+  })
+
+  it('names only what the year has', () => {
+    const [both, comics, books, games] = yearRoutes({
+      items: [
+        finished('a', '2026-03-01'),
+        finished('b', '2026-04-01'),
+        finished('c', '2023-04-01'),
+      ],
+      comics: {
+        reads: [
+          read('2026-02-01', { numbers: [1, 2] }),
+          read('2025-02-01'),
+          book('2025-03-01'),
+          book('2024-03-01'),
+          book('2024-04-01'),
+        ],
+      },
+    }).map((route) => route.description)
+    expect(both).toBe(
+      '2 games finished and 2 comic issues read in 2026: the highlights, the months and every finish and read, from Joey Haas’s My Shelf.',
+    )
+    expect(comics).toBe(
+      '1 comic issue and 1 book read in 2025: the months and every read, from Joey Haas’s My Shelf.',
+    )
+    expect(books).toBe(
+      '2 books read in 2024: the months and every read, from Joey Haas’s My Shelf.',
+    )
+    expect(games).toBe(
+      '1 game finished in 2023: the highlights, the months, the genres and every finish, from Joey Haas’s My Shelf.',
+    )
+  })
+
+  it('lists issues and books beside games', () => {
+    const [year] = yearRoutes({
+      items: [finished('a', '2026-03-01')],
+      comics: { reads: [read('2026-02-01'), book('2026-05-01')] },
+    })
+    expect(year.description).toMatch(
+      /^1 game finished, 1 comic issue and 1 book read in 2026:/,
+    )
+  })
+
+  it('dates a year by its latest finish or read', () => {
+    const lastmod = (finishedAt, readOn) =>
+      yearRoutes({
+        items: [finished('a', finishedAt)],
+        comics: { reads: [read(readOn)] },
+      })[0].lastmod
+    expect(lastmod('2026-03-01', '2026-05-02')).toBe('2026-05-02')
+    expect(lastmod('2026-06-01', '2026-05-02')).toBe('2026-06-01')
+  })
+
+  it('keeps the games years without a comics snapshot', () => {
+    for (const comics of [undefined, null, {}]) {
+      const years = yearRoutes({
+        items: [finished('a', '2026-03-01')],
+        comics,
+      })
+      expect(years.map((route) => route.path)).toEqual(['/shelf/year/2026'])
+    }
+  })
+})
+
 describe('journal month routes', () => {
   it('adds a page per month with a finish', () => {
     const routes = publicRoutes({
