@@ -74,6 +74,11 @@ Sonnet implementers, test first. 2 and 3 run together; their files are disjoint.
 No migration, secret or dependency. Ships after #1326. The pages render without `reads`, so deploy order with the
 snapshot does not matter.
 
+## Public stats
+
+A year page can now exist on comic reads alone, so `public_path_filter` (`backend/analytics/routes.py`) also lists a
+year with a row in the public comics `reads`. Months are unchanged: month pages show no comic reads.
+
 ## Smoke check
 
 `/now` serves the title `Now · Joey Haas`.
