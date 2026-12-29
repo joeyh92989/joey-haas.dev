@@ -53,7 +53,7 @@
 |---|---|---|---|---|---|
 | 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |
 | 2026-12-29 | [Closet listing draft and sold price: spike findings (#1296)](2026-12-29-closet-listing-draft-spike-findings.md) | spike-findings | done | #1296 | #366 |
-| 2026-12-29 | [Public site stats name only listed referrer domains (#1321)](2026-12-29-public-referrer-names-plan.md) | plan | done | #1321 | #366 |
+| 2026-12-29 | [Public site stats name only listed referrer domains (#1321)](2026-12-29-public-referrer-names-plan.md) | plan | done | #1321, #1352 | #366 |
 | 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | done | #1336 | #366 |
 | 2026-12-23 | [Public site stats never name a private list or a hidden Kitchen page (#1280)](2026-12-23-site-stats-private-paths-plan.md) | plan | done | #1280 | #366 |
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |

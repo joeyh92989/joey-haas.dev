@@ -2,7 +2,7 @@
 type: plan
 status: done
 pr: 1347
-issue: 1321
+issue: [1321, 1352]
 epic: 366
 kind: fix
 mode: auto
@@ -18,8 +18,8 @@ unauthenticated `POST /api/track`, so a caller can invent `any-words.github.com`
 
 ## Scope
 
-In: the referrer names in the public answer. Out: the beacon, stored rows, rollup, admin read, page paths,
-frontend. No migration.
+In: the referrer names in the public answer, and (#1352, below) the digits in its page paths. Out: the beacon,
+stored rows, rollup, admin read, frontend. No migration.
 
 ## Solution
 
@@ -58,6 +58,29 @@ public answer is built, so rows already stored are covered. The admin read passe
    `name_referrer`. Update `analytics/routes.py` (call and module doc) and `analytics/README.md`.
 
 Acceptance: targeted analytics tests, `ruff format --check`, `ruff check` and `pyright` pass.
+
+## Added: page addresses with chosen numbers (#1352)
+
+The reviews of #1321 found that the public page list accepts digits that match no page: any year or month, and
+any issue, edition or volume part under a public item (the edition suffix has no length limit). `is_public_path`
+now accepts them only when the page exists. It works on the public read, so stored rows are covered; the
+beacon, the admin read and the totals do not change.
+
+| Path | Listed when |
+|---|---|
+| `/shelf/<key>/<part>` | The public comic `<key>` has that page: an issue number or owned volume slug, as `public.issues.load_comic_index` answers (the list the build makes pages from) |
+| `/shelf/year/<y>` | A public item has a finish or a play session in `<y>`, or `<y>` is the current year |
+| `/shelf/journal/<y>-<m>` | The same, by month |
+
+The `/spine` forms follow the same rules.
+
+My call on "can exist": the page has content, or is the current one (both sides of midnight UTC, since the
+owner's date can be a day behind). A calendar range would still let a visitor pick among hundreds of months. An
+empty past year or month renders, but nothing on the site links to it, so it leaves the list. The cost is the
+comic index (a handful of queries) and one date query, inside the hour-long cache.
+
+Task 3, test-first: the issue's addresses never appear, rows already rolled up included; real issue, edition,
+volume, year and month pages still do; the admin read and view totals are unchanged.
 
 ## Smoke check
 
