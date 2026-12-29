@@ -330,7 +330,11 @@ export default function AdminClosetTrip() {
               value="packing"
               className="focus-ring text-[length:inherit]"
             >
-              <ClosetTripPacking packing={trip.packing} onTick={tick} />
+              <ClosetTripPacking
+                packing={trip.packing}
+                dayPlans={trip.day_plans}
+                onTick={tick}
+              />
             </TabsContent>
             <TabsContent
               value="days"

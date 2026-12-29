@@ -48,10 +48,25 @@ function seedForm() {
     end: shift(start, 2),
     laundry: '',
     packLight: false,
-    dayOne: { occasion: OCCASIONS[0], low: 60, high: 75 },
+    dayOne: {
+      occasion: OCCASIONS[0],
+      low: 60,
+      high: 75,
+      wet: false,
+      snow: false,
+    },
     edited: {},
   }
 }
+
+/** A stored day's fields; the API leaves out rain and snow when false. */
+const valuesOf = ({ occasion, low, high, wet, snow }) => ({
+  occasion,
+  low,
+  high,
+  wet: Boolean(wet),
+  snow: Boolean(snow),
+})
 
 /** The form for a loaded trip: every loaded day starts as edited. */
 function formOf(trip) {
@@ -62,14 +77,9 @@ function formOf(trip) {
     end: trip.ends_on,
     laundry: trip.laundry_every == null ? '' : String(trip.laundry_every),
     packLight: Boolean(trip.pack_light),
-    dayOne: first
-      ? { occasion: first.occasion, low: first.low, high: first.high }
-      : seedForm().dayOne,
+    dayOne: first ? valuesOf(first) : seedForm().dayOne,
     edited: Object.fromEntries(
-      trip.days.map(({ day, occasion, low, high }) => [
-        day,
-        { occasion, low, high },
-      ]),
+      trip.days.map((entry) => [entry.day, valuesOf(entry)]),
     ),
   }
 }
@@ -126,14 +136,14 @@ function problem(form, days) {
 /** The field look, 44px tall on a phone. */
 const phoneField = `${field} max-[700px]:h-11`
 
-/** One day: its date, occasion and temperature range. */
+/** One day: its date, occasion, temperature range, rain and snow. */
 function DayRow({ entry, first, onChange }) {
   const label = WEEKDAY_DAY.format(new Date(entry.day))
   const at = `trip-day-${entry.day}`
   return (
     <li className={`grid gap-2 p-3 ${closetCard}`}>
       <p className="m-0 font-medium">{copy.dayLabel(label)}</p>
-      <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div className="grid gap-1">
           <label htmlFor={`${at}-occasion`} className={LABEL}>
             {copy.dayFields.occasion}
@@ -172,6 +182,34 @@ function DayRow({ entry, first, onChange }) {
             />
           </div>
         ))}
+        <div
+          className="grid content-start gap-1"
+          role="group"
+          aria-labelledby={`${at}-weather`}
+        >
+          <span id={`${at}-weather`} className={LABEL}>
+            {copy.dayFields.weather}
+          </span>
+          <div className="flex min-h-10 items-center gap-5 max-[700px]:min-h-11">
+            {['wet', 'snow'].map((key) => (
+              <label
+                key={key}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[0.875rem] max-[700px]:min-h-11"
+              >
+                <input
+                  type="checkbox"
+                  className={DATA_CHECKBOX}
+                  aria-label={copy[key](label)}
+                  checked={entry[key]}
+                  onChange={(event) =>
+                    onChange(first, entry, key, event.target.checked)
+                  }
+                />
+                {copy.weatherWords[key]}
+              </label>
+            ))}
+          </div>
+        </div>
       </div>
     </li>
   )
@@ -293,11 +331,10 @@ export default function AdminClosetTripForm() {
       ends_on: form.end,
       laundry_every: form.laundry.trim() ? wholeOf(form.laundry) : null,
       pack_light: form.packLight,
-      days: days.map(({ day, occasion, low, high }) => ({
-        day,
-        occasion,
-        low: wholeOf(low),
-        high: wholeOf(high),
+      days: days.map((entry) => ({
+        ...entry,
+        low: wholeOf(entry.low),
+        high: wholeOf(entry.high),
       })),
     }
     setSaving(true)

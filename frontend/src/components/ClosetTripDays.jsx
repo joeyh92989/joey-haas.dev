@@ -7,6 +7,7 @@ import {
   WEEK_NOTE_ITEM,
   WEEK_NOTES,
   WEEK_SRC,
+  WEEK_SRC_CHANGED,
 } from './closetClasses.js'
 import { SLOT_ORDER } from './ClosetTripPacking.jsx'
 import { Swatch } from './OutfitSwatches.jsx'
@@ -16,6 +17,9 @@ const copy = adminCopy.closetTrips.detail
 
 const SLOT_ROW =
   'grid min-h-11 grid-cols-[5rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 max-[700px]:grid-cols-[auto_minmax(0,1fr)_auto]'
+
+/** "Rain" or "Snow" after the temperatures: mono, in the page's ink. */
+const WEATHER_WORD = 'font-mono text-[0.75rem] leading-[1.4] text-foreground'
 
 /** One slot of a day: a piece with its Swap, or a gap with its Swap. */
 function SlotRow({ plan, slot, piece, onSwap }) {
@@ -34,6 +38,9 @@ function SlotRow({ plan, slot, piece, onSwap }) {
             {piece.swapped && <span className={WEEK_SRC}>{copy.swapped}</span>}
             {!piece.available && (
               <span className={WEEK_SRC}>{copy.notInCloset}</span>
+            )}
+            {plan.cold?.includes(slot) && (
+              <span className={WEEK_SRC_CHANGED}>{copy.notWarm}</span>
             )}
           </span>
         </>
@@ -54,10 +61,21 @@ function SlotRow({ plan, slot, piece, onSwap }) {
   )
 }
 
-/** A day: occasion, temperatures, the slots it has or lacks, then relaxed notes. */
+/** The line naming what is not warm enough on a day, or null. */
+function coldLine({ cold = [], low, high }) {
+  const slots = ['outer', 'shoes'].filter((slot) => cold.includes(slot))
+  if (slots.length === 0) return null
+  const subject = copy.coldSubject[slots.length > 1 ? 'both' : slots[0]]
+  return copy.coldDay(subject, copy.temps(low, high))
+}
+
+/**
+ * A day: occasion, temperatures and weather, the slots it has or lacks, then
+ * the too-cold and relaxed notes.
+ */
 function DayCard({ plan, onSwap }) {
   const dayLabel = WEEKDAY_DAY.format(new Date(plan.day))
-  const notes = relaxedLines(plan)
+  const notes = [coldLine(plan), ...relaxedLines(plan)].filter(Boolean)
   const slots = SLOT_ORDER.flatMap((slot) => {
     const piece = plan.outfit.find((p) => p.slot === slot)
     if (piece) return [{ slot, piece }]
@@ -71,6 +89,8 @@ function DayCard({ plan, onSwap }) {
           {OCCASION_LABELS[plan.occasion] ?? plan.occasion}
         </span>
         <span className={WEEK_SRC}>{copy.temps(plan.low, plan.high)}</span>
+        {plan.wet && <span className={WEATHER_WORD}>{copy.rain}</span>}
+        {plan.snow && <span className={WEATHER_WORD}>{copy.snow}</span>}
         {plan.gaps.length > 0 && (
           <span className={WEEK_SRC}>{copy.gapCount(plan.gaps.length)}</span>
         )}

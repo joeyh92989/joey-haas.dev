@@ -644,6 +644,7 @@ const TRIP_PIECE = (n, extra = {}) => ({
   available: true,
   days: ['2027-03-01', '2027-03-02'],
   checked: false,
+  needs_washing: false,
   ...extra,
 })
 const TRIP_SUMMARY = {
@@ -668,11 +669,28 @@ const TRIP = {
     { slot: 'bottom', limit: 2 },
   ],
   days: [
-    { day: '2027-03-01', occasion: 'travel', low: 50, high: 60 },
-    { day: '2027-03-02', occasion: 'event', low: 40, high: 55 },
+    {
+      day: '2027-03-01',
+      occasion: 'travel',
+      low: 50,
+      high: 60,
+      wet: true,
+      snow: true,
+    },
+    {
+      day: '2027-03-02',
+      occasion: 'event',
+      low: 40,
+      high: 55,
+      wet: false,
+      snow: false,
+    },
   ],
   packing: [
-    { slot: 'top', items: [TRIP_PIECE(1), TRIP_PIECE(2)] },
+    {
+      slot: 'top',
+      items: [TRIP_PIECE(1), TRIP_PIECE(2, { needs_washing: true })],
+    },
     { slot: 'shoes', items: [TRIP_PIECE(3)] },
   ],
   day_plans: [
@@ -681,6 +699,9 @@ const TRIP = {
       occasion: 'travel',
       low: 50,
       high: 60,
+      wet: true,
+      snow: true,
+      cold: ['shoes'],
       outfit: [
         {
           slot: 'top',
@@ -709,6 +730,9 @@ const TRIP = {
       occasion: 'event',
       low: 40,
       high: 55,
+      wet: false,
+      snow: false,
+      cold: [],
       outfit: [
         {
           slot: 'top',
