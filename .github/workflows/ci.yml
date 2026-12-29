@@ -132,7 +132,14 @@ jobs:
 
       - name: Audit dependencies
         # The pinned set Render installs, not a fresh resolve of the ranges.
-        run: pip-audit --requirement constraints.txt --no-deps --disable-pip
+        #
+        # One advisory is skipped, by id: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9),
+        # a crash in Pillow's ImageMath. No released Pillow fixes it (13.0.0 is
+        # the newest and is affected), and nothing here uses ImageMath. Remove
+        # the flag, and bump Pillow, as soon as a fixed version is out.
+        run: >-
+          pip-audit --requirement constraints.txt --no-deps --disable-pip
+          --ignore-vuln CVE-2026-137940
 
   # The migration chain tests (upgrade, downgrade, upgrade) on their own
   # Postgres: they drop and rebuild the schema, so a separate database also
