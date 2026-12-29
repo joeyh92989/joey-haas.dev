@@ -136,3 +136,32 @@ Python and comment step on the decision; check `settled`; save `passed` (its ste
 is skipped, how to force one) and `scripts/README.md`. `actionlint` clean if available.
 
 Ship notes: no migration.
+
+## Second opinion
+
+Final review of the branch: `gemini-4-neon-high`, conversation `37ce3e79-197f-4ac4-8713-05231ad773d8`,
+verdict "fix first".
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| A rehearsal in the minutes between a migration merge and its production run records a pass against the old schema | Important | accepted: no pass is recorded within an hour of the base's last migration commit; a slower or failed deploy is documented |
+| The `passed` save could turn a green rehearsal red | Important | accepted: `continue-on-error` on the write and the save |
+| A silently failed `started` save, then a failed run, then a revert skips with a stale comment | Important, judged Minor | noted: needs three rare events in a row; documented. Stopping the job on an unsaved marker would leave migrations unrehearsed during a cache outage |
+| A cancelled run's late `passed` save could be newer than the next run's `started` | Important | rejected: the concurrency group starts the next run only after the cancelled one has ended |
+| The test runs in the job that holds the Neon key | Important, judged Minor | noted: whoever reaches that job can already edit it. Move it to `scripts` once PR #1328 has landed |
+| `actions/checkout` and `setup-python` are on tags in the same job | Important, judged Minor | rejected: predates this change and follows the file's convention |
+| A symlinked package directory drops out of the hash | Important | accepted: any link or submodule under `backend/` rehearses |
+| `TYPE_CHECKING` imports are hashed; the plan claimed a naming convention that does not exist | Minor | rationale corrected; the over-approximation is kept |
+| The marker file sits in the checkout | Minor | noted: its content is no longer read |
+| Three assertions pass on an empty hash | Minor | accepted |
+| Skips outlive the Neon branch's seven days | Minor | accepted: documented; the comment remains |
+
+## Claude reviews
+
+| Review | Finding | Disposition |
+|---|---|---|
+| Whole branch (Opus) | `backend/migrations/README.md` still said the branch is replaced on every push | fixed |
+| Whole branch (Opus) | No test for a rename or a symlink; missing docstrings | fixed |
+| Whole branch (Opus) | The workflow wiring has no automated check | noted |
+| Security | An extracted cache archive can write anywhere in the job that holds the Neon key | fixed: `lookup-only`, state in the key |
+| Bug hunt | Symlinked or submodule directories; `pyproject.toml` not hashed | fixed |
