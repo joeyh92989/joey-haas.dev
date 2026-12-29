@@ -45,6 +45,10 @@ years with a read, one year's reads and counts, a row's label and its link.
 6. A read row links to the book's page, else to the one issue's page, else to the title's page.
 7. The year page waits for `comics.json` before it draws, so a tab row never pushes content down.
 8. The `/now` meta description says what is being read as well as played.
+9. Month letters with reads are underlined as the mockup draws them, although comics bars are not links.
+10. Comic Vine sends no CORS header on covers (checked in review), so a comic tile on the card is the title panel
+    until covers come from a host that does. Serving them is a separate piece of work.
+11. A book row reads "<series>, <label>" when the label does not already name the series.
 
 ## Tasks
 
@@ -73,6 +77,38 @@ snapshot does not matter.
 
 `/now` serves the title `Now · Joey Haas`.
 
+## Review
+
+Claude reviews, 2026-12-29: per-task reviews, an Opus whole-branch review, a bug hunt at medium, and a re-review of
+the fixes (approved).
+
+| Finding | Source | Disposition |
+|---|---|---|
+| Comic covers never draw on the card (no CORS) | Opus, Important | Kept: the fallback is what #1305 asks for; decision 10 |
+| Save card could draw a comics-only card when the games read failed | Bug hunt, Important | Fixed |
+| A read book showed as "Vol. 3" with no series | Opus, Important | Fixed |
+| Try again after a failed read unmounted the comics | Opus, Important | Fixed |
+| Failed comics file still claimed nothing was read | Opus, Minor | Fixed |
+| Patterns missing from `docs/design-system.md` | Bug hunt, Nit | Fixed |
+| A stalled `comics.json` holds up a games-only year | Opus, Minor | Noted: a static file on the same origin |
+| A long title can lose its issue numbers on the card | Opus, bug hunt | Noted |
+| Back from a read returns to the Games tab | Bug hunt, Nit | Noted |
+| A month with only a book of no listed issues reads "0 issues read" | Bug hunt, Nit | Noted |
+| A retry that succeeds adds the tab row and selects Games | Re-review, Minor | Noted: follows a press |
+| A series named inside its volume label by chance is not repeated | Re-review, Minor | Noted |
+
 ## Second opinion
 
-A final review runs (the diff changes prerendered public pages). Recorded here before the PR.
+Final review, `gemini-4-neon-high`, conversation `98044ce4-d93b-4478-8205-c7f2b46c2070`, 2026-12-29. Verdict: fix
+first.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Book labels lose the series title | Important | Accepted: fixed |
+| 2 | "0 of 0 read" for a book-only series | Important | Accepted: fixed |
+| 3 | Loading gate, retry and a comics-only card after a failure | Important | Accepted: retry and Save card fixed. Rejected the first-load wait for the live read: a tab row must not push content down |
+| 4 | Month letters underlined like links | Important | Rejected: the mockup Joey chose draws them so (decision 9) |
+| 5 | Rows with no numbers or id | Minor | Accepted: dropped |
+| 6 | Repeated numbers counted twice | Minor | Noted: the server never repeats one |
+| 7 | Long unbroken titles on `/now` | Minor | Accepted: they wrap, and the 320 px test has one |
+| 8 | `smoke.test.sh` has no `/now` title case | Minor | Noted: the other title checks have none; the script passes |
