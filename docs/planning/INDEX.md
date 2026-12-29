@@ -51,6 +51,8 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |
+| 2026-12-29 | [Closet listing draft and sold price: spike findings (#1296)](2026-12-29-closet-listing-draft-spike-findings.md) | spike-findings | done | #1296 | #366 |
 | 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | done | #1336 | #366 |
 | 2026-12-23 | [Public site stats never name a private list or a hidden Kitchen page (#1280)](2026-12-23-site-stats-private-paths-plan.md) | plan | done | #1280 | #366 |
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
@@ -185,6 +187,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Watching: a link never puts a private title's data on a public item (#1318)](2026-12-29-private-rating-links-design.md) | plan | done | #1318 | #933 |
 | 2026-12-23 | [Watching: want-list links and empty title snapshots (#1277, #1283)](2026-12-23-watching-link-and-snapshot-plan.md) | plan | done | #1277, #1283 | #933 |
 | 2026-12-23 | [Watching: record movie discover and Apple TV, with the source's own query (#1284)](2026-12-23-watching-recorder-plan.md) | plan | done | #1284 | #933 |
 | 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |
@@ -312,6 +315,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet sandbox: the page at /shelf/closet (#1299)](2026-12-23-closet-sandbox-page-plan.md) | plan | done | #1299 | #1289 |
 | 2026-12-23 | [Closet: the weather sentence says "layer" only when the rules add one (#1316)](2026-12-23-layer-sentence-plan.md) | plan | done | #1316 | #1289 |
 
 ### No epic

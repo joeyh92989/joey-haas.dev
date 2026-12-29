@@ -43,6 +43,12 @@ class H(http.server.BaseHTTPRequestHandler):
                 body = open(d + "/queue.body", "rb").read()
             except FileNotFoundError:
                 body = b'{"entries":[]}'
+        elif self.path == "/shelf/closet":
+            kind = "text/html"
+            try:
+                body = open(d + "/closet.body", "rb").read()
+            except FileNotFoundError:
+                body = b"<title>Joey Haas</title>"
         elif self.path == "/api/public/comics":
             kind = "application/json"
             try:
@@ -157,7 +163,17 @@ run_smoke queuevalue
 expect queuevalue "$queue_pass" PASS
 rm -f "$tmp/queue.body"
 
-# 7. The public comics body and snapshot.
+# 7. The closet sandbox's prerendered title (#1299): its own passes, the
+# shell's (no file, or no rewrite) fails.
+closet_line="GET /shelf/closet has its own prerendered title"
+echo '<title>Try the closet · My Shelf</title>' >"$tmp/closet.body"
+run_smoke closetown
+expect closetown "$closet_line" PASS
+rm -f "$tmp/closet.body"
+run_smoke closetshell
+expect closetshell "$closet_line" FAIL
+
+# 8. The public comics body and snapshot.
 comics_api="public comics (API) exposes no private fields"
 comics_snap="public comics (snapshot) exposes no private fields"
 comics_reads="GET /api/public/comics has its reads"

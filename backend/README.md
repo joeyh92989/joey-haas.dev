@@ -116,10 +116,13 @@ what brings a new disc's metadata over. A title in neither the pool nor on a dis
 public. A want-list film (`owned_format` none) is never linked to a title:
 `PATCH /api/items/{id}` unlinks a film set to `none`, and links one that becomes owned unless the
 title already holds a disc, or title and item differ in `is_public` and the title is public or holds
-a rating or any watch (#1277). Nothing retries a skipped link on its own, and publishing the item
-later does not. The owner can retry by setting the item to the want list and back to owned once the
-visibilities match, or `POST /api/watching/rate` with a rating links an unlinked owned disc (that
-route checks no visibility; the Rate a few page hides titles already rated or watched). The pure steps (`classify`,
+a rating or any watch (#1277). No new link puts a private title's rating or watches on a public
+item: bulk create and `POST /api/watching/rate` skip that link (#1318). Nothing retries a skipped
+link on its own, and publishing the item later does not. The owner can retry by setting the item to
+the want list and back to owned once the visibilities match, or `POST /api/watching/rate` with a
+rating links an unlinked owned disc, unless the disc is public and the private title holds a rating
+or a watch (#1318; the Rate a few page hides titles already rated or watched). Clearing a rating never links. The
+pure steps (`classify`,
 `candidate_entries`, `pack`) are tested without a database. Plan:
 `docs/planning/2026-12-17-watching-queue-build-design.md`.
 

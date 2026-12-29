@@ -124,6 +124,8 @@ watched_title="$(curl -s -m 90 "$SITE_URL/shelf/watched" | grep -o '<title>[^<]*
 check_equals "GET /shelf/watched has its own prerendered title" "$watched_title" "<title>Watched · My Shelf</title>"
 queue_title="$(curl -s -m 90 "$SITE_URL/shelf/queue" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/queue has its own prerendered title" "$queue_title" "<title>This week · My Shelf</title>"
+closet_title="$(curl -s -m 90 "$SITE_URL/shelf/closet" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /shelf/closet has its own prerendered title" "$closet_title" "<title>Try the closet · My Shelf</title>"
 # IndieWeb identity (#866): parsers that run no JS read the served HTML, so
 # the h-card and the rel="me" links must be in the prerendered file itself.
 home_html="$(curl -s -m 90 "$SITE_URL/")"

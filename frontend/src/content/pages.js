@@ -9,6 +9,7 @@
  * page needs its row here and a rewrite in render.yaml (see CLAUDE.md).
  */
 import { clip } from '../lib/clip.js'
+import { CLOSET_SANDBOX, CLOSET_SANDBOX_PATH } from './closetSandbox.js'
 import { daily } from './daily.js'
 import { intake } from './intake.js'
 import { kitchen } from './kitchen.js'
@@ -85,6 +86,13 @@ export const STATIC_PAGES = [
     spine.comics.lede,
   ),
   row(intake.path, intake.title, intake.headTitle, intake.description),
+  row(
+    CLOSET_SANDBOX_PATH,
+    CLOSET_SANDBOX.title,
+    `${CLOSET_SANDBOX.title} · ${spine.name}`,
+    CLOSET_SANDBOX.metaDescription,
+    ['closet', 'outfit', 'wardrobe', 'clothes'],
+  ),
   row(
     spine.lists.path,
     spine.lists.title,

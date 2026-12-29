@@ -49,6 +49,7 @@ export const PAGE_NAMES = {
   '/shelf/next': 'My Shelf · What’s next',
   '/shelf/how': 'How My Shelf works',
   '/shelf/intake': 'My Shelf · Intake demo',
+  '/shelf/closet': 'My Shelf · Closet sandbox',
   '/shelf/year': 'My Shelf · This year',
   '/shelf/taste': 'My Shelf · Taste Match',
   '/shelf/watched': 'My Shelf · Watched',

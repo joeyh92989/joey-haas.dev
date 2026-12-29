@@ -89,6 +89,7 @@ const PUBLIC = [
   '/shelf/intake',
   '/shelf/year',
   '/shelf/how/',
+  '/shelf/closet',
 ]
 const ADMIN = [
   ['/admin', 'home'],

@@ -77,6 +77,7 @@ _EXACT_PATHS = frozenset(
         "/shelf/next",
         "/shelf/how",
         "/shelf/intake",
+        "/shelf/closet",
         "/shelf/year",
         "/shelf/3d",
         "/shelf/lists",
