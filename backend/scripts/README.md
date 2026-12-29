@@ -228,6 +228,29 @@ and its tests mock the content module. The recorder's own tests run on
 `tests/fixtures/intake_demo/provisional.json`, a hand-made model answer and
 search results, never on the public file. Re-record rather than edit.
 
+## record_closet_sandbox.py
+
+Writes `frontend/src/content/closet-sandbox.json`, the answers the public
+closet sandbox reads (#1298): every temperature pair, occasion and bike
+setting, run through the real rules in `closet/domain.py` over the invented
+wardrobe in `closet/sandbox.py`. The file's shape is described there.
+
+**Why a generated file:** the public page makes no API call and holds no
+second copy of a rule.
+
+```bash
+./.venv/bin/python scripts/record_closet_sandbox.py
+./.venv/bin/python scripts/record_closet_sandbox.py --out /tmp/sandbox.json
+```
+
+**Needs** nothing: no database, network, model or environment variable.
+
+**Rerun it** after any change to a closet rule or to the wardrobe, and commit
+the result. `tests/test_closet_sandbox.py` (in `backend`) fails on any
+difference, so never edit the file by hand. The page's steps are 5 degrees;
+rain, snow and wear history are not in it. The same test holds the file under
+200 KB raw and 20 KB gzipped.
+
 ## record_closet_fixtures.py
 
 Records one Marine Layer and one Duer product link for the closet's link way
