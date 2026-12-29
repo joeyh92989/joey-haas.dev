@@ -112,6 +112,8 @@ esac
 # Render began redirecting /about to /about/ (curl does not follow it).
 about_title="$(curl -s -m 90 "$SITE_URL/about" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /about has its own prerendered title" "$about_title" "<title>About · Joey Haas</title>"
+now_title="$(curl -s -m 90 "$SITE_URL/now" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /now has its own prerendered title" "$now_title" "<title>Now · Joey Haas</title>"
 next_title="$(curl -s -m 90 "$SITE_URL/shelf/next" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/next has its own prerendered title" "$next_title" "<title>What’s next · My Shelf</title>"
 games_title="$(curl -s -m 90 "$SITE_URL/shelf/games" | grep -o '<title>[^<]*</title>')"
