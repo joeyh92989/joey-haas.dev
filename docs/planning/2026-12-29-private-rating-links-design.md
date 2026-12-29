@@ -1,6 +1,6 @@
 ---
 type: plan
-status: in-progress
+status: active
 issue: 1318
 epic: 933
 kind: bug fix (backend, privacy)
