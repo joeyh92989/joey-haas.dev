@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import { NOW_FINISHED, NOW_RSS } from '../components/sharedClasses.js'
+import {
+  NOW_FINISHED,
+  NOW_RSS,
+  PHONE_LINK,
+} from '../components/sharedClasses.js'
 import { Link } from 'react-router'
 import RecordCard from '../components/RecordCard.jsx'
 import {
@@ -29,7 +33,7 @@ import { usePageTitle } from '../lib/usePageTitle.js'
 import { MONTH_YEAR as MONTH, DAY_YEAR as DAY } from '../lib/formatDate.js'
 
 /** A dated row: a hairline under each, so a list reads as a ledger. */
-const ROW = 'border-b border-line-card py-3'
+const ROW = 'border-b border-line-card py-3 [@media(max-width:700px)]:py-1'
 
 /** The dated lists: paused, finished, read. */
 const LIST = `now-finished ${NOW_FINISHED} m-0 grid list-none gap-0 p-0`
@@ -210,7 +214,9 @@ export default function Now() {
               <ul className={LIST}>
                 {paused.map((item) => (
                   <li key={item.id} className={ROW}>
-                    <Link to={itemPath(item)}>{item.title}</Link>
+                    <Link to={itemPath(item)} className={PHONE_LINK}>
+                      {item.title}
+                    </Link>
                     {item.paused_on && (
                       <span className="muted">
                         {' '}
@@ -250,7 +256,9 @@ export default function Now() {
               <ul className={LIST}>
                 {finished.map((item) => (
                   <li key={item.id} className={ROW}>
-                    <Link to={itemPath(item)}>{item.title}</Link>
+                    <Link to={itemPath(item)} className={PHONE_LINK}>
+                      {item.title}
+                    </Link>
                     {item.again && <AgainTag />}
                     <span className="muted">
                       {' '}
@@ -297,7 +305,9 @@ export default function Now() {
               <ul className={LIST}>
                 {reads.map((row) => (
                   <li key={readKey(row)} className={ROW}>
-                    <Link to={readPath(row)}>{readLabel(row)}</Link>
+                    <Link to={readPath(row)} className={PHONE_LINK}>
+                      {readLabel(row)}
+                    </Link>
                     <span className="muted">
                       {' '}
                       · {DAY.format(utc(row.read_on))}

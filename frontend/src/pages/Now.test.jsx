@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Now from './Now.jsx'
+import { PHONE_LINK } from '../components/sharedClasses.js'
 
 const snapshots = vi.hoisted(() => ({
   items: null,
@@ -214,6 +215,7 @@ describe('Now', () => {
     renderPage()
     expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
   })
+
   const heading = (level, name) =>
     screen.queryByRole('heading', { level, name })
   const loaded = () =>
@@ -350,5 +352,25 @@ describe('Now', () => {
     renderPage()
 
     expect(await screen.findByText(line)).toBeInTheDocument()
+  })
+
+  it('gives every list link a 44px tap target on phones', async () => {
+    snapshots.items = [
+      item('1', { title: 'Elden Ring', status: 'paused' }),
+      item('2', {
+        title: 'Pikmin 4',
+        status: 'finished',
+        finished_at: '2026-09-30',
+      }),
+    ]
+    snapshots.comics = { reads: [read(3)] }
+    renderPage()
+    await loaded()
+
+    for (const name of ['Elden Ring', 'Pikmin 4', 'Lantern Ward #3']) {
+      const link = screen.getByRole('link', { name })
+      expect(link).toHaveClass(...PHONE_LINK.split(' '))
+      expect(link.closest('li')).toHaveClass('[@media(max-width:700px)]:py-1')
+    }
   })
 })
