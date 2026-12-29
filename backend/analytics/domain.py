@@ -22,7 +22,9 @@ enough on one free dyno); and the body is capped at MAX_BODY_BYTES.
 
 The public read names a page only when `is_public_path` accepts it, so a
 private item's or list's page, a hidden Kitchen page, and any path no rule
-covers stay unnamed. The admin read names every path.
+covers stay unnamed. A number in a path (a comic's issue, edition or volume,
+a year, a month) is named only when that page exists, since a caller chooses
+the digits. The admin read names every path.
 """
 
 from __future__ import annotations
@@ -156,13 +158,14 @@ _GOOGLE = re.compile(r"(?:www\.)?google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2
 # An item page's path, before and after the /spine -> /shelf rename, with the
 # optional comic suffix: an issue (/<n>), a collected edition (/ed-...) or a
 # volume (/vol-<n>).
-# The group is the item's id or slug.
-ITEM_PATH = re.compile(rf"/(?:shelf|spine)/({_ITEM_KEY})(?:/{_ITEM_PART})?")
+# The groups are the item's id or slug, and that suffix or None.
+ITEM_PATH = re.compile(rf"/(?:shelf|spine)/({_ITEM_KEY})(?:/({_ITEM_PART}))?")
 _LIST_PATH = re.compile(r"/shelf/lists/([a-z0-9]+(?:-[a-z0-9]+)*)")
 _RECIPE_PATH = re.compile(r"/kitchen/([a-z0-9]+(?:-[a-z0-9]+)*)")
-# Year and month pages, before and after the rename: digits, naming nothing.
+# Year and month pages, before and after the rename. The group is the year or
+# the month.
 _DATED_PATH = re.compile(
-    r"/(?:shelf|spine)/(?:year/[0-9]{4}|journal/[0-9]{4}-[0-9]{2})"
+    r"/(?:shelf|spine)/(?:year/([0-9]{4})|journal/([0-9]{4}-[0-9]{2}))"
 )
 # Fixed pages an older site counted: before the /spine -> /shelf rename, and in
 # sections since removed. Their slug pages (/blog/<slug>, /til/<slug>,
@@ -332,6 +335,9 @@ def is_public_path(
     path: str,
     *,
     item_keys: Container[str],
+    item_parts: Mapping[str, Container[str]],
+    years: Container[str],
+    months: Container[str],
     list_slugs: Container[str],
     kitchen_enabled: bool,
     recipes: Container[str],
@@ -340,15 +346,20 @@ def is_public_path(
 
     An allowlist: anything no rule accepts is False. `item_keys` are the
     public items' ids and slugs, `list_slugs` the public lists' slugs.
+    `item_parts` gives, under each of an item's keys, the pages it has below
+    its own ("12", "ed-1-6", "vol-3"); `years` ("2026") and `months`
+    ("2026-11") are those whose pages may be named.
     """
     if path == "/kitchen":
         return kitchen_enabled
     if path in _EXACT_PATHS or path in _LEGACY_PATHS:
         return True
-    if _DATED_PATH.fullmatch(path):
-        return True
+    if dated := _DATED_PATH.fullmatch(path):
+        year, month = dated.groups()
+        return year in years if year else month in months
     if item := ITEM_PATH.fullmatch(path):
-        return item.group(1) in item_keys
+        key, part = item.groups()
+        return key in item_keys and (part is None or part in item_parts.get(key, ()))
     if ranked := _LIST_PATH.fullmatch(path):
         return ranked.group(1) in list_slugs
     if recipe := _RECIPE_PATH.fullmatch(path):

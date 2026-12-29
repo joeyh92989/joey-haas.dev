@@ -21,6 +21,7 @@ no IP or user agent stored; a visitor is a daily-salted hash.
 - A new public route needs a path in `_EXACT_PATHS` or `_PATTERNS` in `domain.py` (and a reserved slug).
 - The public read never shows a referrer host as sent: `public_referrer_name` gives the listed domain for it or a subdomain of it, `google.com` for a Google search host, and nothing otherwise (counted in `referrers_other`). The host comes from the unauthenticated beacon. The admin read keeps full hosts.
 - The public read is an allowlist: a new public route also needs a rule in `is_public_path`, or it is counted but never named.
+- The public read names a number in a path only when that page exists, since the beacon's caller chooses the digits: a comic's issue, edition or volume page as `public.issues.load_comic_index` lists it, and a year or month page only if a public item has a finish, finished run or play session in it, or it is today's or yesterday's (UTC). The beacon, the admin read and the totals are unaffected.
 - `KITCHEN_ENABLED` and `KITCHEN_RECIPES` copy `frontend/src/content/kitchen.js` and `content/recipes/`. Change them in the same PR; `tests/test_analytics.py` fails when they differ.
 - No module over 800 lines.
 

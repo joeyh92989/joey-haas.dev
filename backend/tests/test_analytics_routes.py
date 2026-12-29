@@ -26,16 +26,21 @@ from analytics.routes import (
 from analytics.routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from models import (
+    ComicVolume,
     DailyStat,
     Item,
     ItemStatus,
     ItemType,
     PageView,
+    PlaySession,
+    Playthrough,
+    PlaythroughOutcome,
     ShelfList,
 )
 from request_body import read_capped
 from shelf import items_routes
 from shelf import lists as shelf_lists
+from tests.volume_seed import seed_volumes
 
 pytestmark = pytest.mark.asyncio
 
@@ -531,6 +536,7 @@ async def test_site_stats_never_lists_a_private_item_page(sessionmaker_for_test)
         shown = Item(type=ItemType.GAME, title="Shown", status=ItemStatus.BACKLOG)
         hidden = Item(type=ItemType.GAME, title="Hidden", status=ItemStatus.BACKLOG)
         shown.is_public, hidden.is_public = True, False
+        shown.finished_at = date(2026, 11, 5)
         session.add_all([shown, hidden])
         await session.commit()
         shown_id, hidden_id = str(shown.id), str(hidden.id)
@@ -566,6 +572,8 @@ async def test_site_stats_never_lists_a_private_series_issue_or_edition(
         hidden = Item(type=ItemType.COMIC, title="Hidden", status=ItemStatus.BACKLOG)
         shown.is_public, hidden.is_public = True, False
         session.add_all([shown, hidden])
+        for series in (shown, hidden):
+            await _books(session, series, [(1, 6), (7, 12), (7, 12)], "vol-3")
         await session.commit()
         shown_id, hidden_id = str(shown.id), str(hidden.id)
     parts = ("1", "12", "ed-1-6", "ed-7-12-2", "vol-3")
@@ -581,6 +589,182 @@ async def test_site_stats_never_lists_a_private_series_issue_or_edition(
     # The views still count; only the private series' paths are withheld.
     assert public["views"] == 2 * len(parts)
     assert f"/shelf/{hidden_id}/ed-1-6" in {row["value"] for row in admin["pages"]}
+
+
+async def _books(session, series, ranges, volume_slug):
+    """Gives a comic owned books: an `ed-<from>-<to>` volume per range, which
+    makes those issues pages, and one more volume with no issues."""
+    await seed_volumes(session, series, [{"from": a, "to": b} for a, b in ranges])
+    session.add(
+        ComicVolume(
+            item_id=series.id,
+            slug=volume_slug,
+            position=len(ranges),
+            label="Book",
+            kind="trade",
+            owned=True,
+            read=False,
+        )
+    )
+
+
+async def _seed_numbered_pages(factory) -> dict[str, str]:
+    """An invented public comic and game with dated history, and a private
+    game whose dates must count for nothing. Returns their ids."""
+    async with factory() as session:
+        comic = Item(
+            type=ItemType.COMIC,
+            title="Lantern Ward",
+            status=ItemStatus.BACKLOG,
+            is_public=True,
+        )
+        game = Item(
+            type=ItemType.GAME,
+            title="Paper Harbour",
+            status=ItemStatus.FINISHED,
+            finished_at=date(2021, 4, 2),
+            is_public=True,
+        )
+        hidden = Item(
+            type=ItemType.GAME,
+            title="Quiet Orchard",
+            status=ItemStatus.FINISHED,
+            finished_at=date(2019, 3, 9),
+            is_public=False,
+        )
+        session.add_all([comic, game, hidden])
+        await _books(session, comic, [(1, 3)], "vol-2")
+        session.add(
+            ComicVolume(
+                item_id=comic.id,
+                slug="vol-9",
+                position=9,
+                label="Not on the shelf",
+                kind="trade",
+                owned=False,
+                read=False,
+            )
+        )
+        session.add_all(
+            [
+                Playthrough(
+                    item_id=game.id,
+                    number=1,
+                    finished_on=date(2022, 5, 3),
+                    outcome=PlaythroughOutcome.FINISHED,
+                ),
+                Playthrough(
+                    item_id=game.id,
+                    number=2,
+                    finished_on=date(2018, 8, 3),
+                    outcome=PlaythroughOutcome.ABANDONED,
+                ),
+                PlaySession(item_id=game.id, played_on=date(2023, 6, 4)),
+                Playthrough(
+                    item_id=hidden.id,
+                    number=1,
+                    finished_on=date(2017, 2, 3),
+                    outcome=PlaythroughOutcome.FINISHED,
+                ),
+                PlaySession(item_id=hidden.id, played_on=date(2016, 1, 4)),
+            ]
+        )
+        await session.commit()
+        return {"comic": str(comic.id), "game": str(game.id)}
+
+
+async def _numbered_reads(factory, monkeypatch, paths):
+    """`paths` viewed today and in a day that only daily_stats still holds,
+    just after a new year by the app's clock. Returns the public body and the
+    admin read over everything."""
+    monkeypatch.setattr("analytics.domain.LIST_SIZE", 100)
+    clock = Clock(datetime(2027, 1, 1, 0, 30, tzinfo=UTC))
+    today, rolled = date(2027, 1, 1), date(2026, 10, 25)
+    for path in paths:
+        await _view(factory, today, path=path)
+    async with factory() as session:
+        session.add_all(
+            DailyStat(day=rolled, dimension=dimension, value=value, views=n, visitors=n)
+            for dimension, value, n in (
+                ("total", "", len(paths)),
+                *(("path", path, 1) for path in paths),
+            )
+        )
+        await session.commit()
+    async with client_for(factory, clock) as client:
+        public = (await client.get("/api/public/site-stats")).json()
+    async with client_for(factory, clock, signed_in=True) as client:
+        admin = (await client.get("/api/analytics?range=all")).json()
+    return public, admin
+
+
+async def test_site_stats_never_lists_numbers_that_match_no_page(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    ids = await _seed_numbered_pages(factory)
+    comic = ids["comic"]
+    paths = [
+        f"/shelf/{comic}/ed-1-1-99999999999999999999",
+        "/shelf/lantern-ward/ed-1-3-77",
+        "/shelf/lantern-ward/9999",
+        f"/spine/{comic}/4",
+        "/shelf/lantern-ward/vol-77",
+        "/shelf/lantern-ward/vol-9",
+        "/spine/lantern-ward/vol-77",
+        f"/shelf/{ids['game']}/12",
+        "/shelf/year/1488",
+        "/spine/year/1488",
+        "/shelf/journal/6969-99",
+        "/spine/journal/6969-99",
+        # A year with history, a month without.
+        "/shelf/journal/2021-07",
+        # An abandoned run is not a finish.
+        "/shelf/year/2018",
+        # Only the private game has these.
+        "/shelf/year/2019",
+        "/shelf/journal/2019-03",
+        "/shelf/year/2017",
+        "/shelf/journal/2016-01",
+    ]
+    public, admin = await _numbered_reads(factory, monkeypatch, paths)
+    for span in ("thirty", "all"):
+        assert _paths(public[span]) == set(), span
+    assert public["thirty"]["views"] == len(paths)
+    assert public["all"]["views"] == admin["views"] == 2 * len(paths)
+    assert _paths(admin) == set(paths)
+
+
+async def test_site_stats_lists_the_numbered_pages_that_exist(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    ids = await _seed_numbered_pages(factory)
+    comic = ids["comic"]
+    paths = [
+        "/shelf/lantern-ward/1",
+        f"/shelf/{comic}/3",
+        f"/spine/{comic}/2",
+        "/shelf/lantern-ward/ed-1-3",
+        f"/shelf/{comic}/vol-2",
+        # A finish on the item, a finished run, a play session.
+        "/shelf/year/2021",
+        "/spine/year/2021",
+        "/shelf/journal/2021-04",
+        "/shelf/year/2022",
+        "/shelf/journal/2022-05",
+        "/shelf/year/2023",
+        "/spine/journal/2023-06",
+        # Today and yesterday by the app's clock, with nothing dated in either.
+        "/shelf/year/2027",
+        "/shelf/journal/2027-01",
+        "/shelf/year/2026",
+        "/shelf/journal/2026-12",
+    ]
+    public, admin = await _numbered_reads(factory, monkeypatch, paths)
+    for span in ("thirty", "all"):
+        assert _paths(public[span]) == set(paths), span
+    assert _paths(admin) == set(paths)
 
 
 async def _both_reads(factory, paths):

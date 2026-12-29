@@ -393,6 +393,9 @@ def _nameable(path: str, **changes) -> bool:
     """is_public_path with every sample entity public and Kitchen shown."""
     public = {
         "item_keys": {SAMPLE_PARAMS["id"]},
+        "item_parts": {SAMPLE_PARAMS["id"]: {SAMPLE_PARAMS["part"]}},
+        "years": {SAMPLE_PARAMS["year"]},
+        "months": {SAMPLE_PARAMS["month"]},
         "list_slugs": {SAMPLE_PARAMS["slug"]},
         "kitchen_enabled": True,
         "recipes": {SAMPLE_PARAMS["slug"]},
@@ -454,6 +457,32 @@ def test_a_path_is_not_named_without_its_public_entity():
     assert not _nameable("/kitchen/a-sample-slug", recipes=set())
     assert not _nameable("/kitchen", kitchen_enabled=False)
     assert not _nameable("/kitchen/a-sample-slug", kitchen_enabled=False)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"/shelf/{SAMPLE_PARAMS['id']}/ed-1-1-99999999999999999999",
+        f"/shelf/{SAMPLE_PARAMS['id']}/59",
+        f"/spine/{SAMPLE_PARAMS['id']}/vol-9",
+        "/shelf/year/1488",
+        "/spine/year/1488",
+        "/shelf/journal/6969-99",
+        "/spine/journal/6969-99",
+        "/shelf/journal/2026-11",
+    ],
+)
+def test_a_number_that_matches_no_page_is_not_named(path):
+    """The beacon is unauthenticated: a caller chooses these digits (#1352)."""
+    assert not _nameable(path)
+
+
+def test_an_items_parts_are_its_own():
+    other = "another-comic"
+    keys = {SAMPLE_PARAMS["id"], other}
+    assert _nameable(f"/shelf/{SAMPLE_PARAMS['id']}/58", item_keys=keys)
+    assert _nameable(f"/spine/{SAMPLE_PARAMS['id']}/58", item_keys=keys)
+    assert not _nameable(f"/shelf/{other}/58", item_keys=keys)
 
 
 CONTENT = APP_JSX.parent / "content"

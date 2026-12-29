@@ -14,7 +14,8 @@ for the last thirty days and for everything, with the public reductions
 (a referrer is named only as a domain on analytics.PUBLIC_REFERRER_DOMAINS or
 "google.com", and only with PUBLIC_REFERRER_MIN visitors, a page is listed only when
 analytics.domain.is_public_path accepts it, so never a private item's or
-list's or a hidden Kitchen page, no best-day referrer), cached
+list's or a hidden Kitchen page, and never a comic part, year or month that
+has no page; no best-day referrer), cached
 for an hour on the cache the admin read shares, so the rollup clears both.
 """
 
@@ -28,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
-from sqlalchemy import delete, distinct, func, literal_column, select
+from sqlalchemy import delete, distinct, func, literal_column, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytics import domain
@@ -54,7 +55,16 @@ from core.deps import get_session, get_session_factory, state_of
 from daily_cap import DailyCap
 from db import rowcount
 from misc_schemas import AdminSummaryOut, RollupOut
-from models import DailyStat, Item, PageView, ShelfList
+from models import (
+    DailyStat,
+    Item,
+    PageView,
+    PlaySession,
+    Playthrough,
+    PlaythroughOutcome,
+    ShelfList,
+)
+from public.issues import load_comic_index
 from public.outputs import PublicSiteStatsOut
 from request_body import read_capped
 
@@ -264,10 +274,35 @@ async def load_summary(
     )
 
 
-async def public_path_filter(session: AsyncSession) -> Callable[[str], bool]:
+async def _public_dates(session: AsyncSession, today: date) -> set[date]:
+    """The days that give a year or month page something to show: a public
+    item's finish, finished run or play session. `today` and the day before
+    are added, so the current pages are named even while empty (the owner's
+    date can be a day behind UTC)."""
+    query = union(
+        select(Item.finished_at).where(Item.is_public, Item.finished_at.is_not(None)),
+        select(Playthrough.finished_on)
+        .join(Item, Item.id == Playthrough.item_id)
+        .where(
+            Item.is_public,
+            Playthrough.outcome == PlaythroughOutcome.FINISHED,
+            Playthrough.finished_on.is_not(None),
+        ),
+        select(PlaySession.played_on)
+        .join(Item, Item.id == PlaySession.item_id)
+        .where(Item.is_public),
+    )
+    days = {day for day in (await session.scalars(query)).all() if day is not None}
+    return {*days, today, today - timedelta(days=1)}
+
+
+async def public_path_filter(
+    session: AsyncSession, today: date
+) -> Callable[[str], bool]:
     """A keep_path for the public read: analytics.domain.is_public_path over
-    the public items and lists as they are now. A page is named by id or slug
-    (#479); either counts as the item."""
+    the public items and lists as they are `today`. A page is named by id or
+    slug (#479); either counts as the item. A comic's issue and volume pages
+    are the ones the build makes (load_comic_index)."""
     items: set[str] = set()
     for item_id, slug in (
         await session.execute(select(Item.id, Item.slug).where(Item.is_public))
@@ -275,6 +310,16 @@ async def public_path_filter(session: AsyncSession) -> Callable[[str], bool]:
         items.add(str(item_id))
         if slug:
             items.add(slug)
+    parts: dict[str, set[str]] = {}
+    for comic in await load_comic_index(session, today):
+        pages = {str(issue.number) for issue in comic.issues}
+        pages.update(volume.slug for volume in comic.volumes)
+        parts[str(comic.item_id)] = pages
+        if comic.item_slug:
+            parts[comic.item_slug] = pages
+    days = await _public_dates(session, today)
+    years = {f"{day.year:04}" for day in days}
+    months = {f"{day.year:04}-{day.month:02}" for day in days}
     lists = set(
         (await session.scalars(select(ShelfList.slug).where(ShelfList.is_public))).all()
     )
@@ -283,6 +328,9 @@ async def public_path_filter(session: AsyncSession) -> Callable[[str], bool]:
         return is_public_path(
             path,
             item_keys=items,
+            item_parts=parts,
+            years=years,
+            months=months,
             list_slugs=lists,
             kitchen_enabled=domain.KITCHEN_ENABLED,
             recipes=domain.KITCHEN_RECIPES,
@@ -343,7 +391,7 @@ async def site_stats(
         reductions = {
             "fold_referrers_below": PUBLIC_REFERRER_MIN,
             "name_referrer": public_referrer_name,
-            "keep_path": await public_path_filter(session),
+            "keep_path": await public_path_filter(session, today),
         }
         summaries = await load_summaries(session, ["30d", "all"], today, **reductions)
         return {"thirty": summaries["30d"], "all": summaries["all"]}
