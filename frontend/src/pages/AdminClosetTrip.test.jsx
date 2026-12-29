@@ -292,6 +292,75 @@ describe('AdminClosetTrip', () => {
     await act(async () => pending[0](json(trip())))
   })
 
+  describe('tab keyboard', () => {
+    async function open() {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      renderAt()
+      return {
+        packing: await screen.findByRole('tab', { name: copy.packingTab }),
+        days: screen.getByRole('tab', { name: copy.daysTab }),
+      }
+    }
+    const focused = (element) => waitFor(() => expect(element).toHaveFocus())
+
+    it('names the tab list', async () => {
+      await open()
+      expect(
+        screen.getByRole('tablist', { name: copy.tabsLabel }),
+      ).toBeInTheDocument()
+    })
+
+    it('has only the selected tab in the Tab order', async () => {
+      const { packing, days } = await open()
+      expect(packing).toHaveAttribute('tabindex', '0')
+      expect(days).toHaveAttribute('tabindex', '-1')
+      await userEvent.click(days)
+      expect(days).toHaveAttribute('tabindex', '0')
+      expect(packing).toHaveAttribute('tabindex', '-1')
+    })
+
+    it('moves focus with the arrows, Home and End without selecting', async () => {
+      const { packing, days } = await open()
+      act(() => packing.focus())
+      for (const [key, to] of [
+        ['{ArrowRight}', days],
+        ['{ArrowLeft}', packing],
+        ['{End}', days],
+        ['{Home}', packing],
+        ['{End}', days],
+      ]) {
+        await userEvent.keyboard(key)
+        await focused(to)
+      }
+      expect(packing).toHaveAttribute('aria-selected', 'true')
+      expect(days).toHaveAttribute('aria-selected', 'false')
+    })
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('selects the focused tab with %s', async (_, key) => {
+      const { packing, days } = await open()
+      act(() => packing.focus())
+      await userEvent.keyboard('{ArrowRight}')
+      await focused(days)
+      await userEvent.keyboard(key)
+      expect(days).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByText('50 to 60 F')).toBeInTheDocument()
+    })
+
+    it('reaches the panel with Tab, with a focus ring and the same text size', async () => {
+      const { packing } = await open()
+      act(() => packing.focus())
+      await userEvent.tab()
+      const panel = screen.getByRole('tabpanel')
+      expect(panel).toHaveFocus()
+      expect(panel).toHaveAttribute('aria-labelledby', packing.id)
+      expect(panel).toHaveClass('focus-ring', 'text-[length:inherit]')
+      expect(panel).not.toHaveClass('text-sm')
+    })
+  })
+
   it('ties each tab to the panel and the panel to its tab', async () => {
     stub({ [`GET /trips/${ID}`]: () => json(trip()) })
     renderAt()
