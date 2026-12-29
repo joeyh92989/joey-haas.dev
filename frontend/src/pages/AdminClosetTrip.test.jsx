@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.jsx'
 import AdminClosetTrip from './AdminClosetTrip.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
@@ -130,6 +131,22 @@ function renderAt(path = `/admin/closet/trips/${ID}`) {
   )
 }
 
+/** The real route table, with a way to move it to another trip. */
+function renderApp() {
+  let navigate
+  function Grab() {
+    navigate = useNavigate()
+    return null
+  }
+  render(
+    <MemoryRouter initialEntries={[`/admin/closet/trips/${ID}`]}>
+      <App />
+      <Grab />
+    </MemoryRouter>,
+  )
+  return (id) => act(() => navigate(`/admin/closet/trips/${id}`))
+}
+
 const text = (element) => element.textContent
 
 beforeEach(() => {
@@ -155,6 +172,24 @@ describe('AdminClosetTrip', () => {
     )
     expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
     expect(screen.getByText(/Mar 1 to Mar 2, 2027/)).toBeInTheDocument()
+  })
+
+  // App.jsx keys the page by id and AdminLayout keys its boundary by path;
+  // either one remounts it, so this fails only if both go.
+  it('starts fresh on a new trip id through the app routes', async () => {
+    const NEXT = '22222222-2222-4222-8222-222222222222'
+    stub({
+      'GET /api/auth/me': () => json({ email: 'admin@example.com' }),
+      [`GET /trips/${ID}`]: () => json(trip()),
+      [`GET /trips/${NEXT}`]: () => new Promise(() => {}),
+    })
+    const go = renderApp()
+    const first = { level: 1, name: 'Test trip' }
+    await screen.findByRole('heading', first)
+    await go(NEXT)
+    expect(screen.queryByRole('heading', first)).toBeNull()
+    await go('not-a-uuid')
+    expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
   })
 
   it('has the Packing list tab by default, then Days', async () => {
