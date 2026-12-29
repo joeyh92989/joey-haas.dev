@@ -32,6 +32,13 @@ function expectSectionHead(heading) {
   expect(heading.className).toMatch(/\bborder-b\b/)
 }
 
+/** A subsection under one of them: serif, a step down, with no rule. */
+function expectSubHead(heading) {
+  expect(heading.className).toMatch(/\bfont-heading\b/)
+  expect(heading.className).toMatch(/\btext-lg\b/)
+  expect(heading.className).not.toMatch(/\bborder-b\b/)
+}
+
 describe('Projects on the design system', () => {
   it('draws each project as a numbered record card', () => {
     const { container } = inRouter(<Projects />)
@@ -212,8 +219,11 @@ describe('Now and Colophon on the design system', () => {
     expect(screen.getByRole('heading', { level: 1 }).className).toMatch(
       /\bfont-heading\b/,
     )
+    expectSectionHead(
+      await screen.findByRole('heading', { level: 2, name: 'Games' }),
+    )
     for (const name of ['Playing', 'Paused', 'Up next', 'Recently finished']) {
-      expectSectionHead(await screen.findByRole('heading', { level: 2, name }))
+      expectSubHead(screen.getByRole('heading', { level: 3, name }))
     }
     // Up next is a record card without a catalogue number: not a collection.
     const card = screen
