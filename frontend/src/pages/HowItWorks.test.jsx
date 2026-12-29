@@ -154,6 +154,28 @@ describe('HowItWorks', () => {
     ).toHaveAttribute('href', '/shelf/next#pick-for-me')
   })
 
+  it('links the closet page after the nine stops, above the closing links', () => {
+    mockData({ items: empty, next: empty })
+    const { container } = renderAt()
+    const closet = container.querySelector('.tour-closet')
+    expect(closet).toHaveTextContent(
+      'The closet picks my outfit from the weather, the occasion and whether I’m biking. You can try its rules on an invented wardrobe.',
+    )
+    const link = within(closet).getByRole('link', { name: 'Try the closet' })
+    expect(link).toHaveAttribute('href', '/shelf/closet')
+    expect(link).toHaveClass(
+      '[@media(max-width:700px)]:inline-flex',
+      '[@media(max-width:700px)]:min-h-11',
+    )
+    const closing = container.querySelector('.tour-closing')
+    expect(stop(9).compareDocumentPosition(closet)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(closet.compareDocumentPosition(closing)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
   it('shows a top-pick cartridge and a skipped row on stop 2', () => {
     mockData({ items: ready(ITEMS), next: ready(NEXT) })
     renderAt()

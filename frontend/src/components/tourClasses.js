@@ -85,6 +85,11 @@ export const TOUR_STOP_WHY =
 
 export const TOUR_STOP_LINKS = 'flex flex-wrap gap-y-2 gap-x-4 mt-3'
 
+/** The closet sandbox's sentence and link, between the last stop and the
+ *  closing links. The link is a standalone 44px target on a phone. */
+export const TOUR_CLOSET =
+  'border-t border-t-(--line) text-(--text-2) mt-8 pt-6 [&_p]:max-w-[min(45rem,68ch)] [&_p]:m-0 [&_p+p]:mt-2'
+
 export const TOUR_CLOSING =
   'flex flex-wrap border-t border-t-(--line) text-[0.875rem] gap-y-2 gap-x-6 mt-8 pt-4'
 

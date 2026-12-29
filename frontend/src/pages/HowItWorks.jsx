@@ -20,6 +20,7 @@ import {
 } from '../components/tonightClasses.js'
 import {
   HOW_TRY,
+  TOUR_CLOSET,
   TOUR_CLOSING,
   TOUR_COVERS,
   TOUR_LEDE,
@@ -245,6 +246,17 @@ export default function HowItWorks() {
           {live[stop.n]}
         </Stop>
       ))}
+      <div className={`tour-closet ${TOUR_CLOSET}`}>
+        <p>{copy.closet.text}</p>
+        <p>
+          <Link
+            to={copy.closet.to}
+            className="[@media(max-width:700px)]:inline-flex [@media(max-width:700px)]:items-center [@media(max-width:700px)]:min-h-11"
+          >
+            {copy.closet.label}
+          </Link>
+        </p>
+      </div>
       <p className={`tour-closing ${TOUR_CLOSING}`}>
         <a href={copy.closing.source.href}>{copy.closing.source.label}</a>
         <Link to={copy.closing.shelf.to}>{copy.closing.shelf.label}</Link>

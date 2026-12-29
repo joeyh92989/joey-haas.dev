@@ -1,3 +1,4 @@
+import { CLOSET_SANDBOX_PATH } from './closetSandbox.js'
 import { profile } from './profile.js'
 import { spineMeta } from './spineMeta.js'
 import { LOAD_ERROR, WAKING } from './status.js'
@@ -38,6 +39,12 @@ export const spine = {
       'A tour of My Shelf: intake, the physical catalog, Play next, Radar, Discover, and the nightly job, with each public result beside the signed-in tool that made it.',
     lede: 'Everything on My Shelf comes out of a pipeline I run for myself. Each stop pairs the public result with a drawing of the signed-in tool that made it and links to the code it runs.',
     tocLabel: 'Stops',
+    // The closet's sandbox page, after the last stop.
+    closet: {
+      text: 'The closet picks my outfit from the weather, the occasion and whether I’m biking. You can try its rules on an invented wardrobe.',
+      to: CLOSET_SANDBOX_PATH,
+      label: 'Try the closet',
+    },
     live: 'Live, from the public API',
     behind: 'Behind the sign-in',
     stopLabel: 'Stop',

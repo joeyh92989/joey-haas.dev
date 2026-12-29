@@ -12,6 +12,15 @@ describe('projects', () => {
     expect(labels.indexOf(intake.title)).toBe(labels.indexOf('Tour') + 1)
   })
 
+  it('links the closet page from the My Shelf card', () => {
+    expect(projects[0].closet).toEqual({
+      text: 'The closet is my own tool that picks what I wear, based on the weather, the occasion and whether I’m biking. The demo’s clothes are invented.',
+      to: '/shelf/closet',
+      label: 'Try the closet',
+    })
+    expect(projects[1].closet).toBeUndefined()
+  })
+
   it('gives every card a strip descriptor and a dated, noted screenshot', () => {
     for (const project of projects) {
       expect(project.tagline).toBeTruthy()
