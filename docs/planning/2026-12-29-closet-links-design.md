@@ -21,7 +21,9 @@ Second opinion: not run (low-risk)
   Copy lives in `spine.how.closet` (`content/spine.js`).
 - **Projects:** a line on the My Shelf card saying what the closet is, with a link, under the card's link row.
   Copy lives in a `closet` field on the card (`content/projects.js`); `Projects.jsx` renders it only when set.
-- Both links use `CLOSET_SANDBOX_PATH` from `content/closetSandbox.js` and are standalone, 44 px tall on a phone.
+- Both links write the path literally, with tests pinning them to `CLOSET_SANDBOX_PATH` in
+  `content/closetSandbox.js`, to keep the sandbox copy out of the entry and spine chunks. They are standalone,
+  44 px tall on a phone.
 - No new component, route, request or dependency.
 
 ## Tasks

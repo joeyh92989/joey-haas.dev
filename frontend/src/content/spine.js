@@ -1,4 +1,3 @@
-import { CLOSET_SANDBOX_PATH } from './closetSandbox.js'
 import { profile } from './profile.js'
 import { spineMeta } from './spineMeta.js'
 import { LOAD_ERROR, WAKING } from './status.js'
@@ -42,7 +41,7 @@ export const spine = {
     // The closet's sandbox page, after the last stop.
     closet: {
       text: 'The closet picks my outfit from the weather, the occasion and whether I’m biking. You can try its rules on an invented wardrobe.',
-      to: CLOSET_SANDBOX_PATH,
+      to: '/shelf/closet',
       label: 'Try the closet',
     },
     live: 'Live, from the public API',

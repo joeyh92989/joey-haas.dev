@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CLOSET_SANDBOX_PATH } from '../content/closetSandbox.js'
 import { intake } from '../content/intake.js'
 import { spine } from '../content/spine.js'
 import { WAKING } from '../content/status.js'
@@ -157,6 +158,7 @@ describe('HowItWorks', () => {
   it('links the closet page after the nine stops, above the closing links', () => {
     mockData({ items: empty, next: empty })
     const { container } = renderAt()
+    expect(spine.how.closet.to).toBe(CLOSET_SANDBOX_PATH)
     const closet = container.querySelector('.tour-closet')
     expect(closet).toHaveTextContent(
       'The closet picks my outfit from the weather, the occasion and whether I’m biking. You can try its rules on an invented wardrobe.',
