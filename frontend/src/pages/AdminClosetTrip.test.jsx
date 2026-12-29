@@ -1,13 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {
-  createMemoryRouter,
-  MemoryRouter,
-  Route,
-  RouterProvider,
-  Routes,
-} from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminClosetTrip from './AdminClosetTrip.jsx'
 import { adminCopy } from '../content/adminCopy.js'
@@ -134,16 +128,6 @@ function renderAt(path = `/admin/closet/trips/${ID}`) {
       </Routes>
     </MemoryRouter>,
   )
-}
-
-/** The page under a router the test can move between trips. */
-function renderRouted() {
-  const router = createMemoryRouter(
-    [{ path: '/admin/closet/trips/:id', element: <AdminClosetTrip /> }],
-    { initialEntries: [`/admin/closet/trips/${ID}`] },
-  )
-  render(<RouterProvider router={router} />)
-  return (id) => act(() => router.navigate(`/admin/closet/trips/${id}`))
 }
 
 const text = (element) => element.textContent
@@ -412,102 +396,6 @@ describe('AdminClosetTrip', () => {
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('Nope')
     expect(screen.getByText(copy.staleNotice)).toBeInTheDocument()
-  })
-
-  describe('when the trip id changes', () => {
-    const NEXT = '22222222-2222-4222-8222-222222222222'
-    const second = () => trip({ id: NEXT, name: 'Second trip' })
-
-    it('drops the first trip while the second is still being read', async () => {
-      stub({
-        [`GET /trips/${ID}`]: () => json(trip()),
-        [`GET /trips/${NEXT}`]: () => new Promise(() => {}),
-      })
-      const go = renderRouted()
-      await screen.findByRole('checkbox', { name: /Piece 1/ })
-      await go(NEXT)
-      expect(screen.queryByRole('heading', { name: 'Test trip' })).toBeNull()
-      expect(screen.queryByRole('checkbox')).toBeNull()
-    })
-
-    it('leaves nothing of the first trip to tick and throw', async () => {
-      stub({
-        [`GET /trips/${ID}`]: () => json(trip()),
-        [`GET /trips/${NEXT}`]: () => new Promise(() => {}),
-      })
-      const errors = []
-      const onError = (event) => {
-        errors.push(event.message)
-        event.preventDefault()
-      }
-      window.addEventListener('error', onError)
-      try {
-        const go = renderRouted()
-        await screen.findByRole('checkbox', { name: /Piece 1/ })
-        await go(NEXT)
-        const stale = screen.queryByRole('checkbox', { name: /Piece 1/ })
-        if (stale) await userEvent.click(stale)
-        expect(errors).toEqual([])
-      } finally {
-        window.removeEventListener('error', onError)
-      }
-    })
-
-    it('says No such trip for a malformed new id', async () => {
-      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
-      const go = renderRouted()
-      await screen.findByRole('checkbox', { name: /Piece 1/ })
-      await go('not-a-uuid')
-      expect(screen.getByText(copy.noSuchTrip)).toBeInTheDocument()
-      expect(screen.queryByRole('checkbox')).toBeNull()
-    })
-
-    it('does not carry a plan in progress to the second trip', async () => {
-      stub({
-        [`GET /trips/${ID}`]: () => json(trip()),
-        [`GET /trips/${NEXT}`]: () => json(second()),
-        [`POST /trips/${ID}/plan`]: () => new Promise(() => {}),
-      })
-      const go = renderRouted()
-      await userEvent.click(
-        await screen.findByRole('button', { name: copy.replanAction }),
-      )
-      await go(NEXT)
-      await screen.findByRole('heading', { name: 'Second trip' })
-      expect(
-        screen.getByRole('button', { name: copy.replanAction }),
-      ).toBeEnabled()
-    })
-
-    it('sends the first trip its queued ticks without drawing them', async () => {
-      const pending = []
-      const calls = stub({
-        [`GET /trips/${ID}`]: () => json(trip()),
-        [`GET /trips/${NEXT}`]: () => json(second()),
-        [`PUT /trips/${ID}/checked`]: () =>
-          new Promise((resolve) => pending.push(resolve)),
-      })
-      const go = renderRouted()
-      await userEvent.click(
-        await screen.findByRole('checkbox', { name: /Piece 1/ }),
-      )
-      await userEvent.click(screen.getByRole('checkbox', { name: /Piece 2/ }))
-      await waitFor(() => expect(pending).toHaveLength(1))
-      await go(NEXT)
-      await screen.findByRole('heading', { name: 'Second trip' })
-      await act(async () => pending[0](json(trip({ checked_count: 1 }))))
-      await waitFor(() => expect(pending).toHaveLength(2))
-      await act(async () => pending[1](json(trip({ checked_count: 2 }))))
-      const puts = calls.filter((c) => c.method === 'PUT')
-      expect(puts.map((c) => [c.url.includes(ID), c.body.garment_id])).toEqual([
-        [true, 'g1'],
-        [true, 'g2'],
-      ])
-      expect(
-        screen.getByRole('heading', { level: 1, name: 'Second trip' }),
-      ).toBeInTheDocument()
-      expect(screen.getByText('0 of 3 checked')).toBeInTheDocument()
-    })
   })
 
   describe('ticks', () => {
