@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-29 | [Watching: a link never puts a private title's data on a public item (#1318)](2026-12-29-private-rating-links-design.md) | plan | active | #1318 | #933 |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
@@ -185,6 +184,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Watching: a link never puts a private title's data on a public item (#1318)](2026-12-29-private-rating-links-design.md) | plan | done | #1318 | #933 |
 | 2026-12-23 | [Watching: want-list links and empty title snapshots (#1277, #1283)](2026-12-23-watching-link-and-snapshot-plan.md) | plan | done | #1277, #1283 | #933 |
 | 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |
 | 2026-12-18 | [Watching queue: follow-ups from #1070 and #1071 (#1255)](2026-12-18-watching-queue-followups-design.md) | design | done | #1255 | #933 |
