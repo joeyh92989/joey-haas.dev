@@ -1,7 +1,16 @@
 # Learnings
 
-### 2026-12-16 · decision · DI convention: session_factory on app.state, a Deps dataclass only for extras, install(app, deps)
-→ docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md
+### 2026-12-29 · lesson · Merging back to back outruns the deploy, not just the CI queue
+A run of merges with four lanes open left five or more `main` CI runs queued. Deploy API waits at most 30 minutes for its commit's CI and each merge cancels the pending deploy, so nothing went live for over an hour and nothing had failed. Batch the merges, then prove one deploy: the newest `main` CI green, its Deploy API run green (re-run it if only the wait timed out), then smoke and logs.
+PR #1351 · PR #1326
+
+### 2026-12-29 · lesson · Two green PRs can disagree about which pages exist
+#1347 made the public stats name a year page only when a finish or a play session backs it, while #1354 added year pages backed only by comic reads. Each was green alone, and the new years would have been left off `/stats` with no error. When one open PR narrows an allowlist and another adds pages, land the allowlist first and extend it in the other PR, with a test for the new kind of page.
+PR #1347 · PR #1354
+
+### 2026-12-29 · lesson · Reproduce a filed bug before fixing it
+Several bugs filed from reading code were wrong in part: #1331's crash cannot happen because the route remounts the page by id, half of #1335 was already right, and #1329 was narrower than filed. Start a bug with a failing test on the real route; if it will not fail, add the guard test and say so on the issue instead of changing the page.
+PR #1351 · PR #1339
 
 ### 2026-12-14 · lesson · Many agents at once share one GitHub GraphQL limit and one CI queue
 Seven agents polling `gh pr checks` and one `gh project item-list` per status change hit the 5,000-point GraphQL limit within an hour, and a rate-limited `gh issue view` returned an empty body that an edit then wrote back over the issue. Poll with `gh pr checks <pr> --watch --interval 180`, cache Project item ids instead of listing the Project per change, and never edit an issue from a read that came back empty. Nineteen CI runs in flight at once queued every job; dispatch the next lane when CI and `uptime` both have room, not just the machine.
@@ -91,30 +100,9 @@ PR #173 · PR #773
 `/security-review` diffs the session's cwd against its upstream, so run from the main checkout it reviewed an empty diff while the work sat in a worktree; dispatch an Opus subagent with `git -C <worktree> diff origin/main...HEAD` instead. `/code-review` diffs against local `main`, which is stale: in a worktree it reviewed already-merged PRs. Fetch, and pass the range explicitly: `origin/main...HEAD`.
 PR #657 · PR #773 · PR #250
 
-### 2026-12-04 · decision · Public route chunks are checked for admin class modules after every build
-→ docs/adr/0011-public-route-chunks-are-checked-for-admin-class-modules.md
-
-### 2026-11-30 · decision · A what-if is the picker with a given weather read and no store
-→ docs/adr/0010-a-what-if-is-the-picker-with-a-given-weather-read-and-no.md
-
-### 2026-11-29 · decision · The funnel is stored per plan, from one shared rules table
-→ docs/adr/0007-the-funnel-is-stored-per-plan-from-one-shared-rules-table.md
-
-### 2026-11-29 · decision · Plan state lives on the plan row, and effective() picks the day's row
-→ docs/adr/0008-plan-state-lives-on-the-plan-row-and-effective-picks-the-day.md
-
-### 2026-11-29 · decision · A read-only page gets its own GET; a redo re-queues in place
-→ docs/adr/0009-a-read-only-page-gets-its-own-get-a-redo-re-queues-in-place.md
-
 ### 2026-11-29 · lesson · A new row state must be checked against every old writer; an outage is not a strike
 Adding `pinned` and `worn` left the nightly job, `GET /today` and `POST /plan` overwriting pinned rows through the old `store()` upsert; only the branch-wide review caught it. List every insert, update and delete of a table that gains a state, and say what each does per state. The queue also counted provider outages as strikes; outages now stop the run with no strike, and only an unusable answer counts.
 PR #660 · PR #558 · docs/planning/2026-11-29-closet-week-engine-design.md
-
-### 2026-11-24 · decision · Piece feedback is its own table, and a lock beats it
-→ docs/adr/0006-piece-feedback-is-its-own-table-and-a-lock-beats-it.md
-
-### 2026-11-20 · decision · Places and outings: built, parked, then removed
-→ docs/adr/0005-places-and-outings-built-parked-then-removed.md
 
 ### 2026-11-18 · lesson · A column drop is two releases: unmap, then drop
 Deploy API runs the migration before the new code is live, so dropping a column the running code still maps makes every query on the table 500 (#453). Merge the PR that unmaps it first (and have `_diff_against_models` ignore the column), then the drop.
@@ -128,12 +116,6 @@ PRs #428 to #442 · PR #409 · PR #413 · PR #415 · docs/planning/2026-11-17-co
 0021's backfill passed CI and `neon-rehearsal` and failed on production: `jsonb_array_length` ran on a scalar (Postgres does not order AND), and a JSON string broke `json.loads`. The rehearsal branch has no rows. For a migration reading existing JSONB, select plainly, filter in Python, and seed a scalar, a string, `null`, an object and an empty list.
 PR #428
 
-### 2026-11-17 · decision · The frontend audit gate covers shipped dependencies only, until picomatch is patched
-→ docs/adr/0003-the-frontend-audit-gate-covers-shipped-dependencies-only.md
-
-### 2026-11-17 · decision · `strict` is off; the deploy waits for that commit's CI instead
-→ docs/adr/0004-strict-is-off-the-deploy-waits-for-that-commit-s-ci-instead.md
-
 ### 2026-11-17 · lesson · A test fake must copy the server, on both sides of an API
 A mocked page kept a sitting id the server had deleted, and a fixture held a row the API drops; both suites passed. Build fixtures from the backend's response shape and lifecycle (deletes, 404s, 409s), and have reviewers compare the page's calls with the real routes.
 PR #443 · PR #173
@@ -141,12 +123,6 @@ PR #443 · PR #173
 ### 2026-11-15 · lesson · A deploy hook for the wrong service answers 2xx, and Render skips the API for commits outside backend/
 `RENDER_API_DEPLOY_HOOK_URL` held the static site's hook, so a dry run "succeeded" while the API never rebuilt (`deploy.yml` now checks the service id). Prove a deploy by the live commit changing (`GET /api/version`), smoke and `render-logs.sh`, never by the hook's status. `timeout` does not exist on this Mac, so `timeout 480 gh run watch` returns at once; poll in a `sleep` loop.
 PR #256 · run 43672179895
-
-### 2026-11-14 · decision · Deploy the API from GitHub Actions: migrate, then the deploy hook
-→ docs/adr/0002-deploy-the-api-from-github-actions-migrate-then-the-deploy.md
-
-### 2026-11-12 · decision · Browser tests run on Playwright against the built site, and admin tests sign in through a local-only test route
-→ docs/adr/0001-browser-tests-run-on-playwright-against-the-built-site-and.md
 
 ### 2026-11-12 · lesson · A client-side state guard cannot see a server-side claim
 The server claimed a photo before the client knew, so a client-only guard almost never fired. Guard state-dependent writes on the server (lock the row, 409 on the claimed state); the client check is UX only.

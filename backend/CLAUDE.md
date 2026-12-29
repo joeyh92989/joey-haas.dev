@@ -60,7 +60,8 @@ insert of `Item` appears. The public reads under `/api/public/items/{key}` (item
 `/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public.shaping._resolve_key`); rows that
 link to an item carry `item_slug` (`slug`, `series_slug`, `title_slug` on the item and
 issue pages). `analytics/domain.py` counts slug paths and `public_path_filter` keeps a slug page
-only while its item is public. Admin routes stay keyed by id.
+only while its item is public, and a comic part, year or month page only when that page exists
+(`analytics/README.md`). Admin routes stay keyed by id.
 
 **Item deletes go through the ORM (#1153).** `models.py`'s `Item` `before_delete` hook makes the linked watch title private when the item is private, before the DB's `ON DELETE SET NULL` unlinks it; a Core `delete(Item)` would skip it, so `test_item_slugs.py` fails on one. New watch titles are private (`WatchTitle.is_public` mapper default false; the column's server default stays true).
 
@@ -142,8 +143,8 @@ only while its item is public. Admin routes stay keyed by id.
   locked), and `GET /today`'s unpin path (which also deletes a stale row only with a
   state guard and serves the row a wore left). The queue drain reads each row
   `FOR UPDATE` before and after its model call and rolls back on every early `continue`.
-  Left as is: `_weather_check` only, which touches days after today and so can race a wore
-  only across midnight. `PATCH /profile` takes no lock: it
+  `_weather_check` holds the row `FOR UPDATE` and reads it again before it writes a note, and
+  skips a worn one: it can meet a wore only when the job runs across midnight. `PATCH /profile` takes no lock: it
   writes no plan row, and every reader acts on one read of the pattern.
 - **Backfill and undo a past wear (#833).** `POST /wore` takes an optional `day` (today
   unless named; 422 after today or before today - 14, before any lock, one `today()` per
@@ -1101,8 +1102,8 @@ only while its item is public. Admin routes stay keyed by id.
   result is a 502 and the old pool stays; one failed detail is skipped and a rate limit that survived
   the retry ends the detail phase. No TMDB token: 200 `{ok: true, skipped: "tmdb not configured"}`.
   A second call while one runs is a 409. No model call. `TmdbSource._get` retries once on a 429 or 5xx.
-  No movie discover page is recorded, so the film mapping follows TMDB's reference and is tested on the
-  TV page re-keyed (`sources/README.md`).
+  The film mapping is tested on a recorded movie discover page, `discover_movie_netflix.json`
+  (`sources/README.md`).
 - **The weekly queue** (migration `0050`, #1069, epic #933; `watching_queue.py`,
   `watching_queue_routes.py`): `watch_queue_slots` holds one row per queue entry (`position`, `kind`
   `carry` or `new`, `slots_used` 1-3 of three 60-minute slots, a show's next `season`/`episode`/`episodes`,

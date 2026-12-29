@@ -102,8 +102,8 @@ before pushing.
 - Checks: the PR's `backend` (aggregate of `backend-tests` and
   `backend-migrations`: open the red half), `frontend`, `e2e` and `e2e-admin`
   (each an aggregate of sharded `e2e-shard` / `e2e-admin-shard` jobs: open the
-  red shard) GitHub Actions jobs (`neon-rehearsal` also runs, and only does anything, on a PR that
-  changes `backend/migrations/versions`)
+  red shard) GitHub Actions jobs (`neon-rehearsal` also runs: it tests its own
+  script on every PR, and rehearses only on one that changes `backend/migrations/versions`)
 - Merge: squash. Branch policy: **not strict** since 2026-11-17 (a PR need not
   be up to date with `main`; `backend` and `frontend` must pass on the PR).
   The safety moved to the deploy: Deploy API waits for that commit's own
