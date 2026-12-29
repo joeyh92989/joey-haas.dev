@@ -565,7 +565,7 @@ async def test_refresh_and_issue_sync_keep_dates_and_add_none(
     assert await dates(factory, item_id) == {66: BEFORE, 67: None}
 
 
-async def test_no_public_or_wall_body_carries_a_read_date(sessionmaker_for_test):
+async def test_only_the_comic_reads_publish_a_read_date(sessionmaker_for_test):
     factory = sessionmaker_for_test
     item_id = await make(factory, issues_owned="4", is_public=True)
     volume_id = await book(factory, item_id)
@@ -588,4 +588,8 @@ async def test_no_public_or_wall_body_carries_a_read_date(sessionmaker_for_test)
         for path in paths:
             response = await client.get(path)
             assert response.status_code == 200, (path, response.text)
-            assert "read_on" not in json.dumps(response.json()), path
+            body = response.json()
+            if path == "/api/public/comics":
+                # The one place a date is published (#1302).
+                assert body.pop("reads"), path
+            assert "read_on" not in json.dumps(body), path

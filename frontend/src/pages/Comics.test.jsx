@@ -9,6 +9,7 @@ import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import { LOAD_ERROR, STALE_COPY, WAKING } from '../content/status.js'
 import { spine } from '../content/spine.js'
 import Comics from './Comics.jsx'
+import { isComicsBody } from '../lib/snapshotSchema.js'
 // The shelf body as the backend writes it (backend/scripts/export_public_comic_fixtures.py):
 // one title of each kind.
 import KINDS from '../../e2e/fixtures/snapshot/comics.json'
@@ -299,6 +300,16 @@ describe('Comics', () => {
     expect(value('Issues read')).toHaveTextContent(
       String(KINDS.stats.issues_read),
     )
+  })
+
+  it('renders a body from before reads shipped', () => {
+    const { reads, undated_issues_read, ...older } = KINDS
+    expect(isComicsBody(older)).toBe(true)
+    mockComics({ data: older, live: false, failed: false })
+    renderPage()
+    expect(reads).toBeDefined()
+    expect(undated_issues_read).toBeDefined()
+    expect(runTitles()).toHaveLength(KINDS.series.length)
   })
 
   it('leaves Out this week to What’s next', () => {
