@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { scene, media } = vi.hoisted(() => ({
   scene: { props: null },
@@ -88,6 +88,17 @@ function mount({ at = null, data = sorted } = {}) {
 }
 
 describe('the Lamp toggle while zoomed (#854)', () => {
+  // The unswitched lamp follows the local hour (#1257): pin an evening one.
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 18, 19, 0, 0))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
   it('unzoomed, the scene draws the toggle itself', () => {
     mount()
     expect(scene.props.lampInBar).toBe(false)

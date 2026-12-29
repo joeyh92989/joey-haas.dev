@@ -228,6 +228,29 @@ and its tests mock the content module. The recorder's own tests run on
 `tests/fixtures/intake_demo/provisional.json`, a hand-made model answer and
 search results, never on the public file. Re-record rather than edit.
 
+## record_closet_sandbox.py
+
+Writes `frontend/src/content/closet-sandbox.json`, the answers the public
+closet sandbox reads (#1298): every temperature pair, occasion and bike
+setting, run through the real rules in `closet/domain.py` over the invented
+wardrobe in `closet/sandbox.py`. The file's shape is described there.
+
+**Why a generated file:** the public page makes no API call and holds no
+second copy of a rule.
+
+```bash
+./.venv/bin/python scripts/record_closet_sandbox.py
+./.venv/bin/python scripts/record_closet_sandbox.py --out /tmp/sandbox.json
+```
+
+**Needs** nothing: no database, network, model or environment variable.
+
+**Rerun it** after any change to a closet rule or to the wardrobe, and commit
+the result. `tests/test_closet_sandbox.py` (in `backend`) fails on any
+difference, so never edit the file by hand. The page's steps are 5 degrees;
+rain, snow and wear history are not in it. The same test holds the file under
+200 KB raw and 20 KB gzipped.
+
 ## record_closet_fixtures.py
 
 Records one Marine Layer and one Duer product link for the closet's link way
@@ -518,7 +541,9 @@ WebP body for `ready`; for `rejected` the gate-failed cutout's WebP, or empty
 when the photo was undecodable), then one
 `POST /api/closet/jobs/cutouts/summary` with `ready`, `rejected`, `skipped`,
 `failed`, `cap` and `remaining`. The API answers 409 when the photo was
-replaced meanwhile; the job counts it `skipped`, not failed.
+replaced meanwhile; the job counts it `skipped`, not failed. The photo
+fetch answers 409 once the garment has a cutout decision; that is `skipped`
+too (nothing posted, the run goes on).
 
 **The gate** (D3, Joey's verdict) runs on the cutout's alpha downsampled to
 200 px on the long edge; foreground is alpha above 50%. A cutout is

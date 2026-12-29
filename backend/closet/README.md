@@ -26,6 +26,14 @@ The closet domain, moved out of the flat `backend/` layout (#1112, epic #961). A
 | `closet_trip.py` | `trip.py` | Pure capsule solver for trip packing. Held to the purity guard. |
 | (new, #826) | `forecast_replay.py` | Pure replay of recorded forecasts against the re-plan threshold; `scripts/replay_forecast_history.py` feeds it. Held to the purity guard. |
 | `closet_week.py` | `week.py` | The week call's prompt, schema and per-day validation. |
+| (new, #1298) | `sandbox.py` | Pure: the public sandbox's invented wardrobe and every answer the rules give for it. Held to the purity guard. |
+
+## Sandbox answers file
+
+`sandbox.py` builds `frontend/src/content/closet-sandbox.json` from `domain.py`, for the public
+page at `/shelf/closet`. After any change to a closet rule or to `sandbox.WARDROBE`, run
+`./.venv/bin/python scripts/record_closet_sandbox.py` from `backend/` and commit the file;
+`tests/test_closet_sandbox.py` fails until you do. The wardrobe is invented: the repo is public.
 
 ## Rules
 

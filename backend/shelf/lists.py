@@ -9,9 +9,11 @@ public/lists.py; the entry note is published there as `entry_note`.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -19,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import item_slugs
 from core.auth import require_admin
-from core.deps import get_session
+from core.deps import get_session, state_of
 from models import Item, ItemStatus, ItemType, OwnedFormat, ShelfList, ShelfListEntry
 
 MAX_NOTE = 200
@@ -115,11 +117,39 @@ def _check_slug(slug: str) -> str:
     return slug
 
 
+@dataclass
+class ListsDeps:
+    """What the lists router needs beyond the session factory.
+
+    `on_visibility_change` runs after a commit that changes a list's
+    `is_public` or `slug`, or deletes a list, so a cache of public reads
+    (the site-stats page names list paths) can drop what it holds.
+    """
+
+    on_visibility_change: Callable[[], None] | None = None
+
+
 router = APIRouter(
     prefix="/api/lists",
     tags=["lists"],
     dependencies=[Depends(require_admin)],
 )
+
+
+def get_deps(request: Request) -> ListsDeps:
+    return state_of(request, "lists", "shelf.lists.install(app, ...)")
+
+
+def install(app: FastAPI, deps: ListsDeps) -> None:
+    """Hand the router its deps and include it. Call once per app, after
+    `app.state.session_factory` is set."""
+    app.state.lists = deps
+    app.include_router(router)
+
+
+def _visibility_changed(deps: ListsDeps) -> None:
+    if deps.on_visibility_change is not None:
+        deps.on_visibility_change()
 
 
 async def _row(session: AsyncSession, list_id: uuid.UUID) -> ShelfList:
@@ -237,6 +267,7 @@ async def update_list(
     list_id: uuid.UUID,
     payload: ListPatch,
     session: AsyncSession = Depends(get_session),
+    deps: ListsDeps = Depends(get_deps),
 ) -> ListDetailOut:
     row = await _row(session, list_id)
     body = payload.model_dump(exclude_unset=True)
@@ -253,17 +284,22 @@ async def update_list(
     except IntegrityError as error:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Slug already used") from error
+    if payload.model_fields_set & {"is_public", "slug"}:
+        _visibility_changed(deps)
     await session.refresh(row)
     return await _detail(session, row)
 
 
 @router.delete("/{list_id}", status_code=204, response_model=None)
 async def delete_list(
-    list_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    list_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    deps: ListsDeps = Depends(get_deps),
 ) -> None:
     row = await _row(session, list_id)
     await session.delete(row)
     await session.commit()
+    _visibility_changed(deps)
 
 
 @router.put("/{list_id}/entries", response_model=ListDetailOut)
