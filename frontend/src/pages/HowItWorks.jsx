@@ -26,6 +26,7 @@ import {
   TOUR_LEDE,
   TOUR_TITLE,
 } from '../components/tourClasses.js'
+import { PHONE_LINK } from '../components/sharedClasses.js'
 
 const copy = spine.how
 const NEWEST = 4
@@ -249,10 +250,7 @@ export default function HowItWorks() {
       <div className={`tour-closet ${TOUR_CLOSET}`}>
         <p>{copy.closet.text}</p>
         <p>
-          <Link
-            to={copy.closet.to}
-            className="[@media(max-width:700px)]:inline-flex [@media(max-width:700px)]:items-center [@media(max-width:700px)]:min-h-11"
-          >
+          <Link to={copy.closet.to} className={PHONE_LINK}>
             {copy.closet.label}
           </Link>
         </p>

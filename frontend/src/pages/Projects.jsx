@@ -142,10 +142,7 @@ export default function Projects() {
                     {project.closet.text}
                   </p>
                   <p className="mt-1">
-                    <Link
-                      to={project.closet.to}
-                      className="[@media(max-width:700px)]:inline-flex [@media(max-width:700px)]:items-center [@media(max-width:700px)]:min-h-11"
-                    >
+                    <Link to={project.closet.to} className={PHONE_LINK}>
                       {project.closet.label}{' '}
                       <span aria-hidden="true" className="max-[700px]:ml-1">
                         &rarr;

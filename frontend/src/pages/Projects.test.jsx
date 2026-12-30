@@ -175,8 +175,8 @@ describe('Projects', () => {
     expect(link).toHaveAttribute('href', '/shelf/closet')
     expect(link).toHaveTextContent('→')
     expect(link).toHaveClass(
+      'tap-phone',
       '[@media(max-width:700px)]:inline-flex',
-      '[@media(max-width:700px)]:min-h-11',
     )
     expect(cards[1].querySelector('.project-closet')).toBeNull()
   })

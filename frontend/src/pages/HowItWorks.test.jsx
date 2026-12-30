@@ -166,8 +166,8 @@ describe('HowItWorks', () => {
     const link = within(closet).getByRole('link', { name: 'Try the closet' })
     expect(link).toHaveAttribute('href', '/shelf/closet')
     expect(link).toHaveClass(
+      'tap-phone',
       '[@media(max-width:700px)]:inline-flex',
-      '[@media(max-width:700px)]:min-h-11',
     )
     const closing = container.querySelector('.tour-closing')
     expect(stop(9).compareDocumentPosition(closet)).toBe(
