@@ -1,6 +1,6 @@
 # Learnings
 
-### 2026-12-30 · lesson · A browser test run on another port can skip everything and still exit 0
+### 2026-12-29 · lesson · A browser test run on another port can skip everything and still exit 0
 With 4173 held by another worktree's preview, `E2E_BASE_URL=http://localhost:4199` ran 304 tests and skipped all of them: the fixture and mock specs skip on any outside address. Read the passed count, not the exit code. To run them beside another preview, copy `e2e/fixtures/snapshot/*.json` into `public/snapshot/` and build, as CI does, then use an uncommitted copy of `playwright.config.js` with the port changed.
 PR #1354
 
