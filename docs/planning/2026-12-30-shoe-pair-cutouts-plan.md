@@ -37,7 +37,9 @@ Out: every other threshold, any migration, any change to stored rows, any new ro
   `garments`, so the category costs one column.
 - **An unknown category keeps the old rule (my call).** A garment the tagger has not reached yet
   has no category. The nightly tags before it cuts out, but the tag budget is capped, so this can
-  happen. Such a photo of a pair is rejected with its preview kept and can be turned on by hand.
+  happen. It also happens when the tag step fails that night (quota, overload, missing key): the
+  cutout step still runs, and tagging the garment later does not queue the photo again. Such a
+  photo of a pair is rejected with its preview kept and can be turned on by hand.
 - **The two largest parts, whatever their sizes (my call).** No minimum size or similarity test for
   the second part: the approval names the two largest parts and keeps the threshold.
 - **Rows already rejected are left alone (my call).** A rejected photo stays rejected until it is

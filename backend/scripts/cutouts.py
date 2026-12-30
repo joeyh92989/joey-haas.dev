@@ -131,11 +131,11 @@ def gate(alpha: Image.Image, category: str | None = None) -> str | None:
     parts = [size for size in sizes if size > PART_FRACTION * frame]
     if len(parts) > MAX_PARTS:
         return f"too many parts ({len(parts)} over {PART_FRACTION:.1%} of the frame)"
-    pair = category == "shoes"
-    largest = sum(sizes[: 2 if pair else 1]) / foreground
-    if largest < MIN_LARGEST_SHARE:
-        subject = "two largest parts hold" if pair else "largest part holds"
-        return f"{subject} only {largest:.0%} of the foreground"
+    main = sum(sizes[: 2 if category == "shoes" else 1])
+    if main / foreground < MIN_LARGEST_SHARE:
+        # The log is public: the same words and number for every category.
+        largest = sizes[0] / foreground
+        return f"largest part holds only {largest:.0%} of the foreground"
     return None
 
 

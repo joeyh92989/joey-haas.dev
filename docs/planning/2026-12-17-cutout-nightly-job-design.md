@@ -74,7 +74,7 @@ Routes (new `backend/closet/wardrobe/cutout_jobs.py`, all added to `core.auth.JO
 
 | Route | Does |
 |---|---|
-| `GET /api/closet/jobs/cutouts/pending?limit=` | up to `limit` (1-100) garments with a photo and `cutout_state = none`, oldest first, `{garment_id, photo, width, height}` plus `remaining` |
+| `GET /api/closet/jobs/cutouts/pending?limit=` | up to `limit` (1-100) garments with a photo and `cutout_state = none`, oldest first, `{garment_id, photo, width, height, category}` (`category` null when untagged, #1281) plus `remaining` |
 | `GET /api/closet/jobs/cutouts/{garment_id}/photo` | the stored WebP bytes |
 | `POST /api/closet/jobs/cutouts/{garment_id}?photo=<md5>&result=ready\|rejected` | raw WebP body for `ready` (validated: WebP, has alpha, same width and height as the photo, at most 2 MB, state still `none`, md5 current); empty body for `rejected`. Bumps the garment's `updated_at` so ETags move |
 | `POST /api/closet/jobs/cutouts/summary` | stores the run summary at `cutout.last_run` (declared before the `{garment_id}` route) |

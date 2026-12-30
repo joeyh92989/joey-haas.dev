@@ -122,7 +122,19 @@ def test_the_two_largest_parts_boundary_is_exact_for_shoes():
     assert cutouts.gate(alpha_image(200, 200, [*PAIR, third]), "shoes") is None
     short = [PAIR[0], (100, 0, 185, 49), third]
     reason = cutouts.gate(alpha_image(200, 200, short), "shoes")
-    assert reason is not None and "two largest parts" in reason
+    assert reason is not None and "largest part holds" in reason
+
+
+def test_a_rejection_does_not_say_whether_the_garment_is_shoes():
+    # The log is public: the same mask must read the same for every category.
+    mask = alpha_image(200, 200, [*PAIR, (0, 100, 100, 135)])  # 3500 px
+    reason = cutouts.gate(mask, "shoes")
+    assert reason is not None
+    assert reason == cutouts.gate(mask, None)
+
+
+def test_a_single_part_passes_for_shoes():
+    assert cutouts.gate(alpha_image(200, 200, [(50, 50, 150, 150)]), "shoes") is None
 
 
 def test_alpha_above_half_counts_as_foreground():
