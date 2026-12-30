@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-30 · lesson · A browser test run on another port can skip everything and still exit 0
+With 4173 held by another worktree's preview, `E2E_BASE_URL=http://localhost:4199` ran 304 tests and skipped all of them: the fixture and mock specs skip on any outside address. Read the passed count, not the exit code. To run them beside another preview, copy `e2e/fixtures/snapshot/*.json` into `public/snapshot/` and build, as CI does, then use an uncommitted copy of `playwright.config.js` with the port changed.
+PR #1354
+
 ### 2026-12-29 · lesson · Merging back to back outruns the deploy, not just the CI queue
 A run of merges with four lanes open left five or more `main` CI runs queued. Deploy API waits at most 30 minutes for its commit's CI and each merge cancels the pending deploy, so nothing went live for over an hour and nothing had failed. Batch the merges, then prove one deploy: the newest `main` CI green, its Deploy API run green (re-run it if only the wait timed out), then smoke and logs.
 PR #1351 · PR #1326
