@@ -1,9 +1,9 @@
 import '@testing-library/jest-dom'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminCloset from './AdminCloset.jsx'
 import AdminGarment from './AdminGarment.jsx'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
@@ -863,6 +863,127 @@ describe('AdminGarment', () => {
       )
     })
   })
+  describe('Draft listing (#1341)', () => {
+    const PIECE = {
+      ...GARMENT,
+      name: 'Wool coat',
+      category: 'outer',
+      size: null,
+      status: 'listed',
+      paid: null,
+      product_price: null,
+    }
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.open = true
+      }
+      HTMLDialogElement.prototype.close = function () {
+        this.open = false
+      }
+    })
+    afterEach(() => {
+      delete HTMLDialogElement.prototype.showModal
+      delete HTMLDialogElement.prototype.close
+    })
+
+    const serve = (piece, profile = () => json({ sizes: { outer: 'L' } })) =>
+      stubApi({
+        'GET /api/closet/garments/g1': () => json(piece),
+        'GET /api/closet/profile': profile,
+      })
+
+    async function openDraft() {
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: 'Draft listing' }),
+      )
+      return {
+        user,
+        sheet: screen.getByRole('dialog', { name: 'Draft listing' }),
+      }
+    }
+
+    it('is offered only while the garment is listed', async () => {
+      serve({ ...PIECE, status: 'active' })
+      renderAt('/admin/closet/g1')
+      await screen.findByLabelText('Name')
+      expect(screen.queryByRole('button', { name: 'Draft listing' })).toBeNull()
+    })
+
+    it('takes the profile’s size for the category', async () => {
+      serve(PIECE)
+      renderAt('/admin/closet/g1')
+      const { sheet } = await openDraft()
+      expect(
+        await within(sheet).findByText('Wool coat Size L'),
+      ).toBeInTheDocument()
+    })
+
+    it('says it is loading the sizes while the profile is on its way', async () => {
+      serve(PIECE, () => new Promise(() => {}))
+      renderAt('/admin/closet/g1')
+      const { sheet } = await openDraft()
+      expect(within(sheet).getByText('Loading your sizes…')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['answers with an error', () => json({}, 500)],
+      [
+        'does not answer',
+        () => {
+          throw new Error('offline')
+        },
+      ],
+    ])(
+      'says the sizes couldn’t be read when the profile %s',
+      async (_, profile) => {
+        serve(PIECE, profile)
+        renderAt('/admin/closet/g1')
+        const { sheet } = await openDraft()
+        expect(
+          await within(sheet).findByText('Your sizes couldn’t be read'),
+        ).toBeInTheDocument()
+        expect(within(sheet).getByText('Wool coat')).toBeInTheDocument()
+      },
+    )
+
+    it('says No size when the profile has none for the category', async () => {
+      serve(PIECE, () => json({ sizes: { top: 'M' } }))
+      renderAt('/admin/closet/g1')
+      const { sheet } = await openDraft()
+      expect(await within(sheet).findByText('No size')).toBeInTheDocument()
+    })
+
+    it('reads the saved garment, not what is typed in the form', async () => {
+      serve(PIECE)
+      renderAt('/admin/closet/g1')
+      await userEvent.type(await screen.findByLabelText('Name'), ' unsaved')
+      const { sheet } = await openDraft()
+      expect(
+        await within(sheet).findByText('Wool coat Size L'),
+      ).toBeInTheDocument()
+    })
+
+    it('closes and focuses Price paid from Add what you paid', async () => {
+      serve(PIECE)
+      renderAt('/admin/closet/g1')
+      const { user, sheet } = await openDraft()
+      await user.click(
+        await within(sheet).findByRole('button', { name: 'Add what you paid' }),
+      )
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByLabelText(/^Price paid/)).toHaveFocus()
+    })
+
+    it('focuses Price paid once loaded when the address ends in #price-paid', async () => {
+      serve(PIECE)
+      renderAt('/admin/closet/g1#price-paid')
+      const field = await screen.findByLabelText(/^Price paid/)
+      await waitFor(() => expect(field).toHaveFocus())
+      expect(field).toHaveAttribute('id', 'price-paid')
+    })
+  })
+
   describe('the shared garments read (#1081)', () => {
     const LISTED = { ...GARMENT, name: 'Navy oxford', status: 'active' }
 

@@ -416,6 +416,61 @@ describe('AdminClosetReview', () => {
     })
   })
 
+  describe('Draft listing (#1341)', () => {
+    const listedPiece = (extra) =>
+      garment('g9', 'wool coat', {
+        status: 'listed',
+        category: 'outer',
+        size: null,
+        paid: null,
+        product_price: null,
+        ...extra,
+      })
+
+    async function openDraft(body) {
+      const user = userEvent.setup()
+      stub({ 'GET /api/closet/review': review({ deck: [], ...body }) })
+      renderPage()
+      await user.click(
+        await screen.findByRole('button', { name: 'Draft listing' }),
+      )
+      return screen.getByRole('dialog', { name: 'Draft listing' })
+    }
+
+    it('opens from a listed row, with the profile’s size for its category', async () => {
+      const sheet = await openDraft({
+        listed: [listedPiece()],
+        sizes: { top: 'M', outer: 'L' },
+      })
+      expect(
+        within(sheet).getByText('wool coat navy Size L'),
+      ).toBeInTheDocument()
+    })
+
+    it('drafts without a size when the response has no sizes', async () => {
+      const sheet = await openDraft({ listed: [listedPiece()] })
+      expect(within(sheet).getByText('wool coat navy')).toBeInTheDocument()
+      expect(within(sheet).getByText('No size')).toBeInTheDocument()
+    })
+
+    it('links Add what you paid to the price field on the garment page', async () => {
+      const sheet = await openDraft({ listed: [listedPiece()] })
+      expect(
+        within(sheet).getByRole('link', { name: 'Add what you paid' }),
+      ).toHaveAttribute('href', '/admin/closet/g9#price-paid')
+    })
+
+    it('closes back to the button that opened it', async () => {
+      const user = userEvent.setup()
+      const sheet = await openDraft({ listed: [listedPiece()] })
+      await user.click(within(sheet).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Draft listing' }),
+      ).toHaveFocus()
+    })
+  })
+
   it('marks a listed garment sold', async () => {
     const user = userEvent.setup()
     const listed = garment('g9', 'wool coat', { status: 'listed' })

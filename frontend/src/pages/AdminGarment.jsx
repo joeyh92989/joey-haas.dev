@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import GarmentForm from '../components/GarmentForm.jsx'
 import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
+import ListingDraftSheet from '../components/ListingDraftSheet.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
@@ -72,9 +73,16 @@ export default function AdminGarment() {
   const [saved, setSaved] = useState(false)
   // Bumped on save, so the form starts again from what the API kept.
   const [version, setVersion] = useState(0)
-  // The profile's wears before a wash, for the hint under the toggle. A quiet
-  // read: no profile, no hint.
-  const [thresholds, setThresholds] = useState(null)
+  // The profile: its wears before a wash, for the hint under the toggle, and
+  // its sizes, for the listing draft. A quiet read: no profile, no hint, and
+  // the draft says the sizes couldn't be read.
+  const [profile, setProfile] = useState({ status: 'loading', body: null })
+  const thresholds = profile.body?.wears_before_wash ?? null
+  const [drafting, setDrafting] = useState(false)
+  // Where focus goes when the draft closes; empty is its opening button.
+  const draftReturn = useRef(null)
+  const { hash } = useLocation()
+  const paidAsked = useRef(hash === '#price-paid')
   // The off/rejected preview: keyed by its URL, so a new image or state asks
   // again. `loaded` or `failed` (no stored bytes: a 404).
   const [previewState, setPreviewState] = useState({ url: null, result: null })
@@ -83,10 +91,13 @@ export default function AdminGarment() {
     let live = true
     apiFetch('/api/closet/profile')
       .then(async (response) => {
-        if (live && response.ok)
-          setThresholds((await response.json()).wears_before_wash ?? null)
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const body = await response.json()
+        if (live) setProfile({ status: 'ready', body })
       })
-      .catch(() => {})
+      .catch(() => {
+        if (live) setProfile({ status: 'failed', body: null })
+      })
     return () => {
       live = false
     }
@@ -97,6 +108,16 @@ export default function AdminGarment() {
     const timer = setTimeout(() => setSlow(true), 3000)
     return () => clearTimeout(timer)
   }, [listed.isPending, ended])
+
+  // Arriving from "Add what you paid": the field, once there is a form.
+  const loaded = Boolean(garment)
+  useEffect(() => {
+    if (!loaded || !paidAsked.current) return
+    paidAsked.current = false
+    const field = document.getElementById('price-paid')
+    field?.scrollIntoView?.({ block: 'center' })
+    field?.focus({ preventScroll: true })
+  }, [loaded])
 
   // A failed read, or a list without this id, in the page's words.
   let loadError = null
@@ -231,6 +252,17 @@ export default function AdminGarment() {
     }
   }
 
+  function openDraft() {
+    draftReturn.current = null
+    setDrafting(true)
+  }
+
+  /** "Add what you paid": the draft closes onto the field. */
+  function toPaidField() {
+    draftReturn.current = document.getElementById('price-paid')
+    setDrafting(false)
+  }
+
   return (
     <section className="garment-page">
       <AdminPageHeader
@@ -249,6 +281,18 @@ export default function AdminGarment() {
       {saved && (
         <p className="muted" role="status">
           Saved · {statLine(garment)}
+        </p>
+      )}
+      {garment?.status === 'listed' && (
+        <p className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="kicker">{adminCopy.closetReview.listedForSale}</span>
+          <button
+            type="button"
+            className={btn('plain', 'sm')}
+            onClick={openDraft}
+          >
+            {adminCopy.closetListing.open}
+          </button>
         </p>
       )}
       {garment && (
@@ -361,6 +405,14 @@ export default function AdminGarment() {
           </p>
         )
       )}
+      <ListingDraftSheet
+        garment={drafting ? garment : null}
+        size={profile.body?.sizes?.[garment?.category] ?? null}
+        sizes={profile.status}
+        returnFocus={draftReturn}
+        onAddPaid={toPaidField}
+        onClose={() => setDrafting(false)}
+      />
     </section>
   )
 }

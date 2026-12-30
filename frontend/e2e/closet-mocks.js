@@ -258,7 +258,7 @@ const REVIEW = {
     garment(
       'l1',
       'Averyveryveryverylongunbrokengarmentnamewithoutanyspaces12345678',
-      { status: 'listed' },
+      { status: 'listed', notes: 'A small mark on one cuff.', paid: '40.00' },
     ),
   ],
 }

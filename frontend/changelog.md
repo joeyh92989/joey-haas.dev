@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-30
 
+- Closet: a piece listed for sale now has Draft listing, which writes a title, a description and a suggested price to edit and copy one at a time, and says what to check before posting.
 - Closet: a photo of a pair of shoes can now get its background removed when the two shoes sit apart. Photos already turned down stay as they are until replaced.
 
 ## 2026-12-29

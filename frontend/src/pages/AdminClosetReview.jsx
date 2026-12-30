@@ -18,6 +18,7 @@ import { apiFetch, errorMessage } from '../lib/api.js'
 import { refreshGarments } from '../lib/closetLaundry.js'
 import { garmentTitle } from '../lib/closet.js'
 import EmptyState from '../components/EmptyState.jsx'
+import ListingDraftSheet from '../components/ListingDraftSheet.jsx'
 import { EMPTY } from '../content/emptyStates.js'
 import { btn, closetCard } from '../components/closetClasses.js'
 import {
@@ -26,6 +27,7 @@ import {
   REVIEW_BANNER,
   REVIEW_BANNER_ACTS,
   REVIEW_LISTED,
+  REVIEW_LISTED_ACTS,
   REVIEW_LISTED_LIST,
   REVIEW_LISTED_ROW,
 } from '../components/closetReviewClasses.js'
@@ -81,8 +83,8 @@ function DueBack({ garments, busy, onUnpackAll }) {
   )
 }
 
-/** Listed garments, each with Mark sold. */
-function Listed({ garments, busy, onSold }) {
+/** Listed garments, each with Draft listing and Mark sold. */
+function Listed({ garments, busy, onDraft, onSold }) {
   return (
     <section
       className={`${closetCard} review-listed ${REVIEW_LISTED}`}
@@ -95,14 +97,23 @@ function Listed({ garments, busy, onSold }) {
         {garments.map((garment) => (
           <li key={garment.id} className={REVIEW_LISTED_ROW}>
             <span>{garmentTitle(garment)}</span>
-            <button
-              type="button"
-              className={btn('plain', 'sm')}
-              disabled={busy}
-              onClick={() => onSold(garment)}
-            >
-              {adminCopy.closetReview.markSold}
-            </button>
+            <span className={REVIEW_LISTED_ACTS}>
+              <button
+                type="button"
+                className={btn('plain', 'sm')}
+                onClick={() => onDraft(garment)}
+              >
+                {adminCopy.closetListing.open}
+              </button>
+              <button
+                type="button"
+                className={btn('plain', 'sm')}
+                disabled={busy}
+                onClick={() => onSold(garment)}
+              >
+                {adminCopy.closetReview.markSold}
+              </button>
+            </span>
           </li>
         ))}
       </ul>
@@ -179,6 +190,8 @@ export default function AdminClosetReview() {
   const [decided, setDecided] = useState([])
   const [toast, setToast] = useState(null)
   const [selling, setSelling] = useState(null)
+  // The listed garment whose draft is open.
+  const [drafting, setDrafting] = useState(null)
   const [bannerHidden, setBannerHidden] = useState(false)
   // Where focus goes after the next render: bumped, never set back, so the
   // effect runs after the render that carries the new review.
@@ -495,10 +508,25 @@ export default function AdminClosetReview() {
           )}
 
           {review.listed.length > 0 && (
-            <Listed garments={review.listed} busy={busy} onSold={sold} />
+            <Listed
+              garments={review.listed}
+              busy={busy}
+              onDraft={setDrafting}
+              onSold={sold}
+            />
           )}
         </>
       )}
+
+      <ListingDraftSheet
+        garment={drafting}
+        // An older API answers without sizes.
+        size={review?.sizes?.[drafting?.category] ?? null}
+        paidHref={
+          drafting ? `/admin/closet/${drafting.id}#price-paid` : undefined
+        }
+        onClose={() => setDrafting(null)}
+      />
 
       <SellChecklistSheet
         card={selling}
