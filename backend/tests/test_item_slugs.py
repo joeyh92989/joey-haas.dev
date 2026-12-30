@@ -15,6 +15,7 @@ from models import Item, ItemStatus, ItemType
 from tests.test_items_bulk import _item
 from tests.test_items_bulk import client_for as items_client
 from tests.test_public import client_for as public_client
+from tests.volume_seed import seed_volumes
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -321,10 +322,21 @@ async def test_the_public_stats_filter_names_a_page_only_for_a_public_item(
     public = await _public_item(sessionmaker_for_test, "Open Game")
     private = await _public_item(sessionmaker_for_test, "Hidden Game", is_public=False)
     async with sessionmaker_for_test() as session:
-        keep = await public_path_filter(session)
+        comic = Item(
+            type=ItemType.COMIC,
+            title="Open Comic",
+            status=ItemStatus.BACKLOG,
+            is_public=True,
+        )
+        session.add(comic)
+        await seed_volumes(session, comic, [{"from": 1, "to": 12}])
+        await session.commit()
+        keep = await public_path_filter(session, date(2026, 10, 20))
     assert keep("/shelf/open-game")
     assert keep(f"/shelf/{public.id}")
-    assert keep("/shelf/open-game/12")
+    assert keep("/shelf/open-comic/12")
+    assert keep(f"/shelf/{comic.id}/12")
+    assert not keep("/shelf/open-game/12")
     assert not keep("/shelf/hidden-game")
     assert not keep(f"/shelf/{private.id}")
     assert not keep("/shelf/unknown-slug")
