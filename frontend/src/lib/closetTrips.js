@@ -21,7 +21,7 @@ const MAX_DAYS = 31
 
 /**
  * @typedef {{signal?: AbortSignal}} Options
- * @typedef {{day: string, occasion: string, low: number, high: number}} TripDay
+ * @typedef {{day: string, occasion: string, low: number, high: number, wet?: boolean, snow?: boolean}} TripDay
  * @typedef {{ok: boolean, status: number, trip?: any, detail?: string}} WriteResult
  */
 
@@ -179,7 +179,7 @@ export const setChecked = (
  * @param {string} start 'YYYY-MM-DD'.
  * @param {string} end 'YYYY-MM-DD'.
  * @param {TripDay[]} prev The days the form held.
- * @param {{occasion: string, low: number, high: number}} dayOne
+ * @param {{occasion: string, low: number, high: number, wet?: boolean, snow?: boolean}} dayOne
  * @returns {TripDay[]}
  */
 export function buildDays(start, end, prev, dayOne) {
@@ -191,7 +191,14 @@ export function buildDays(start, end, prev, dayOne) {
   return Array.from({ length: count }, (_, n) => {
     const day = new Date(from + n * DAY_MS).toISOString().slice(0, 10)
     return held.get(day) ?? { ...dayOne, day }
-  }).map(({ day, occasion, low, high }) => ({ day, occasion, low, high }))
+  }).map(({ day, occasion, low, high, wet, snow }) => ({
+    day,
+    occasion,
+    low,
+    high,
+    wet: Boolean(wet),
+    snow: Boolean(snow),
+  }))
 }
 
 /**

@@ -171,6 +171,8 @@ describe('AdminClosetTripForm (new)', () => {
         occasion: 'office',
         low: 60,
         high: 75,
+        wet: false,
+        snow: false,
       })),
     })
   })
@@ -242,6 +244,48 @@ describe('AdminClosetTripForm (day rows)', () => {
     expect(screen.getAllByText(copy.dayFields.occasion)).toHaveLength(2)
     expect(dayField('low', '2027-03-01')).not.toHaveAttribute('inputmode')
     expect(dayField('high', '2027-03-01')).not.toHaveAttribute('inputmode')
+  })
+})
+
+describe('AdminClosetTripForm (rain and snow)', () => {
+  const box = (kind, iso) =>
+    screen.getByRole('checkbox', {
+      name: copy[kind](WEEKDAY_DAY.format(new Date(iso))),
+    })
+
+  it('flows day one into untouched days, not into a changed one, and saves them', async () => {
+    const user = userEvent.setup()
+    const calls = stub({ POST: () => json(tripBody({ id: 'new1' }), 201) })
+    renderAt('/admin/closet/trips/new')
+    const second = shift(today(), 1)
+    const third = shift(today(), 2)
+    expect(screen.getAllByText(copy.dayFields.weather)).toHaveLength(3)
+    await user.click(box('wet', second))
+    await user.click(box('snow', today()))
+    expect(box('snow', third)).toBeChecked()
+    expect(box('snow', second)).not.toBeChecked()
+    expect(box('wet', second)).toBeChecked()
+    expect(box('wet', third)).not.toBeChecked()
+    await user.type(screen.getByLabelText(copy.name), 'Test trip')
+    await user.click(screen.getByRole('button', { name: copy.create }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.days.map(({ wet, snow }) => [wet, snow])).toEqual([
+      [false, true],
+      [true, false],
+      [false, true],
+    ])
+  })
+
+  it('keeps what a loaded trip holds, and reads a missing flag as unchecked', async () => {
+    const body = tripBody()
+    body.days[1] = { ...body.days[1], wet: true, snow: true }
+    stub({ GET: () => json(body) })
+    renderAt(`/admin/closet/trips/${TID}/edit`)
+    await screen.findByLabelText(copy.name)
+    expect(box('wet', '2027-03-01')).not.toBeChecked()
+    expect(box('snow', '2027-03-01')).not.toBeChecked()
+    expect(box('wet', '2027-03-02')).toBeChecked()
+    expect(box('snow', '2027-03-02')).toBeChecked()
   })
 })
 

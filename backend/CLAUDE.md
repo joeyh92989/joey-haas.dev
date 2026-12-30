@@ -344,19 +344,35 @@ only while its item is public. Admin routes stay keyed by id.
   pieces instead: bottom and mid are set cover too, and tops go one unworn per day, reused once
   washed or when none is left. A slot no piece fills on a day is a named gap; other days still
   plan. `day_pool(pieces, day, slot)` is one day's ranked pool for a slot (what a swap may choose
-  from; `ValueError` for a slot the day lacks). Deterministic, writes nothing, never touches
+  from; `ValueError` for a slot the day lacks). **Weather** (#1291): `TripDay.wet` and `snow`
+  (default false) go into the typed `WeatherRead`; rain changes no pick. Shoe and outer pools reach past the
+  strict rules (`_slot_ranked`, so planner, `day_pool`, swap and `kept_swaps` agree): a snow day's
+  shoe pool with no boot adds boots by `slot_pool(<boots>, min_pool=1)`, and candidates (the boots
+  on a snow day with any) holding nothing warm enough add the warm ones the same way; the steps
+  join the day's `relaxed`, and a piece relaxing cannot admit stays out. Then, in the planner only (not
+  `day_pool`, so a swap still offers the whole pool), a snow day's shoe pool narrows to boots
+  ("boot" in name or subtype) when it holds one, then shoe and outer pools narrow to pieces with a
+  known warmth less than `SHOE_COLD_STEPS` (2) / `OUTER_COLD_STEPS` (1) below the day's target when
+  any has. `too_cold(day, {slot: warmth})` names the shoes or outer slots that still fall short
+  (no warmth, or a slot the day lacks, never warns). Deterministic, writes nothing, never touches
   `make_plan`, the stores or `garments.status`.
 - **Saved trips** (#846, `closet/trips_routes.py`, `closet/trips_schemas.py`, migration 0046
   `closet_trips`, no FKs): admin-only `/api/closet/trips` (list, create, get, patch, delete),
   `POST /{id}/plan`, `PUT /{id}/swaps`, `GET /{id}/pool?day=&slot=` (#847: the ranked `day_pool` the swap
   validates against, `[{id, name, image, primary_hex, available}]`), `PUT /{id}/checked`; bodies are loose, every refusal a plain
   422. Stored JSON holds ids only: `plan` `{laundry_every, pack_light, days[{day, occasion, low, high,
-  outfit{slot:id}, relaxed, gaps}], capsule}`, `swaps` `{iso_day:{slot:id}}`, `checked` `[id]`;
+  wet?, snow?, outfit{slot:id}, relaxed, gaps}], capsule}`, `swaps` `{iso_day:{slot:id}}`, `checked` `[id]`;
   names, photos and the packing list (effective outfits, swaps applied, grouped by slot) are built
   at read, and a hard-deleted garment reads `available: false`. Plan and re-plan are one call; a
   re-plan keeps swaps still in that day's `day_pool` and ticks still on the packing list, and drops
   the rest. `stale` is true when the plan was made from other days, `laundry_every` or
-  `pack_light`. **Pack light** (#1290, no migration): a boolean on create and patch (else 422; a
+  `pack_light`. **Weather and laundry** (#1291, no migration): a `days` entry takes optional
+  booleans `wet` and `snow` (else 422; absent is false), stored on `days` and plan days only when
+  true, so an older trip is not stale; read `days` and `day_plans` always carry both. Computed at
+  read from the current garments, never stored: `day_plans[].cold` (`too_cold` on the effective
+  outfit) and `packing[].items[].needs_washing` (in `LAUNDRY_STATUSES` with `in_hamper_since` set or
+  `derived_dirty`, one
+  call per `read_trips`; a missing piece is false; the planner still ignores the hamper). **Pack light** (#1290, no migration): a boolean on create and patch (else 422; a
   patch that omits it keeps it), stored as `"pack_light": true` on each `days` entry only when on
   (`DAY_KEYS` hides it from the read and the stale comparison). `TripSummary` carries `pack_light`;
   `TripOut` carries `missed` `[{slot, limit}]` (mid, top, bottom), computed at read from the

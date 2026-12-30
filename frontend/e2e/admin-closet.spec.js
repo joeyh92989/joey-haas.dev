@@ -223,6 +223,10 @@ const STATES = [
       await expect(
         page.getByRole('heading', { level: 2, name: /Mar 1/ }),
       ).toBeVisible()
+      // The warnings (#1291), so the axe runs below cover them.
+      await expect(
+        page.getByText('Not warm enough', { exact: true }),
+      ).toBeVisible()
     },
   },
   {

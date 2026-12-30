@@ -1,7 +1,12 @@
 import { adminCopy } from '../content/adminCopy.js'
 import { categoryLabel, CATEGORIES, statLine } from '../lib/closet.js'
 import { DAY } from '../lib/formatDate.js'
-import { closetCard, WEEK_SRC } from './closetClasses.js'
+import {
+  closetCard,
+  WEEK_NOTE_ITEM,
+  WEEK_SRC,
+  WEEK_SRC_CHANGED,
+} from './closetClasses.js'
 import { DATA_CHECKBOX } from './adminDataClasses.js'
 import { Swatch } from './OutfitSwatches.jsx'
 import { GARMENT_NAME_TEXT } from './ui/garment-text.js'
@@ -62,6 +67,10 @@ function PackingRow({ piece, onTick }) {
         <span className={`${GARMENT_NAME_TEXT} [overflow-wrap:anywhere]`}>
           {name}
         </span>
+        {piece.needs_washing && (
+          // The --warn-text mono line, the same look as a changed day's.
+          <span className={WEEK_SRC_CHANGED}>{copy.needsWashing}</span>
+        )}
         {gone && <span className={WEEK_SRC}>{goneWords(piece)}</span>}
         {piece.days.length > 0 && (
           <span className={WEEK_SRC}>
@@ -83,15 +92,28 @@ function PackingRow({ piece, onTick }) {
   )
 }
 
+/** One line per slot that is too cold on some day, naming those days. */
+function coldLines(dayPlans) {
+  return ['outer', 'shoes'].flatMap((slot) => {
+    const days = dayPlans
+      .filter((plan) => plan.cold?.includes(slot))
+      .map((plan) => plan.day)
+    return days.length
+      ? [copy.coldOn(copy.coldSubject[slot], wornOn(days))]
+      : []
+  })
+}
+
 /**
- * The packing list: the pieces grouped by slot, each with a checkbox and the
- * days it is worn.
+ * The packing list: the too-cold lines, then the pieces grouped by slot, each
+ * with a checkbox and the days it is worn.
  *
  * @param {object} props
  * @param {{slot: string, items: object[]}[]} props.packing
+ * @param {{day: string, cold?: string[]}[]} [props.dayPlans]
  * @param {(id: string, checked: boolean) => void} props.onTick
  */
-export default function ClosetTripPacking({ packing, onTick }) {
+export default function ClosetTripPacking({ packing, dayPlans = [], onTick }) {
   const known = (slot) => {
     const at = SLOT_ORDER.indexOf(slot)
     return at === -1 ? SLOT_ORDER.length : at
@@ -100,20 +122,32 @@ export default function ClosetTripPacking({ packing, onTick }) {
     .filter((group) => group.items.length > 0)
     .sort((a, b) => known(a.slot) - known(b.slot))
   if (groups.length === 0) return <p className="muted m-0">{copy.noPieces}</p>
+  const cold = coldLines(dayPlans)
   return (
-    <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
-      {groups.map((group) => (
-        <section key={group.slot} className="grid gap-2">
-          <h2 className="m-0 font-display text-lg font-medium">
-            {slotHeading(group.slot)}
-          </h2>
-          <ul className="m-0 grid list-none gap-2 p-0">
-            {group.items.map((piece) => (
-              <PackingRow key={piece.id} piece={piece} onTick={onTick} />
-            ))}
-          </ul>
-        </section>
-      ))}
+    <div className="grid gap-4">
+      {cold.length > 0 && (
+        <ul className="m-0 grid list-none gap-1 p-0">
+          {cold.map((line) => (
+            <li key={line} className={WEEK_NOTE_ITEM}>
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
+        {groups.map((group) => (
+          <section key={group.slot} className="grid gap-2">
+            <h2 className="m-0 font-display text-lg font-medium">
+              {slotHeading(group.slot)}
+            </h2>
+            <ul className="m-0 grid list-none gap-2 p-0">
+              {group.items.map((piece) => (
+                <PackingRow key={piece.id} piece={piece} onTick={onTick} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
