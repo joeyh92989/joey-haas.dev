@@ -397,24 +397,24 @@ jobs:
 
       # The closet's cutouts are made here, not on Render: rembg's u2net needs
       # about 1.5 GB and Render's free instance has 512 MB (backend/scripts/
-      # cutouts.py, #851). It uses the same JOB_TOKEN as the refresh and no
-      # other secret. Never fatal: a failed install or run leaves the garments
-      # uncut, and the next night retries them. Summarise reports the exit
-      # status below and fails the run only on a 401.
-      - name: Cut out new closet photos
-        id: cutouts
-        # 25 photos take a minute or two once the model (about 170 MB) is
-        # downloaded. After the snapshot deploy: the snapshot does not
-        # depend on cutouts, so a slow or failed cutout step cannot hold it.
-        timeout-minutes: 20
+      # cutouts.py, #851). The install and the run are two steps so the
+      # install does not inherit JOB_TOKEN in its environment (#1279). That is
+      # all the split does; it does not stop a malicious package. Both steps
+      # share one runner and user, so install-time code can persist into the
+      # run step (GITHUB_ENV or PATH, a .pth file, an edited script) or use
+      # passwordless sudo, and cutouts.py imports rembg in the process that
+      # holds the token. Isolation would need a separate job without secrets.
+      # Never fatal: a failed install or run leaves the garments uncut, and
+      # the next night retries them.
+      - name: Install the cutout dependencies
+        id: cutouts_install
+        timeout-minutes: 5
         continue-on-error: true
         env:
-          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
-          CUTOUT_CAP: ${{ inputs.cutout_cap }}
+          # Only whether the token is set, never its value.
+          HAS_JOB_TOKEN: ${{ secrets.JOB_TOKEN != '' }}
         run: |
-          if [ -z "$JOB_TOKEN" ]; then
-            echo "The JOB_TOKEN secret is not set; no cutouts (the refresh step reports it)"
-            echo "status=no-token" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_JOB_TOKEN" != true ]; then
             exit 0
           fi
           # rembg is pinned here and nowhere else in CI; Pillow and httpx2
@@ -422,6 +422,35 @@ jobs:
           pillow=$(grep -m1 -i -E '^pillow([[<>=!~ ]|$)' backend/requirements.txt | sed 's/[[:space:]]*#.*//')
           code=0
           pip install "rembg[cpu]==2.0.61" "$pillow" || code=$?
+          echo "status=$code" >> "$GITHUB_OUTPUT"
+          # The next step reports a failed install.
+          exit 0
+
+      # It uses the same JOB_TOKEN as the refresh and no other secret.
+      # Summarise reports the status below (the install's, if that failed)
+      # and fails the run only on a 401.
+      - name: Cut out new closet photos
+        id: cutouts
+        # 25 photos take a minute or two once the model (about 170 MB) is
+        # downloaded. After the snapshot deploy: the snapshot does not
+        # depend on cutouts, so a slow or failed cutout step cannot hold it.
+        timeout-minutes: 15
+        continue-on-error: true
+        env:
+          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+          CUTOUT_CAP: ${{ inputs.cutout_cap }}
+          INSTALL_STATUS: ${{ steps.cutouts_install.outputs.status }}
+        run: |
+          if [ -z "$JOB_TOKEN" ]; then
+            echo "The JOB_TOKEN secret is not set; no cutouts (the refresh step reports it)"
+            echo "status=no-token" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$INSTALL_STATUS" ]; then
+            echo "The cutout dependency install did not finish; no cutouts"
+            exit 1
+          fi
+          code="$INSTALL_STATUS"
           if [ "$code" = 0 ]; then
             (cd backend && python scripts/cutouts.py) || code=$?
           fi
