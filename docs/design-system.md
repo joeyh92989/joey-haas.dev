@@ -389,8 +389,8 @@ desktop, full height on a phone) whose head and copy tray stay put while the
 middle scrolls. The text is shown as the reader of the other site will see it;
 Edit swaps one part for a textarea in place, and nothing is stored. The tray
 has one Copy button per part, and the first one not yet copied is the only
-primary. A copied part keeps a tick (also in the button's name) until it is
-edited, a `role="status"` line says what was copied and what is next, and focus
+primary. A copied part keeps a tick (also in the button's name) while its text
+is what was copied, a `role="status"` line says what was copied and what is next, and focus
 moves to that next button. A refused clipboard says so in the same line and
 selects the text. What is missing is listed under "Check before you post",
 never filled with a stand-in word.

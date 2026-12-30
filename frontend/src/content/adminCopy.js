@@ -581,6 +581,8 @@ export const adminCopy = {
     addPaid: 'Add what you paid',
     check: 'Check before you post',
     noName: 'No name: add one to get a title',
+    noTitle: 'No title',
+    noDescription: 'No description',
     missing: {
       brand: 'No brand',
       color: 'No color',

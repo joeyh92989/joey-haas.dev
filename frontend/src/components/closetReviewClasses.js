@@ -81,7 +81,7 @@ export const LISTING_HEAD =
 export const LISTING_SCROLL = 'min-h-0 flex-1 overflow-auto'
 export const LISTING_BODY =
   'grid grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-5 p-4 [align-items:start] max-[640px]:grid-cols-[minmax(0,1fr)] max-[640px]:gap-4'
-export const LISTING_PHOTO = `block aspect-[4/5] w-full overflow-hidden rounded-md border border-border bg-muted max-[640px]:w-24 ${THUMB_IMG}`
+export const LISTING_PHOTO = `block aspect-[4/5] w-full overflow-hidden rounded-md border border-border max-[640px]:w-24 ${THUMB_IMG}`
 export const LISTING_MAIN = 'grid min-w-0 gap-4'
 /** A part of the listing with its Edit, or its label, Done and field. */
 export const LISTING_PART =
@@ -92,7 +92,9 @@ const LISTING_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere]'
 export const LISTING_TITLE = `${LISTING_TEXT} font-serif text-xl font-medium`
 export const LISTING_DESCRIPTION = LISTING_TEXT
 export const LISTING_PRICE = 'flex flex-wrap items-baseline gap-x-3 gap-y-1'
-export const LISTING_FIGURE = 'font-mono text-2xl font-medium select-all'
+export const LISTING_FIGURE = 'font-mono text-2xl font-medium'
+/** The number alone: a hand selection leaves the "$" behind. */
+export const LISTING_AMOUNT = 'select-all'
 export const LISTING_CHECKS =
   'grid gap-2 border-t border-line-card pt-3 text-sm [&_h3]:font-sans [&_h3]:text-sm [&_h3]:font-medium'
 export const LISTING_TRAY = 'grid gap-2 border-t border-border px-4 py-3'

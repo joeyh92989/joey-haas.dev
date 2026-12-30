@@ -4,7 +4,9 @@ import { adminCopy } from '../content/adminCopy.js'
 import { garmentTitle, imageUrl } from '../lib/closet.js'
 import { RATE_PERCENT } from '../lib/listing.js'
 import { btn, cutoutImg, textarea } from './closetClasses.js'
+import { Picture } from './OutfitBoard.jsx'
 import {
+  LISTING_AMOUNT,
   LISTING_COPIES,
   LISTING_COPY,
   LISTING_FIELD,
@@ -21,25 +23,19 @@ import {
 
 const copy = adminCopy.closetListing
 
-/** The photo, or the garment's own colour where there is none. */
+/** The photo, or where there is none the garment's colour, as the outfit
+ *  board grounds a bare piece. */
 export function Photo({ garment }) {
   const src = imageUrl(garment)
+  const look = `listing-photo ${LISTING_PHOTO}`
+  if (!src) return <Picture piece={garment} className={look} />
   return (
-    <span
-      className={`listing-photo ${LISTING_PHOTO}`}
-      style={
-        !src && garment.primary_hex
-          ? { backgroundColor: garment.primary_hex }
-          : undefined
-      }
-    >
-      {src && (
-        <img
-          className={cutoutImg(garment)}
-          src={src}
-          alt={garmentTitle(garment)}
-        />
-      )}
+    <span className={`${look} bg-muted`}>
+      <img
+        className={cutoutImg(garment)}
+        src={src}
+        alt={garmentTitle(garment)}
+      />
     </span>
   )
 }
@@ -111,7 +107,10 @@ export function Price({ price, paidHref, onAddPaid }) {
   return (
     <p className={LISTING_PRICE}>
       <span className={LISTING_FIGURE}>
-        $<span data-part="price">{price.amount}</span>
+        $
+        <span data-part="price" className={LISTING_AMOUNT}>
+          {price.amount}
+        </span>
       </span>
       <span className="muted text-sm">
         {price.basis === 'rate'

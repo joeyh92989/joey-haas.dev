@@ -125,6 +125,30 @@ describe('listingDraft', () => {
     )
   })
 
+  it.each(['Chinos Size 32', 'Chinos size 32'])(
+    'does not repeat a size the name states (%s)',
+    (name) => {
+      const garment = { ...shirt, brand: null, color_name: null, name }
+      const { title } = listingDraft(
+        { ...garment, primary_color: null, size: '32' },
+        null,
+      )
+      expect(title).toBe(name)
+    },
+  )
+
+  it.each(['Chinos 32', 'Chinos Size 320'])(
+    'keeps the size when the name only holds part of it (%s)',
+    (name) => {
+      const garment = { ...shirt, brand: null, color_name: null, name }
+      const { title } = listingDraft(
+        { ...garment, primary_color: null, size: '32' },
+        null,
+      )
+      expect(title).toBe(`${name} Size 32`)
+    },
+  )
+
   it('names the garment by its subtype when it has no name', () => {
     expect(listingDraft({ ...shirt, name: null }, null).title).toBe(
       'Northfold oxford Heather Navy Size M',

@@ -66,15 +66,19 @@ export default function ListingDraftSheet({
 }
 
 /** What to look at before posting: what is missing, and the owner's note. */
-function checksFor({ title, missing }, sizes) {
+function checksFor({ title, description, missing }, sizes, text) {
+  const blank = (value) => !value.trim()
   return [
     title === null && copy.noName,
+    // A part the owner emptied; one with nothing to say is named below.
+    title !== null && blank(text.title) && copy.noTitle,
+    description && blank(text.description) && copy.noDescription,
     ...missing.map((fact) =>
       fact === 'size' && sizes === 'failed'
         ? copy.sizesFailed
         : copy.missing[fact],
     ),
-    !missing.includes('notes') && copy.ownNote,
+    !missing.includes('notes') && !blank(text.description) && copy.ownNote,
   ].filter(Boolean)
 }
 
@@ -90,14 +94,22 @@ function DraftBody({
   const root = useRef(null)
   const [edits, setEdits] = useState({})
   const [editing, setEditing] = useState(null)
+  // The text each part last put on the clipboard.
   const [copied, setCopied] = useState({})
-  const [message, setMessage] = useState('')
+  // The last copy's outcome: `{part}`, `{refused: true}` or null.
+  const [outcome, setOutcome] = useState(null)
+  // Bumped by every copy and edit: a write that lands after a later one
+  // leaves the status line and the focus alone.
+  const turn = useRef(0)
+  const closeButton = useRef(null)
   // Where focus, or the selection, goes once this render lands.
   const [after, setAfter] = useState(null)
 
   useEffect(() => {
     if (!after) return
-    const el = root.current.querySelector(after.target)
+    const el =
+      root.current.querySelector(after.target) ??
+      (after.fallback && root.current.querySelector(after.fallback))
     if (!el) return
     if (!after.select) {
       el.focus()
@@ -112,6 +124,19 @@ function DraftBody({
   }, [after])
 
   const waiting = sizes === 'loading' && !garment.size
+  const waited = useRef(waiting)
+  // Close held focus only for want of anything else: once the draft is in,
+  // the first Copy takes it, so Enter does not close the sheet.
+  useEffect(() => {
+    if (
+      waited.current &&
+      !waiting &&
+      document.activeElement === closeButton.current
+    )
+      root.current.querySelector('[data-autofocus]')?.focus()
+    waited.current = waiting
+  }, [waiting])
+
   const draft = listingDraft(garment, size)
   const price = suggestedPrice(garment)
   const text = {
@@ -119,8 +144,19 @@ function DraftBody({
     description: edits.description ?? draft.description,
     price: price?.kind === 'price' ? String(price.amount) : null,
   }
-  const parts = ['title', 'description', 'price'].filter((part) => text[part])
-  const checks = checksFor(draft, sizes)
+  const parts = ['title', 'description', 'price'].filter((part) =>
+    text[part]?.trim(),
+  )
+  // Ticked while the clipboard got the text now shown.
+  const ticked = Object.fromEntries(
+    parts.map((part) => [part, copied[part] === text[part]]),
+  )
+  const next = parts.find((part) => !ticked[part])
+  const checks = checksFor(draft, sizes, text)
+  let message = ''
+  if (outcome?.refused) message = copy.refused
+  else if (outcome && ticked[outcome.part])
+    message = `${copy.copied(copy[outcome.part])} ${next ? copy.next(copy[next]) : copy.allCopied}`
 
   function focusOn(name) {
     setAfter({ target: `[data-focus="${name}"]` })
@@ -128,25 +164,28 @@ function DraftBody({
 
   function change(part, value) {
     setEdits((was) => ({ ...was, [part]: value }))
-    setCopied((was) => ({ ...was, [part]: false }))
   }
 
   async function copyPart(part) {
+    const value = text[part]
+    const mine = ++turn.current
     setEditing(null)
     try {
-      await navigator.clipboard.writeText(text[part])
+      await navigator.clipboard.writeText(value)
     } catch {
-      setMessage(copy.refused)
+      if (mine !== turn.current) return
+      setOutcome({ refused: true })
       setAfter({ target: `[data-part="${part}"]`, select: true })
       return
     }
-    const done = { ...copied, [part]: true }
-    const next = parts.find((other) => !done[other])
-    setCopied(done)
-    setMessage(
-      `${copy.copied(copy[part])} ${next ? copy.next(copy[next]) : copy.allCopied}`,
-    )
-    focusOn(`copy-${next ?? part}`)
+    setCopied((was) => ({ ...was, [part]: value }))
+    if (mine !== turn.current) return
+    setOutcome({ part })
+    // The next one still to copy, as the render that follows marks it.
+    setAfter({
+      target: '[data-autofocus]',
+      fallback: `[data-focus="copy-${part}"]`,
+    })
   }
 
   function partProps(part) {
@@ -156,8 +195,9 @@ function DraftBody({
       editing: editing === part,
       onChange: (value) => change(part, value),
       onEdit: () => {
+        turn.current += 1
         setEditing(part)
-        setMessage('')
+        setOutcome(null)
         focusOn(`field-${part}`)
       },
       onDone: () => {
@@ -172,6 +212,7 @@ function DraftBody({
       <div className={LISTING_HEAD}>
         <h2 id={titleId}>{copy.heading}</h2>
         <button
+          ref={closeButton}
           type="button"
           className={btn('ghost', 'sm')}
           data-autofocus={waiting || parts.length === 0 || undefined}
@@ -216,7 +257,7 @@ function DraftBody({
       {!waiting && (
         <Tray
           parts={parts}
-          copied={copied}
+          copied={ticked}
           message={message}
           onCopy={copyPart}
         />

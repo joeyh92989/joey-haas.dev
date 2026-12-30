@@ -109,7 +109,8 @@ export function listingDraft(garment, size) {
         unsaid(facts.brand),
         noun,
         unsaid(facts.color),
-        facts.size && `Size ${facts.size}`,
+        // A name such as "Chinos Size 32" already states it.
+        unsaid(facts.size && `Size ${facts.size}`),
       ]
         .filter(Boolean)
         .join(' ')

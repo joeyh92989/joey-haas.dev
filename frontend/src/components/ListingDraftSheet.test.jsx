@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,6 +48,14 @@ function sheet(props) {
 
 function open(garment = SHIRT, props = {}) {
   return render(sheet({ garment, ...props }))
+}
+
+/** A clipboard whose writes land only when the test says. */
+function deferred() {
+  const writes = []
+  const writeText = vi.fn(() => new Promise((resolve) => writes.push(resolve)))
+  const land = (i) => act(async () => writes[i]())
+  return { ...setup(writeText), land }
 }
 
 const dialog = () => screen.getByRole('dialog', { name: 'Draft listing' })
@@ -302,4 +310,114 @@ describe('ListingDraftSheet', () => {
     await press(user, 'Close')
     expect(onClose).toHaveBeenCalled()
   })
+
+  it.each([
+    ['in the order they were tapped', [0, 1]],
+    ['the newer one first', [1, 0]],
+  ])('keeps both ticks when two writes land %s', async (_, order) => {
+    const { user, land } = deferred()
+    open()
+    await press(user, 'Copy title')
+    await press(user, 'Copy description')
+    for (const i of order) await land(i)
+    expect(button('Copy title, copied')).toBeInTheDocument()
+    expect(button('Copy description, copied')).toBeInTheDocument()
+    expect(status()).toHaveTextContent('Description copied. Next: price.')
+    expect(isPrimary(button('Copy price'))).toBe(true)
+  })
+
+  it('gives no tick and keeps focus when a part is edited during its copy', async () => {
+    const { user, land } = deferred()
+    open()
+    await press(user, 'Copy title')
+    await press(user, 'Edit title')
+    const field = screen.getByLabelText('Title')
+    await user.type(field, ' navy')
+    await land(0)
+    expect(field).toHaveFocus()
+    expect(status()).toHaveTextContent('')
+    await press(user, 'Done')
+    expect(button('Copy title')).toBeInTheDocument()
+  })
+
+  it('leaves focus and the status alone when another part is edited during a copy', async () => {
+    const { user, land } = deferred()
+    open()
+    await press(user, 'Copy title')
+    await press(user, 'Edit description')
+    await land(0)
+    expect(screen.getByLabelText('Description')).toHaveFocus()
+    expect(status()).toHaveTextContent('')
+    expect(button('Copy title, copied')).toBeInTheDocument()
+  })
+
+  it('drops a tick when the garment’s text changes under it', async () => {
+    const { user } = setup()
+    const { rerender } = open()
+    await press(user, 'Copy title')
+    rerender(sheet({ garment: { ...SHIRT, name: 'Flannel shirt' } }))
+    expect(button('Copy title')).toBeInTheDocument()
+    expect(button('Copy title, copied')).toBeNull()
+  })
+
+  it.each([
+    ['Title', 'title', 'No title'],
+    ['Description', 'description', 'No description'],
+  ])('counts a %s edited to blank as empty', async (label, part, line) => {
+    const user = userEvent.setup()
+    open()
+    await press(user, `Edit ${part}`)
+    const field = screen.getByLabelText(label)
+    await user.clear(field)
+    await user.type(field, '  {Enter} ')
+    await press(user, 'Done')
+    expect(button(`Copy ${part}`)).toBeNull()
+    expect(screen.getByText(line)).toBeInTheDocument()
+    expect(button(`Edit ${part}`)).toBeInTheDocument()
+    expect(
+      screen.queryByText('Condition is your own note: read it first') === null,
+    ).toBe(part === 'description')
+  })
+
+  it('does not say No title on top of No name', () => {
+    open({ ...SHIRT, name: null })
+    expect(screen.queryByText('No title')).toBeNull()
+    expect(screen.queryByText('No description')).toBeNull()
+  })
+
+  it('moves focus from Close to the first Copy button once the sizes are in', () => {
+    const bare = { ...SHIRT, size: null }
+    const { rerender } = open(bare, { sizes: 'loading' })
+    expect(button('Close')).toHaveFocus()
+    rerender(sheet({ garment: bare, size: 'L', sizes: 'ready' }))
+    expect(button('Copy title')).toHaveFocus()
+  })
+
+  it('leaves focus where it is when the sizes arrive and it is not on Close', () => {
+    const bare = { ...SHIRT, size: null }
+    const { rerender } = open(bare, { sizes: 'loading' })
+    button('Close').blur()
+    rerender(sheet({ garment: bare, size: 'L', sizes: 'ready' }))
+    expect(document.body).toHaveFocus()
+  })
+
+  it('selects the number alone by hand', () => {
+    open()
+    const figure = dialog().querySelector('[data-part="price"]')
+    expect(figure).toHaveClass('select-all')
+    expect(figure.parentElement).not.toHaveClass('select-all')
+  })
+
+  it.each([
+    ['navy', 'bg-(--gc-navy)'],
+    ['teal', 'bg-muted'],
+  ])(
+    'grounds a garment with no photo or hex by its family (%s)',
+    (color, ground) => {
+      open({ ...SHIRT, primary_hex: null, primary_color: color })
+      const photo = dialog().querySelector('.listing-photo')
+      expect(photo).toHaveClass(ground)
+      expect(photo.getAttribute('style')).toBeNull()
+    },
+  )
 })
