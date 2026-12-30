@@ -40,6 +40,7 @@ from models import (
 from request_body import read_capped
 from shelf import items_routes
 from shelf import lists as shelf_lists
+from tests import test_public_comic_reads as comic_seed
 from tests.volume_seed import seed_volumes
 
 pytestmark = pytest.mark.asyncio
@@ -764,6 +765,62 @@ async def test_site_stats_lists_the_numbered_pages_that_exist(
     public, admin = await _numbered_reads(factory, monkeypatch, paths)
     for span in ("thirty", "all"):
         assert _paths(public[span]) == set(paths), span
+    assert _paths(admin) == set(paths)
+
+
+async def _seed_comic_reads(factory) -> None:
+    """Invented comics read in years with no game history: a public issue read
+    (2011), a public book read (2012), and reads that must count for nothing."""
+    public = comic_seed.comic("Copper Lantern")
+    hidden = comic_seed.private("Moth Parade")
+    await comic_seed.seed(
+        factory,
+        [public, hidden],
+        comic_seed.issues(public, date(2011, 5, 3), 1),
+        comic_seed.book(public, "vol-1", "Book One", date(2012, 6, 4)),
+        # A private title.
+        comic_seed.issues(hidden, date(2013, 7, 5), 1),
+        comic_seed.book(hidden, "vol-1", "Book One", date(2014, 8, 6)),
+        # No date.
+        comic_seed.issues(public, None, 2),
+        comic_seed.book(public, "vol-2", "Book Two", None, position=1),
+        # Not on the shelf.
+        comic_seed.issues(public, date(2015, 9, 7), 3, owned=False),
+        comic_seed.book(
+            public, "vol-3", "Book Three", date(2016, 1, 8), owned=False, position=2
+        ),
+    )
+
+
+async def test_site_stats_lists_a_year_page_that_only_comic_reads_give(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    await _seed_comic_reads(factory)
+    paths = ["/shelf/year/2011", "/spine/year/2012"]
+    public, _ = await _numbered_reads(factory, monkeypatch, paths)
+    for span in ("thirty", "all"):
+        assert _paths(public[span]) == set(paths), span
+
+
+async def test_site_stats_lists_nothing_else_for_comic_reads(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    await _seed_comic_reads(factory)
+    paths = [
+        # A month page shows no comic reads.
+        "/shelf/journal/2011-05",
+        "/spine/journal/2012-06",
+        # A private title's reads, then reads of what is not owned.
+        "/shelf/year/2013",
+        "/shelf/year/2014",
+        "/shelf/year/2015",
+        "/shelf/year/2016",
+    ]
+    public, admin = await _numbered_reads(factory, monkeypatch, paths)
+    for span in ("thirty", "all"):
+        assert _paths(public[span]) == set(), span
     assert _paths(admin) == set(paths)
 
 

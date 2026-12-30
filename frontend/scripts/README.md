@@ -34,6 +34,7 @@ strips, so they still make no API calls.
   `comic-issues.json` (`/api/public/comic-issues`) is read only by the
   prerender, for the heads of the comic issue and edition pages; without it
   those pages keep the site card. The nightly does not compare it.
+- The prerender also reads `comics.json`, for the year pages of comic reads.
 - Beside them it writes `meta.json`, `{"fetched_at": "<ISO time>"}`, which
   the admin Dashboard reads for the snapshot row of its jobs panel. It is
   not an API body, so the nightly compare does not read it, and it is
@@ -128,6 +129,12 @@ every item in `dist/snapshot/items.json`, and a Year in review page
 for each year with a finish (`/shelf/year/<year>`). An item's preview image is its
 cover. Copy comes from
 `src/content/`, so a wording change there reaches the previews.
+
+**Year pages.** There is one for each year with a finished game, or a dated
+comic read of an issue or a book. A year whose reads name neither gets none. The reads come from `comics.json`, through the same
+`src/lib/comicReads.js` the page uses; a build without that file, or with one
+written before reads had dates, writes the games years only. The description
+names only what the year has, and `lastmod` is its latest finish or read.
 
 **Shelfle's pool floor.** When the build has a snapshot, `assertDailyPool`
 counts the games `/daily` can pick from (`dailyPool` in `src/lib/daily.js`)

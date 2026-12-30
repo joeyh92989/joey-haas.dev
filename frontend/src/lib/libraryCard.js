@@ -363,37 +363,82 @@ function yearTagLine(ctx, tags, maxWidth) {
   return line
 }
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 /**
- * Draws a year's card (direction A, top three) onto `ctx`: "<year> in review",
- * the finished count and average, up to three top finishes as covers with their
- * title and rating, the favourite tags and the page address. `images[i]` is the
- * loaded cover of `data.topFinishes[i]`, or null for the accent panel. Returns
- * how many covers were drawn.
- *
- * @param {object} data `{ year, count, averageRating, topFinishes, favouriteTags }`;
- *   a finish is `{ title, rating }`, a tag `{ label, count }`.
+ * A year card's data as bands, one per type with something in the year, games
+ * first. A band is `{ name, summary, tiles, tags? }`; a tile is `{ title,
+ * cover_url, rating? }`. A year with nothing keeps the games band.
  */
-export function drawYearCard(ctx, { data, theme, images }) {
+function yearBands(data) {
+  const { issues = 0, books = 0, latest = [] } = data.comics ?? {}
+  const bands = []
+  if (data.count || !(issues || books || latest.length)) {
+    const summary = [
+      `${data.count ?? 0} finished`,
+      data.averageRating != null && `${data.averageRating} / 10 average`,
+    ].filter(Boolean)
+    bands.push({
+      name: 'Games',
+      summary: summary.join(' · '),
+      tiles: (data.topFinishes ?? []).slice(0, YEAR_TOP),
+      tags: data.favouriteTags,
+    })
+  }
+  if (issues || books || latest.length) {
+    const summary = [
+      issues && `${plural(issues, 'issue')} read`,
+      books && `${plural(books, 'book')} read`,
+    ].filter(Boolean)
+    bands.push({
+      name: 'Comics',
+      summary: summary.join(' · '),
+      // Comics have no rating on the card.
+      tiles: latest
+        .slice(0, YEAR_TOP)
+        .map(({ title, cover_url }) => ({ title, cover_url })),
+    })
+  }
+  return bands
+}
+
+function drawRating(ctx, theme, rating, size, x, y) {
+  ctx.textAlign = 'center'
+  ctx.font = font(500, size, theme.serif)
+  ctx.fillStyle = theme.rating || theme.accent
+  ctx.fillText(`${rating} / 10`, x, y)
+}
+
+/** A row of `tiles`, centred; returns how many covers were drawn. */
+function drawTileRow(ctx, theme, tiles, images, top, w, gap, under) {
+  const h = Math.round((w * 4) / 3)
+  const n = tiles.length
+  let x = (CARD_WIDTH - (n * w + (n - 1) * gap)) / 2
+  let covers = 0
+  tiles.forEach((t, i) => {
+    if (drawTile(ctx, theme, images[i], t.title, x, top, w, h)) covers++
+    under?.(t, i, x + w / 2, top + h)
+    x += w + gap
+  })
+  return covers
+}
+
+/** The one-type layout: large tiles, titles under covers, ratings and tags. */
+function drawOneType(ctx, theme, year, band, images) {
   const cx = CARD_WIDTH / 2
-  drawFrame(ctx, theme, `joey-haas.dev/shelf/year/${data.year}`)
   ctx.font = font(500, 92, theme.serif)
   ctx.fillStyle = theme.text
-  ctx.fillText(`${data.year} in review`, cx, 280)
+  ctx.fillText(`${year} in review`, cx, 280)
   ctx.font = font(500, 32, theme.mono)
   ctx.fillStyle = theme.text2
-  const summary = [
-    `${data.count} finished`,
-    data.averageRating != null && `${data.averageRating} / 10 average`,
-  ].filter(Boolean)
-  ctx.fillText(summary.join(' · '), cx, 344)
+  ctx.fillText(band.summary, cx, 344)
 
-  const tiles = data.topFinishes.slice(0, YEAR_TOP)
+  const { tiles } = band
   const n = tiles.length
   const w = n >= 3 ? 296 : n === 2 ? 372 : 384
   const h = Math.round((w * 4) / 3)
   const gap = n >= 3 ? 24 : 36
   const top = 412
-  let x = (CARD_WIDTH - (n * w + (n - 1) * gap)) / 2
   const titleFont = font(500, 34, theme.serif)
   const measureTitle = (s) => {
     ctx.font = titleFont
@@ -404,32 +449,107 @@ export function drawYearCard(ctx, { data, theme, images }) {
   )
   const titleRows = Math.max(0, ...titleLines.map((l) => l.length))
   const ratingY = top + h + 62 + titleRows * 42 + (titleRows ? 6 : 0)
-  let covers = 0
-  tiles.forEach((t, i) => {
-    if (drawTile(ctx, theme, images[i], t.title, x, top, w, h)) covers++
-    ctx.textAlign = 'center'
-    ctx.font = titleFont
-    ctx.fillStyle = theme.text
-    titleLines[i].forEach((line, row) =>
-      ctx.fillText(line, x + w / 2, top + h + 56 + row * 42),
-    )
-    if (t.rating) {
-      ctx.font = font(500, 36, theme.serif)
-      ctx.fillStyle = theme.rating || theme.accent
-      ctx.fillText(`${t.rating} / 10`, x + w / 2, ratingY)
-    }
-    x += w + gap
-  })
-  if (data.favouriteTags.length) {
+  const covers = drawTileRow(
+    ctx,
+    theme,
+    tiles,
+    images,
+    top,
+    w,
+    gap,
+    (t, i, mid) => {
+      ctx.textAlign = 'center'
+      ctx.font = titleFont
+      ctx.fillStyle = theme.text
+      titleLines[i].forEach((line, row) =>
+        ctx.fillText(line, mid, top + h + 56 + row * 42),
+      )
+      if (t.rating) drawRating(ctx, theme, t.rating, 36, mid, ratingY)
+    },
+  )
+  if (band.tags?.length) {
     ctx.font = font(500, 28, theme.mono)
     ctx.fillStyle = theme.text2
     ctx.fillText(
-      yearTagLine(ctx, data.favouriteTags, CARD_WIDTH - PAD * 2 - 48),
+      yearTagLine(ctx, band.tags, CARD_WIDTH - PAD * 2 - 48),
       cx,
       Math.min(ratingY + 86, 1176),
     )
   }
   return covers
+}
+
+const BAND_TOP = 280
+const BAND_BOTTOM = 1220
+
+/**
+ * Draws the card of two or three bands: a rule, a label and a row of tiles
+ * each. Two bands have larger tiles with ratings under them. `images` holds the
+ * covers of every band's tiles in order. Returns how many covers were drawn.
+ */
+export function drawBandCard(ctx, { year, bands, theme, images }) {
+  const cx = CARD_WIDTH / 2
+  drawFrame(ctx, theme, `joey-haas.dev/shelf/year/${year}`)
+  ctx.font = font(500, 80, theme.serif)
+  ctx.fillStyle = theme.text
+  ctx.fillText(`${year} in review`, cx, 226)
+
+  const two = bands.length === 2
+  const bandH = (BAND_BOTTOM - BAND_TOP) / bands.length
+  const w = two ? 234 : 162
+  const gap = two ? 32 : 28
+  let offset = 0
+  let covers = 0
+  bands.forEach((band, i) => {
+    const top = BAND_TOP + i * bandH
+    ctx.strokeStyle = theme.line
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(PAD + 24, top)
+    ctx.lineTo(CARD_WIDTH - PAD - 24, top)
+    ctx.stroke()
+    ctx.textAlign = 'center'
+    ctx.font = font(500, 28, theme.mono)
+    ctx.fillStyle = theme.text2
+    ctx.fillText(`${band.name} · ${band.summary}`, cx, top + 50)
+    covers += drawTileRow(
+      ctx,
+      theme,
+      band.tiles,
+      images.slice(offset, offset + band.tiles.length),
+      top + 76,
+      w,
+      gap,
+      (t, _, mid, bottom) => {
+        if (two && t.rating) {
+          drawRating(ctx, theme, t.rating, 28, mid, bottom + 34)
+        }
+      },
+    )
+    offset += band.tiles.length
+  })
+  return covers
+}
+
+/**
+ * Draws a year's card (direction A) onto `ctx`. With one type: "<year> in
+ * review", the summary, up to three tiles (top finishes with their ratings and
+ * the favourite tags, or the latest comic reads) and the page address. With
+ * games and comics: one band each. `images[i]` is the loaded cover of the i-th
+ * tile (up to three finishes, then `comics.latest`), or null for the accent
+ * panel. Returns how many covers were drawn.
+ *
+ * @param {object} data `{ year, count, averageRating, topFinishes,
+ *   favouriteTags, comics? }`; a finish is `{ title, rating }`, a tag
+ *   `{ label, count }`, comics `{ issues, books, latest: [{ title, cover_url }] }`.
+ */
+export function drawYearCard(ctx, { data, theme, images }) {
+  const bands = yearBands(data)
+  if (bands.length > 1) {
+    return drawBandCard(ctx, { year: data.year, bands, theme, images })
+  }
+  drawFrame(ctx, theme, `joey-haas.dev/shelf/year/${data.year}`)
+  return drawOneType(ctx, theme, data.year, bands[0], images)
 }
 
 /**
@@ -505,23 +625,22 @@ export async function renderLibraryCard(item) {
 
 /**
  * Draws a year's card and returns `{ blob, mode }`; `mode` is how many covers
- * made it onto the card. At most three covers load. A failed or tainted cover
- * becomes its accent panel: when the canvas is tainted every cover is dropped
- * and the card is drawn again.
+ * made it onto the card. At most three covers per band load. A failed or tainted
+ * cover becomes its accent panel: when the canvas is tainted every cover is
+ * dropped and the card is drawn again.
  */
 export async function renderYearCard(data) {
   const theme = readTheme(document.documentElement, getComputedStyle)
-  const finishes = data.topFinishes.slice(0, YEAR_TOP)
+  const tiles = yearBands(data).flatMap((band) => band.tiles)
   const [images] = await Promise.all([
-    Promise.all(finishes.map((t) => loadCoverImage(t.cover_url))),
+    Promise.all(tiles.map((t) => loadCoverImage(t.cover_url))),
     loadCardFonts(theme),
   ])
-  const drawn = { ...data, topFinishes: finishes }
   if (images.some(Boolean)) {
     try {
       const canvas = freshCanvas()
       const covers = drawYearCard(canvas.getContext('2d'), {
-        data: drawn,
+        data,
         theme,
         images,
       })
@@ -532,9 +651,9 @@ export async function renderYearCard(data) {
   }
   const canvas = freshCanvas()
   drawYearCard(canvas.getContext('2d'), {
-    data: drawn,
+    data,
     theme,
-    images: finishes.map(() => null),
+    images: tiles.map(() => null),
   })
   return { blob: await toBlob(canvas), mode: 0 }
 }

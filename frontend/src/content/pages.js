@@ -122,7 +122,7 @@ export const STATIC_PAGES = [
     '/now',
     'Now',
     `Now · ${profile.name}`,
-    `What ${profile.name} is playing, what is next and what was just finished, from ${spine.name}.`,
+    `What ${profile.name} is playing and reading, what is next and what was just finished, from ${spine.name}.`,
     ['playing'],
   ),
   row(

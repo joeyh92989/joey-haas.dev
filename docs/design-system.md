@@ -185,6 +185,26 @@ has no catalogue number and no status mark, and its figures row shows the want
 counts. The 3D bookcase holds owned games only (`useGamesShelf({ ownedOnly })`)
 and never carries `show`.
 
+## Year in review: one tab per type
+
+(#1304.) A year with both games and comics puts each under its own tab
+(`Tabs`, Games first, each with its count), and another year opens on Games
+again. A year with one type has no tab row: its content sits on the page. The
+page waits for both reads before it draws, so a tab row never pushes content
+down. Comics month bars (`YearComics`) are hatched in `--chart` with an outline
+and a Key line, so they differ from games' solid bars without relying on colour.
+They are not links, since comics have no month page, but each is focusable and
+names its value (`role="img"` with an `aria-label`).
+
+## Library Card: one band per type
+
+(#1305.) The year's share card (`renderYearCard` in `lib/libraryCard.js`) draws
+one band for each type with something in the year, games first: a label with the
+type's counts and a row of covers. A type with nothing gets no band, and a card
+with one type keeps the single layout. A year with nothing keeps the games band.
+Save card is offered only once both reads have loaded, so a card never leaves a
+type out.
+
 ## Game page: browsing, Activity and chip links
 
 (#768, wave B.) A card on the Games list links to its game with a `from`
@@ -316,6 +336,9 @@ contents list are record cards with no number. Tags, tech, toolbox and
 certification chips are `TagList`, on the badge's look from
 `ui/badge-variants.js`, which an eager page takes instead of `Badge` (Base UI and `cn` stay out of the entry
 chunk). A section's `h2` is the serif with a 1px rule (`PROSE_SECTION_HEAD`).
+A subsection under it (Now's Playing or Read next) is an `h3` in the smaller
+serif with no rule (`PROSE_SUB_HEAD`); directly under the `h2` it has no top
+margin.
 
 A drawn diagram on a prose page is a `<figure>` like `ArchitectureFigure`
 (Colophon): an inline SVG drawn with tokens, `role="img"` with an

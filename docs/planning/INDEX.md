@@ -311,6 +311,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Comics on /now, the year page and the Library Card (#1303, #1304, #1305)](2026-12-29-cross-media-comics-pages-plan.md) | plan | done | #1303, #1304, #1305 | #1287 |
 | 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
 | 2026-12-23 | [Publish dated comic reads (#1302)](2026-12-23-public-comic-reads-plan.md) | plan | done | #1302 | #1287 |
 

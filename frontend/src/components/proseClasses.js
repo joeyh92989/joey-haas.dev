@@ -14,6 +14,11 @@ export const PROSE_SECTION_HEAD =
 /** A section head that sits among siblings in one `section` (Colophon). */
 export const PROSE_H2 = `mt-10 ${PROSE_SECTION_HEAD}`
 
+/** A subsection's `h3` under a section head. Directly under it, whether the
+ *  `h3` itself or its wrapper follows the `h2`, it has no top margin. */
+export const PROSE_SUB_HEAD =
+  'mt-6 mb-3 font-heading text-lg font-medium [h2+&]:mt-0 [h2+div>&]:mt-0'
+
 /** A record's title: the serif, one step down from a section head. */
 export const RECORD_TITLE =
   'mb-2 font-heading text-xl leading-tight font-medium'

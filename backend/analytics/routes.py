@@ -50,6 +50,7 @@ from analytics.domain import (
     visitor_hash,
 )
 from auth import session_admin
+from comics.store import load_holds_many
 from core.auth import require_admin
 from core.deps import get_session, get_session_factory, state_of
 from daily_cap import DailyCap
@@ -64,6 +65,8 @@ from models import (
     PlaythroughOutcome,
     ShelfList,
 )
+from public.comic_reads import comic_reads, read_issues
+from public.comics import public_comic_items
 from public.issues import load_comic_index
 from public.outputs import PublicSiteStatsOut
 from request_body import read_capped
@@ -296,13 +299,28 @@ async def _public_dates(session: AsyncSession, today: date) -> set[date]:
     return {*days, today, today - timedelta(days=1)}
 
 
+async def _public_read_years(session: AsyncSession) -> set[int]:
+    """The years a public comic has a dated read in: the rows of
+    /api/public/comics `reads`, which give a year page (not a month page)
+    something to show."""
+    items = await public_comic_items(session)
+    ids = [item.id for item in items]
+    reads, _ = comic_reads(
+        items,
+        await read_issues(session, ids),
+        await load_holds_many(session, ids),
+    )
+    return {read.read_on.year for read in reads}
+
+
 async def public_path_filter(
     session: AsyncSession, today: date
 ) -> Callable[[str], bool]:
     """A keep_path for the public read: analytics.domain.is_public_path over
     the public items and lists as they are `today`. A page is named by id or
     slug (#479); either counts as the item. A comic's issue and volume pages
-    are the ones the build makes (load_comic_index)."""
+    are the ones the build makes (load_comic_index). A year page is also named
+    for a year with a comic read; a month page shows none."""
     items: set[str] = set()
     for item_id, slug in (
         await session.execute(select(Item.id, Item.slug).where(Item.is_public))
@@ -318,7 +336,8 @@ async def public_path_filter(
         if comic.item_slug:
             parts[comic.item_slug] = pages
     days = await _public_dates(session, today)
-    years = {f"{day.year:04}" for day in days}
+    read_years = await _public_read_years(session)
+    years = {f"{year:04}" for year in {day.year for day in days} | read_years}
     months = {f"{day.year:04}-{day.month:02}" for day in days}
     lists = set(
         (await session.scalars(select(ShelfList.slug).where(ShelfList.is_public))).all()
