@@ -14,7 +14,9 @@ import { spineMeta as spine } from './spineMeta.js'
  * `strip: 'favourites'` shows the collection's favorite covers. `summary` is
  * Home's one-line version of a card; `line` sits above the tech chips. `tagline`,
  * `highlights` and `links` are optional; `links` entries take `to` for a route
- * or `href` for an external URL, and carry no arrow. `hero` is the card's
+ * or `href` for an external URL, and carry no arrow. `closet` (`text`, `to`,
+ * `label`) is a sentence and a route link under the link row, about the closet
+ * sandbox. `hero` is the card's
  * picture: `slug` names `public/projects/<slug>-dark.webp` and `-light.webp`
  * (made by `scripts/project-heroes.mjs`), with `alt`, `width` and `height`,
  * `captured` (the day of the screenshot) and `note` (the caption's tail: what
@@ -41,6 +43,11 @@ export const projects = [
       { to: intake.path, label: intake.title },
       spine.links.source,
     ],
+    closet: {
+      text: 'The closet is my own tool that picks what I wear, based on the weather, the occasion and whether I’m biking. The demo’s clothes are invented.',
+      to: '/shelf/closet',
+      label: 'Try the closet',
+    },
     tech: ['React', 'FastAPI', 'Postgres', 'Gemini', 'IGDB', 'GitHub Actions'],
     to: spine.path,
     url: null,

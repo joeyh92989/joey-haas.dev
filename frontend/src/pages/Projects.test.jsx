@@ -32,6 +32,11 @@ vi.mock('../content/projects.js', () => ({
           label: 'Source',
         },
       ],
+      closet: {
+        text: 'What the closet is.',
+        to: '/shelf/closet',
+        label: 'Try the closet',
+      },
       tech: ['React'],
       to: '/shelf',
       url: null,
@@ -152,6 +157,28 @@ describe('Projects', () => {
     )
     const cards = container.querySelectorAll('.project-card')
     expect(cards[1].querySelector('.project-links')).toBeNull()
+  })
+
+  it('puts the closet line under the link row, only where set', () => {
+    const { container } = renderProjects()
+    const cards = container.querySelectorAll('.project-card')
+    const closet = cards[0].querySelector('.project-closet')
+    expect(cards[0].querySelector('.project-links').nextElementSibling).toBe(
+      closet,
+    )
+    expect(closet.querySelector('p')).toHaveTextContent('What the closet is.')
+    expect(closet.querySelector('p').className.split(' ')).toContain(
+      'max-w-[min(45rem,68ch)]',
+    )
+    // The exact name shows the arrow is hidden from it.
+    const link = screen.getByRole('link', { name: 'Try the closet' })
+    expect(link).toHaveAttribute('href', '/shelf/closet')
+    expect(link).toHaveTextContent('→')
+    expect(link).toHaveClass(
+      'tap-phone',
+      '[@media(max-width:700px)]:inline-flex',
+    )
+    expect(cards[1].querySelector('.project-closet')).toBeNull()
   })
 
   it('still links each title', () => {
