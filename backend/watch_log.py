@@ -15,6 +15,18 @@ item in step in the same transaction, through `playthroughs`:
   alone. A title has at most one, and the next finish closes that row.
 - A logged finish is a recorded sitting, never a misclick: `apply_status` is
   called with `undo_misclick=False`.
+- A title's `snapshot` is filled from stored data alone (#1283): the disc's
+  TMDB `source_metadata` (only while the disc is still matched to the title's
+  film), then the `streaming_pool` snapshot over it, both over what the title
+  holds (`fill_snapshot`, `fill_snapshots`). No key is removed, an empty value
+  never overwrites, and nothing calls TMDB. It is never public.
+- A link never copies a private title's rating or watches onto a public item
+  (#1318, `link_would_publish`): every caller skips such a link and `link`
+  refuses it.
+- A want-list film (`owned_format` none) is never linked (#1277). The item's
+  PATCH unlinks one that becomes a want row and links one that becomes owned
+  (`link_owned_item`), never changing what is public. A link it skips is not
+  retried on its own (see `link_owned_item`).
 - The rating is one value: `set_rating` writes the title and the item.
 - Linking a title to an item pushes the title's rating and its unlinked
   finished watches onto the item (`link`).
@@ -29,11 +41,11 @@ never commit. Plan: docs/planning/2026-12-14-watch-log-tables-plan.md.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import Literal, TypeVar
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, exists, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,8 +56,10 @@ from models import (
     Item,
     ItemStatus,
     ItemType,
+    OwnedFormat,
     Playthrough,
     PlaythroughOutcome,
+    StreamingPool,
     Watch,
     WatchTitle,
 )
@@ -188,6 +202,111 @@ async def linked_item(session: AsyncSession, title: WatchTitle) -> Item | None:
     if title.item_id is None:
         return None
     return await session.get(Item, title.item_id)
+
+
+_RUNTIME_KEYS = frozenset({"runtime_minutes", "episode_runtime_minutes"})
+
+
+def stored_values(snapshot: Mapping | None) -> dict:
+    """`snapshot` without its empty values (None, "", [] or a runtime of 0),
+    which never overwrite a stored one. 0 is kept under every other key."""
+    return {
+        key: value
+        for key, value in (snapshot or {}).items()
+        if value not in (None, "", []) and not (key in _RUNTIME_KEYS and value == 0)
+    }
+
+
+def _write_snapshot(title: WatchTitle, disc: dict | None, pooled: dict | None) -> None:
+    """Merges the disc's metadata, then the pool's snapshot, over the title's
+    own, and writes only a changed value."""
+    held = title.snapshot or {}
+    merged = {**held, **stored_values(disc), **stored_values(pooled)}
+    if merged != held:
+        title.snapshot = merged
+
+
+def _is_disc_of(
+    title: WatchTitle, external_source: str | None, external_id: str | None
+) -> bool:
+    """Whether a linked item's metadata is this title's film: the item may have
+    been re-matched since the link."""
+    return external_source == "tmdb" and external_id == str(title.tmdb_id)
+
+
+async def fill_snapshot(session: AsyncSession, title: WatchTitle) -> None:
+    """Fills one title's snapshot from its disc and the streaming pool, under
+    the title's row lock, on the committed snapshot. Does not commit."""
+    title = await lock_title_row(session, title)
+    item = await linked_item(session, title)
+    disc = None
+    if item is not None and _is_disc_of(title, item.external_source, item.external_id):
+        disc = item.source_metadata
+    pooled = await session.scalar(
+        select(StreamingPool.snapshot).where(
+            StreamingPool.media_type == title.media_type,
+            StreamingPool.tmdb_id == title.tmdb_id,
+        )
+    )
+    _write_snapshot(title, disc, pooled)
+    await session.flush()
+
+
+async def fill_snapshots(
+    session: AsyncSession, title_ids: Sequence[uuid.UUID] | None = None
+) -> None:
+    """`fill_snapshot` for `title_ids`, or every title, in a constant number
+    of queries. Does not commit.
+
+    The titles are locked in `(media_type, tmdb_id)` order (the order
+    `_lock_titles` takes them) and no item is locked, so it cannot cycle with
+    a log, which holds its item and then the one title. It can still deadlock
+    with a bulk item delete, which updates titles in item-id order; Postgres
+    aborts one side and a retry works. Commit before taking any other lock.
+    """
+    query = (
+        select(WatchTitle)
+        .order_by(WatchTitle.media_type, WatchTitle.tmdb_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if title_ids is not None:
+        query = query.where(WatchTitle.id.in_(title_ids))
+    titles = list(await session.scalars(query))
+    if not titles:
+        return
+    item_ids = [title.item_id for title in titles if title.item_id is not None]
+    discs: dict[uuid.UUID | None, tuple[str | None, str | None, dict | None]] = {}
+    if item_ids:
+        rows = await session.execute(
+            select(
+                Item.id,
+                Item.external_source,
+                Item.external_id,
+                Item.source_metadata,
+            ).where(Item.id.in_(item_ids))
+        )
+        discs = {item_id: (source, ext, meta) for item_id, source, ext, meta in rows}
+    pool_query = select(
+        StreamingPool.media_type, StreamingPool.tmdb_id, StreamingPool.snapshot
+    ).join(
+        WatchTitle,
+        and_(
+            WatchTitle.media_type == StreamingPool.media_type,
+            WatchTitle.tmdb_id == StreamingPool.tmdb_id,
+        ),
+    )
+    if title_ids is not None:
+        pool_query = pool_query.where(WatchTitle.id.in_(title_ids))
+    pooled = {
+        (media_type, tmdb_id): snapshot
+        for media_type, tmdb_id, snapshot in await session.execute(pool_query)
+    }
+    for title in titles:
+        source, external_id, meta = discs.get(title.item_id, (None, None, None))
+        disc = meta if _is_disc_of(title, source, external_id) else None
+        _write_snapshot(title, disc, pooled.get((title.media_type, title.tmdb_id)))
+    await session.flush()
 
 
 async def title_for_item(session: AsyncSession, item: Item) -> WatchTitle | None:
@@ -352,6 +471,7 @@ async def log_watch(
     if note is not None:
         row.note = note
     await session.flush()
+    await fill_snapshot(session, title)
     if title.media_type != "movie" or minutes_in is not None:
         return row
     item = await linked_item(session, title)
@@ -382,7 +502,7 @@ async def set_rating(
     item = await linked_item(session, title)
     if item is not None:
         item.rating = rating
-    await session.flush()
+    await fill_snapshot(session, title)
 
 
 async def _meet_existing_runs(
@@ -451,16 +571,40 @@ async def delete_watch(session: AsyncSession, watch: Watch) -> None:
     await session.flush()
 
 
+async def link_would_publish(
+    session: AsyncSession, title: WatchTitle, item: Item
+) -> bool:
+    """Whether linking would copy private data onto a public item: the item is
+    public, and the title is private and holds a rating or any watch, finished
+    or stopped. A fresh or empty private title publishes nothing. The caller holds
+    both row locks; `link` checks again under its own."""
+    if not item.is_public or title.is_public:
+        return False
+    if title.rating is not None:
+        return True
+    return bool(
+        await session.scalar(select(exists().where(Watch.title_id == title.id)))
+    )
+
+
 async def link(
-    session: AsyncSession, title: WatchTitle, item: Item, *, today: date | None = None
+    session: AsyncSession,
+    title: WatchTitle,
+    item: Item,
+    *,
+    today: date | None = None,
+    fill: bool = True,
 ) -> None:
     """Links a film title to its disc item. Does not commit.
 
-    Refuses a show, an item that is not a film, a title already linked and an
-    item another title holds. The title's rating, if any, is written onto the
+    Refuses a show, an item that is not a film, a want-list row
+    (`owned_format` none), a title already linked, an item another title holds
+    and a public item for a private title with data (`link_would_publish`).
+    The title's rating, if any, is written onto the
     item (a title with none takes the item's), and its finished watches with
     no run become the item's runs in date order (`push_order`), each keeping
-    its run's id.
+    its run's id. `fill=False` leaves the snapshot to the caller
+    (`link_new_items`, which fills its batch at once).
     """
     today = today or playthroughs.server_today()
     # Item lock first, then the title's (item -> title, as everywhere), and
@@ -473,11 +617,17 @@ async def link(
         item = refreshed
     if title.media_type != "movie" or item.type != ItemType.MOVIE:
         raise WatchLogError("Only a film links to a film on the shelf.")
+    if item.owned_format == OwnedFormat.NONE:
+        raise WatchLogError("A want-list film is not a disc, so it cannot be linked.")
     title = await lock_title_row(session, title)
     if title.item_id is not None:
         raise WatchLogError("This title is already linked to a disc.")
     if await title_for_item(session, item) is not None:
         raise WatchLogError("That disc is already linked to another title.")
+    if await link_would_publish(session, title, item):
+        raise WatchLogError(
+            "Linking would publish this title's private rating or watches."
+        )
     # Never widens: a private item makes the title private; a public item
     # leaves the title's own choice alone (#1153).
     title.is_public = title.is_public and item.is_public
@@ -522,20 +672,68 @@ async def link(
         watch.playthrough_id = run.id if run else None
     title.item_id = item.id
     await session.flush()
+    if fill:
+        await fill_snapshot(session, title)
 
 
 def tmdb_movie_id(item: Item) -> int | None:
     """The TMDB film id a freshly created disc links by, or None when the item
-    is not a TMDB film with a numeric id (such a disc is never linked)."""
+    is not a TMDB film with a numeric id, or is a want-list row
+    (`owned_format` none) rather than a disc; neither is ever linked. An unset
+    `owned_format` counts as owned."""
     external_id = item.external_id
     if (
         item.type != ItemType.MOVIE
+        or item.owned_format == OwnedFormat.NONE
         or item.external_source != "tmdb"
         or external_id is None
         or not (external_id.isascii() and external_id.isdigit())
     ):
         return None
     return int(external_id)
+
+
+async def link_owned_item(session: AsyncSession, item: Item) -> WatchTitle | None:
+    """Links a want-list film that has just become owned to its title, made
+    (private) when there is none. The caller holds the item's lock and has
+    flushed its changes. Does not commit.
+
+    Answers the title it linked, or None: not a TMDB film, already linked, the
+    title holds another disc, the title is public and the item is not (linking
+    would hide it), or linking would copy private data onto a public item
+    (`link_would_publish`). A fresh or empty private title links.
+
+    Nothing retries a skipped link on its own, publishing the item included.
+    The owner retries by setting the item to the want list and back to owned
+    once the two visibilities match; rating the title through
+    `POST /api/watching/rate` also links an unlinked disc, unless
+    `link_would_publish`.
+    """
+    tmdb_id = tmdb_movie_id(item)
+    if tmdb_id is None or await title_for_item(session, item) is not None:
+        return None
+    # Item lock first, then the title's; both are re-read before deciding.
+    refreshed = await session.get(
+        Item, item.id, with_for_update=True, populate_existing=True
+    )
+    if refreshed is None:
+        return None
+    title = await lock_title(
+        session,
+        "movie",
+        tmdb_id,
+        title=refreshed.title,
+        year=refreshed.year,
+        poster_url=refreshed.cover_url,
+    )
+    if title.item_id is not None:
+        return None
+    if (title.is_public and not refreshed.is_public) or await link_would_publish(
+        session, title, refreshed
+    ):
+        return None
+    await link(session, title, refreshed)
+    return title
 
 
 class LinkRefused(Exception):
@@ -601,6 +799,11 @@ async def link_new_items(
     number of statements for the common case. Makes no TMDB call. Does not
     commit.
 
+    Every title linked here has its snapshot filled in one batch at the end,
+    from the pool and any metadata its item already holds. Intake enriches an
+    item only after this commit, so a new disc usually has none yet: the
+    weekly queue job, a log or a rating fills it then.
+
     Titles for every eligible TMDB id are bulk-inserted in ascending `tmdb_id`
     order (`ON CONFLICT DO NOTHING RETURNING tmdb_id`, which records the ones
     this call created); then every title is locked in one ordered pass
@@ -609,13 +812,18 @@ async def link_new_items(
     finished run, is linked in memory (a title with no watches and no rating
     needs only `is_public`, the rating carried and `item_id`); every other
     case, including a title that existed already or a racing writer made,
-    calls `link` unchanged. A refusal raises `LinkRefused` naming the item.
+    calls `link`, apart from the skip below. A refusal raises `LinkRefused`
+    naming the item.
 
     Visibility: a new private disc linking to a public title that existed
     before this call (and holds no disc) inherits the title's visibility: the
     item is made public and flushed before `link`, which reloads the item, so
-    the title stays public (#1236; it was made private per #1153). Private
-    titles, titles this call created, and manual `link` are unchanged.
+    the title stays public (#1236; it was made private per #1153). This rule
+    leaves private titles, titles this call created and manual `link` alone.
+
+    A public disc is not linked to a private title that holds a rating or a
+    watch (`link_would_publish`, #1318): the item is still created, the title is
+    untouched and the rest of the batch links as usual.
 
     Lock order: inserts go in `tmdb_id` order, then every title is locked in
     one ordered pass, so two concurrent batches take title locks in the same
@@ -649,7 +857,7 @@ async def link_new_items(
                         "title": first_item[tmdb_id].title,
                         "year": first_item[tmdb_id].year,
                         "poster_url": first_item[tmdb_id].cover_url,
-                        "snapshot": {},
+                        "snapshot": stored_values(first_item[tmdb_id].source_metadata),
                         "seen_before": False,
                         "is_public": False,
                     }
@@ -661,6 +869,7 @@ async def link_new_items(
         )
         created_ids.update(inserted.scalars())
     titles = await _lock_titles(session, ordered)
+    to_fill: list[uuid.UUID] = []
 
     for tmdb_id, item in eligible:
         title = titles.get(tmdb_id)
@@ -673,6 +882,11 @@ async def link_new_items(
             # because `link` reloads the item's committed state.
             item.is_public = True
             await session.flush()
+        # A title this call created is empty, so it can publish nothing.
+        if tmdb_id not in created_ids and await link_would_publish(
+            session, title, item
+        ):
+            continue
         try:
             if tmdb_id in created_ids and not _has_finished_run(item, today):
                 title.is_public = title.is_public and item.is_public
@@ -680,10 +894,13 @@ async def link_new_items(
                     title.rating = item.rating
                 title.item_id = item.id
             else:
-                await link(session, title, item, today=today)
+                await link(session, title, item, today=today, fill=False)
+            to_fill.append(title.id)
         except (playthroughs.PlaythroughError, WatchLogError) as error:
             raise LinkRefused(item.id, error) from error
     await session.flush()
+    if to_fill:
+        await fill_snapshots(session, to_fill)
 
 
 async def _log_run(

@@ -115,6 +115,49 @@ stops before any new code is live. It is safe because migrations are additive
 (`backend/migrations/README.md`): for the minutes the schema is ahead of the
 live code, the old API still boots.
 
+## When the Neon rehearsal is skipped
+
+```mermaid
+flowchart TD
+  C{PR changes a migration?} -->|no| N[nothing to rehearse]
+  C -->|yes| H[hash the inputs: merged tree and base]
+  H --> R[look up the key of this PR's newest marker]
+  R -->|passed, same hash, first attempt| S[skip, log the run that passed]
+  R -->|anything else| P[save 'started']
+  P --> B[new branch, stamp, upgrade, schema diff comment]
+  B -->|every step succeeded| W{base's last migration over an hour old?}
+  W -->|yes| Q[save 'passed hash']
+  W -->|no or unsure| K[keep 'started': the next push rehearses]
+```
+
+Child-branch writes count against the Neon free plan's monthly storage even after
+the branch is deleted, so `neon-rehearsal` does not repeat a rehearsal that
+already passed (#1336). The job stays green, its log says `Skipping the
+rehearsal` with the URL of the run that passed, and that run's schema diff
+comment still describes the same inputs. The `pr-<number>` Neon branch behind a
+skipped run may already have expired (seven days); the comment remains. What
+counts as an input: `scripts/README.md` -> rehearsal-inputs.py.
+
+- **Force a rehearsal**: "Re-run all jobs" (or `gh run rerun <run-id>`). Any
+  attempt after the first rehearses.
+- **The marker** is an Actions cache entry whose key is the whole state:
+  `neon-rehearsal-pr<N>-<run id>-<attempt>-started`, or `...-passed-<hash>`;
+  the newest wins. A failed or cancelled rehearsal leaves `started`, so the next
+  push rehearses. The job looks the key up with `lookup-only` and never extracts
+  a cache: an archive can write anywhere on a runner that holds the Neon key.
+- **One hour after a base migration**: a merged migration is on the base before
+  `deploy.yml` has run it on production, so a rehearsal that ends within an hour
+  of the base's last change to `migrations/versions` records no pass. This does
+  not cover a deploy that fails, or takes longer, and leaves production behind
+  `main`: a pass recorded then holds until an input changes. After fixing such a
+  deploy, re-run the rehearsal.
+- **Any doubt rehearses**: a hashing or lookup error, an evicted or missing
+  entry (GitHub drops one unused for 7 days), a key in another form.
+- **One gap**: `actions/cache/save` only warns when it fails. If saving
+  `started` fails and that run then fails, a later push back to the last passed
+  inputs would skip. Re-run it.
+- A stacked PR gets CI only once it targets `main`, so it rehearses then.
+
 ## Settings these need
 
 | Name | Kind | Used by | Value |

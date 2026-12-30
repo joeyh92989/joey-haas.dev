@@ -10,15 +10,18 @@ import pytest
 
 from analytics.domain import (
     ANALYTICS_LIVE_SINCE,
+    KITCHEN_ENABLED,
+    KITCHEN_RECIPES,
     MAX_BODY_BYTES,
     Event,
     cap_key,
     client_ip,
     daily_salt,
     is_automated,
-    is_public_referrer,
+    is_public_path,
     normalise,
     normalise_path,
+    public_referrer_name,
     range_start,
     rollup_day,
     summarise,
@@ -386,6 +389,120 @@ def test_every_public_route_in_the_app_is_counted():
     assert missing == []
 
 
+def _nameable(path: str, **changes) -> bool:
+    """is_public_path with every sample entity public and Kitchen shown."""
+    public = {
+        "item_keys": {SAMPLE_PARAMS["id"]},
+        "item_parts": {SAMPLE_PARAMS["id"]: {SAMPLE_PARAMS["part"]}},
+        "years": {SAMPLE_PARAMS["year"]},
+        "months": {SAMPLE_PARAMS["month"]},
+        "list_slugs": {SAMPLE_PARAMS["slug"]},
+        "kitchen_enabled": True,
+        "recipes": {SAMPLE_PARAMS["slug"]},
+    }
+    return is_public_path(path, **{**public, **changes})
+
+
+def test_every_public_route_can_be_named_when_its_entity_is_public():
+    """The public read names only what a rule accepts, so a new page needs a
+    rule in is_public_path as well as in normalise_path."""
+    routes = _public_routes(APP_JSX.read_text())
+    assert "/kitchen" in routes and f"/kitchen/{SAMPLE_PARAMS['slug']}" in routes
+    assert [path for path in routes if not _nameable(path)] == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/spine",
+        "/spine/next",
+        "/spine/how",
+        "/spine/year",
+        "/spine/year/2026",
+        "/spine/journal/2026-10",
+        f"/spine/{SAMPLE_PARAMS['id']}",
+        "/blog",
+        "/til",
+        "/travel",
+        "/denver",
+    ],
+)
+def test_a_fixed_page_stored_by_an_older_site_can_still_be_named(path):
+    """Before the rename, or in a section since removed."""
+    assert _nameable(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/admin",
+        "/something-new",
+        "/shelf/lists/a-sample-slug/extra",
+        "/shelf/year/soon",
+        "/spine/lists/a-sample-slug",
+        "/kitchen/a-sample-slug/58",
+        "/blog/a-made-up-slug",
+        "/til/a-made-up-slug",
+        "/travel/a-made-up-slug",
+        "/denver/a-made-up-slug",
+    ],
+)
+def test_a_path_no_rule_accepts_is_not_named(path):
+    assert not _nameable(path)
+
+
+def test_a_path_is_not_named_without_its_public_entity():
+    assert not _nameable(f"/shelf/{SAMPLE_PARAMS['id']}", item_keys=set())
+    assert not _nameable("/shelf/lists/a-sample-slug", list_slugs=set())
+    assert not _nameable("/kitchen/a-sample-slug", recipes=set())
+    assert not _nameable("/kitchen", kitchen_enabled=False)
+    assert not _nameable("/kitchen/a-sample-slug", kitchen_enabled=False)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"/shelf/{SAMPLE_PARAMS['id']}/ed-1-1-99999999999999999999",
+        f"/shelf/{SAMPLE_PARAMS['id']}/59",
+        f"/spine/{SAMPLE_PARAMS['id']}/vol-9",
+        "/shelf/year/1488",
+        "/spine/year/1488",
+        "/shelf/journal/6969-99",
+        "/spine/journal/6969-99",
+        "/shelf/journal/2026-11",
+    ],
+)
+def test_a_number_that_matches_no_page_is_not_named(path):
+    """The beacon is unauthenticated: a caller chooses these digits (#1352)."""
+    assert not _nameable(path)
+
+
+def test_an_items_parts_are_its_own():
+    other = "another-comic"
+    keys = {SAMPLE_PARAMS["id"], other}
+    assert _nameable(f"/shelf/{SAMPLE_PARAMS['id']}/58", item_keys=keys)
+    assert _nameable(f"/spine/{SAMPLE_PARAMS['id']}/58", item_keys=keys)
+    assert not _nameable(f"/shelf/{other}/58", item_keys=keys)
+
+
+CONTENT = APP_JSX.parent / "content"
+
+
+def test_the_kitchen_constants_match_the_frontend():
+    """The API cannot read frontend files at runtime (rootDir: backend)."""
+    flags = re.findall(
+        r"^\s*enabled:\s*(true|false),",
+        (CONTENT / "kitchen.js").read_text(),
+        re.MULTILINE,
+    )
+    assert flags == ["true" if KITCHEN_ENABLED else "false"]
+    slugs = {
+        json.loads(file.read_text())["slug"]
+        for file in (CONTENT / "recipes").glob("*.json")
+    }
+    assert slugs and slugs == KITCHEN_RECIPES
+
+
 def test_the_lists_pages_are_counted_as_their_own_paths():
     """`lists` is a reserved slug: /shelf/lists and a list page are pages, not items."""
     assert normalise_path("/shelf/lists") == "/shelf/lists"
@@ -410,32 +527,90 @@ def test_the_taste_match_page_is_counted_as_its_own_path():
     assert normalise_path("/shelf/taste?picks=a,b,c") == "/shelf/taste"
 
 
+def test_the_closet_sandbox_page_is_counted_as_its_own_path():
+    """`closet` is a reserved slug, so /shelf/closet is a page, not an item key."""
+    assert normalise_path("/shelf/closet") == "/shelf/closet"
+    assert normalise_path("/shelf/closet/") == "/shelf/closet"
+    assert normalise_path("/shelf/closet/3") is None
+
+
 def test_the_dark_3d_shelf_page_is_counted_as_its_own_path():
     """`3d` is a reserved slug, so /shelf/3d is a page, not an item key."""
     assert normalise_path("/shelf/3d") == "/shelf/3d"
 
 
 @pytest.mark.parametrize(
-    "host, named",
+    "host, name",
     [
-        ("www.google.com", True),
-        ("google.de", True),
-        ("www.google.co.uk", True),
-        ("news.ycombinator.com", True),
-        ("old.reddit.com", True),
-        ("github.com", True),
-        ("bsky.app", True),
-        ("ycombinator.com", False),
-        ("notgoogle.com", False),
-        ("google.com.evil.example", False),
-        ("sites.google.com", False),
-        ("mail.google.com", False),
-        ("github.com.example", False),
-        ("someones-blog.example", False),
+        ("www.google.com", "google.com"),
+        ("google.de", "google.com"),
+        ("www.google.co.uk", "google.com"),
+        ("news.ycombinator.com", "news.ycombinator.com"),
+        ("old.reddit.com", "reddit.com"),
+        ("made-up-words.github.com", "github.com"),
+        ("a.b.search.brave.com", "search.brave.com"),
+        ("github.com", "github.com"),
+        ("bsky.app", "bsky.app"),
+        ("ycombinator.com", None),
+        ("notgoogle.com", None),
+        ("google.com.evil.example", None),
+        ("sites.google.com", None),
+        ("mail.google.com", None),
+        ("github.com.example", None),
+        ("someones-blog.example", None),
     ],
 )
-def test_only_known_public_referrers_are_named(host, named):
-    assert is_public_referrer(host) is named
+def test_a_public_referrer_is_named_only_by_its_listed_domain(host, name):
+    assert public_referrer_name(host) == name
+
+
+def _named(rows, **options):
+    return summarise(
+        rollup_day(DAY, rows),
+        DAY,
+        DAY,
+        name_referrer=public_referrer_name,
+        **options,
+    )
+
+
+def test_hosts_of_one_name_are_summed_before_the_fold():
+    # Neither host of a pair reaches the minimum alone.
+    rows = views(
+        *_referred("one.github.com", 3),
+        *_referred("two.github.com", 2),
+        *_referred("google.de", 2),
+        *_referred("www.google.co.uk", 3),
+        *_referred("intranet.example", 9),
+    )
+    summary = _named(rows, fold_referrers_below=5)
+    assert summary["referrers"] == [
+        {"value": "github.com", "count": 5},
+        {"value": "google.com", "count": 5},
+    ]
+    assert summary["referrers_other"] == 9
+
+
+def test_the_best_day_referrer_is_the_name_its_hosts_share():
+    # Each host began three of eight visits, under half; together six.
+    rows = views(
+        *_referred("one.github.com", 3),
+        *_referred("two.github.com", 3),
+        *_referred("", 2),
+    )
+    summary = _named(rows)
+    assert summary["best_day"]["referrer"] == "github.com"
+    assert summary["referrers"] == [
+        {"value": "", "count": 2},
+        {"value": "github.com", "count": 6},
+    ]
+
+
+def test_a_refused_hosts_visits_still_count_against_a_dominant_referrer():
+    rows = views(*_referred("github.com", 3), *_referred("intranet.example", 3))
+    summary = _named(rows)
+    assert summary["best_day"]["referrer"] is None
+    assert summary["referrers_other"] == 3
 
 
 def test_keep_path_hides_a_page_but_not_its_views():

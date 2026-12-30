@@ -371,7 +371,8 @@ for (const theme of ['light', 'dark']) {
     )
     await openRoute('/shelf/year/2025/', theme)
     const chips = page.locator('nav[aria-label="Years"] > *')
-    await expect(chips).toHaveCount(2)
+    // 2026 has only comic reads (fixtures/snapshot/comics.json).
+    await expect(chips).toHaveText(['2026', '2025', '2024'])
     for (const chip of await chips.all()) {
       expect((await chip.boundingBox()).height).toBeGreaterThanOrEqual(44)
     }

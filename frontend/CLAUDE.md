@@ -545,7 +545,11 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   sends `PUT /checked` one at a time in the order made, so a response always carries every
   earlier tick; a response commits only while no newer write (tick, plan, swap) has begun,
   and a failed tick rolls back to the last server-confirmed value only when no newer tick
-  for that garment superseded it. Copy is `adminCopy.closetTrips`.
+  for that garment superseded it. Copy is `adminCopy.closetTrips`. **Warnings (#1291):** the
+  form has Rain and Snow boxes per day (`days[].wet`/`snow`, following day one like the other
+  fields). The Days tab shows the words and each day's `day_plans[].cold` slots; the packing
+  list derives its top lines from the same `cold` and marks `items[].needs_washing`. The page
+  reads any of those fields as false or empty when missing, so it can deploy before the API.
 - **The admin Book page (#334).** `/admin/shelf/comics/:id/:slug`
   (`AdminComicVolume.jsx`, keyed per `id/slug` in `App.jsx`) is the twin of
   the public Book page: breadcrumb Shelf / Comics / title / book, then the

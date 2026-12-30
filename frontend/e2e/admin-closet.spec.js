@@ -223,6 +223,10 @@ const STATES = [
       await expect(
         page.getByRole('heading', { level: 2, name: /Mar 1/ }),
       ).toBeVisible()
+      // The warnings (#1291), so the axe runs below cover them.
+      await expect(
+        page.getByText('Not warm enough', { exact: true }),
+      ).toBeVisible()
     },
   },
   {
@@ -339,6 +343,25 @@ for (const route of ROUTES) {
     expect(short).toEqual([])
   })
 }
+
+// #1335: a checkbox's label is its tap target, and no class the check above
+// selects on names these, so each one is measured.
+test('Profile: every checkbox label is 44px on a phone', async ({ page }) => {
+  await open(page, '/admin/closet/profile', WIDTHS[1])
+  const labels = await page
+    .locator('main label:has(input[type=checkbox])')
+    .evaluateAll((all) =>
+      all.map((label) => ({
+        name:
+          label.querySelector('input').getAttribute('aria-label') ??
+          label.textContent.trim(),
+        height: label.getBoundingClientRect().height,
+      })),
+    )
+  // Seven weekdays' Bike, and photo ranking.
+  expect(labels).toHaveLength(8)
+  expect(labels.filter((l) => l.height < 43.5)).toEqual([])
+})
 
 // The ring's room in a narrow chip row (the first chip's left ring) must not
 // move rows that reset their padding: a public row's start margin is 0.
@@ -627,6 +650,103 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
     await expect(page.getByRole('button', { name: 'Wore this' })).toHaveCount(0)
   })
 }
+
+// The mocks answer as the API does (#1332, #1333): each of these failed while
+// they echoed the request or answered `{}`. The history fixture's day is the
+// mock's today, which is in the past for the browser, so its Edit shows.
+async function undoInHistory(page) {
+  await open(page, '/admin/closet/history', WIDTHS[2])
+  await page.getByRole('button', { name: /^Edit / }).click()
+  const sheet = page.getByRole('dialog')
+  const undo = sheet.getByRole('button', { name: 'Undo this wear' })
+  await undo.click()
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === 'DELETE' && r.url().includes('/wore/'),
+  )
+  await undo.click()
+  return answered
+}
+
+test('Today: Wore this shows the worn state, and keeps it on a reload', async ({
+  page,
+}) => {
+  await open(page, '/admin/closet/today', WIDTHS[2])
+  await page.getByRole('button', { name: 'Wore this' }).click()
+  await expect(page.getByText('Worn ✓')).toBeVisible()
+  await open(page, '/admin/closet/today', WIDTHS[2])
+  await expect(page.getByText('Worn ✓')).toBeVisible()
+})
+
+test('History: undoing a worn day gets 204 and the day goes', async ({
+  page,
+}) => {
+  const response = await undoInHistory(page)
+  expect(response.status()).toBe(204)
+  await expect(page.getByText('No worn days yet.')).toBeVisible()
+  // Nothing is left to undo, and the answer says so as the server does.
+  const again = await page.evaluate(async (url) => {
+    const r = await fetch(url, { method: 'DELETE' })
+    return { status: r.status, body: await r.json() }
+  }, response.url())
+  expect(again).toEqual({
+    status: 404,
+    body: { detail: 'Nothing was worn that day' },
+  })
+})
+
+test('History: undoing today puts Wore this back on Today', async ({
+  page,
+}) => {
+  await open(page, '/admin/closet/today', WIDTHS[2])
+  await page.getByRole('button', { name: 'Wore this' }).click()
+  await expect(page.getByText('Worn ✓')).toBeVisible()
+  expect((await undoInHistory(page)).status()).toBe(204)
+  await open(page, '/admin/closet/today', WIDTHS[2])
+  await expect(page.getByRole('button', { name: 'Wore this' })).toBeVisible()
+  await expect(page.getByText('Worn ✓')).toHaveCount(0)
+})
+
+test('History: a missed day does not mark today worn', async ({ page }) => {
+  await open(page, '/admin/closet/history', WIDTHS[2])
+  await page.getByRole('button', { name: 'Add a missed day' }).first().click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: /^Top/ }).click()
+  await sheet.getByRole('button', { name: /^Navy oxford/ }).click()
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/wore'),
+  )
+  await sheet.getByRole('button', { name: 'Record as worn' }).click()
+  const response = await answered
+  // The answer is the posted day's outfit, whichever day that is.
+  expect((await response.json()).worn?.garments).toEqual(
+    response.request().postDataJSON().garments,
+  )
+  await expect(sheet).toBeHidden()
+  await open(page, '/admin/closet/week', WIDTHS[2])
+  await expect(page.getByRole('button', { name: 'Wore this' })).toHaveCount(1)
+})
+
+test('Profile: a Save of another field keeps photo ranking on', async ({
+  page,
+}) => {
+  await open(page, '/admin/closet/profile', WIDTHS[2])
+  const box = page.getByRole('checkbox', { name: 'Rank outfits from photos' })
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  const saved = page.getByRole('status').filter({ hasText: 'Saved' })
+  await box.check()
+  await save.click()
+  await expect(saved).toBeVisible()
+  await expect(box).toBeChecked()
+  await page.getByRole('textbox', { name: /^Dislikes/ }).fill('logos')
+  await save.click()
+  await expect(saved).toBeVisible()
+  await expect(box).toBeChecked()
+  await open(page, '/admin/closet/profile', WIDTHS[2])
+  await expect(box).toBeChecked()
+  await expect(page.getByRole('textbox', { name: /^Dislikes/ })).toHaveValue(
+    'logos',
+  )
+})
 
 for (const size of [WIDTHS[1], WIDTHS[2]]) {
   test(`History: Add a missed day records the chosen pieces at ${size.width}px`, async ({

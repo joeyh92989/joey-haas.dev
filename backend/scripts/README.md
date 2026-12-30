@@ -160,14 +160,26 @@ edit the fixture by hand.
 Records live TMDB answers for the Watching feature into
 `tests/fixtures/watching/`: US provider lists, a TV detail/keywords/season/
 search for The Last of Us, one `/discover/tv` page per service whose name matches the
-US TV list exactly (provider ids resolved by name from the recorded list; Apple
-TV has none, since TMDB lists it as 'Apple TV' not 'Apple TV Plus'), `/watch/providers`
-for three hand-check titles, and movie and TV detail answers (including a
-show with an empty `episode_run_time`, if one is found).
+US TV list exactly (provider ids resolved by name from the fetched list; TMDB's
+US name for Apple's service is `Apple TV`), one `/discover/movie` page (Netflix,
+resolved by name from the US movie list), `/watch/providers` for three
+hand-check titles, and movie and TV detail answers (including a show with an
+empty `episode_run_time`, if one is found). Both discover calls use the
+adapter's query builder (`sources.tmdb.discover_params`, page 1), but the
+recorder sends one provider id per page, where production ORs a service's ids
+(Prime is `9|2100`). The six `discover_tv_*.json` files other than
+`discover_tv_apple_tv.json` were recorded before #1284, without
+`include_adult`, `sort_by` or `page`.
 
 ```bash
 ./.venv/bin/python scripts/record_watching_fixtures.py
+./.venv/bin/python scripts/record_watching_fixtures.py \
+  --only discover_movie_netflix.json --only discover_tv_apple_tv.json
 ```
+
+`--only <pattern>` (repeatable, fnmatch) writes and summarises only the matching
+files, so new fixtures can be added without rewriting the others. The requests
+are still made. Exit status 1 if a pattern wrote nothing.
 
 **Needs** `TMDB_API_TOKEN`, read from the main checkout's `backend/.env` and
 never printed. Several dozen requests, throttled by the adapter. Never edit a
@@ -227,6 +239,29 @@ Until the first recording, the committed file is a placeholder holding only
 and its tests mock the content module. The recorder's own tests run on
 `tests/fixtures/intake_demo/provisional.json`, a hand-made model answer and
 search results, never on the public file. Re-record rather than edit.
+
+## record_closet_sandbox.py
+
+Writes `frontend/src/content/closet-sandbox.json`, the answers the public
+closet sandbox reads (#1298): every temperature pair, occasion and bike
+setting, run through the real rules in `closet/domain.py` over the invented
+wardrobe in `closet/sandbox.py`. The file's shape is described there.
+
+**Why a generated file:** the public page makes no API call and holds no
+second copy of a rule.
+
+```bash
+./.venv/bin/python scripts/record_closet_sandbox.py
+./.venv/bin/python scripts/record_closet_sandbox.py --out /tmp/sandbox.json
+```
+
+**Needs** nothing: no database, network, model or environment variable.
+
+**Rerun it** after any change to a closet rule or to the wardrobe, and commit
+the result. `tests/test_closet_sandbox.py` (in `backend`) fails on any
+difference, so never edit the file by hand. The page's steps are 5 degrees;
+rain, snow and wear history are not in it. The same test holds the file under
+200 KB raw and 20 KB gzipped.
 
 ## record_closet_fixtures.py
 
@@ -518,7 +553,9 @@ WebP body for `ready`; for `rejected` the gate-failed cutout's WebP, or empty
 when the photo was undecodable), then one
 `POST /api/closet/jobs/cutouts/summary` with `ready`, `rejected`, `skipped`,
 `failed`, `cap` and `remaining`. The API answers 409 when the photo was
-replaced meanwhile; the job counts it `skipped`, not failed.
+replaced meanwhile; the job counts it `skipped`, not failed. The photo
+fetch answers 409 once the garment has a cutout decision; that is `skipped`
+too (nothing posted, the run goes on).
 
 **The gate** (D3, Joey's verdict) runs on the cutout's alpha downsampled to
 200 px on the long edge; foreground is alpha above 50%. A cutout is

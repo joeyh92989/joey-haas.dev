@@ -214,7 +214,13 @@ describe('writes', () => {
 })
 
 describe('buildDays', () => {
-  const ONE = { occasion: 'casual', low: 60, high: 75 }
+  const ONE = {
+    occasion: 'casual',
+    low: 60,
+    high: 75,
+    wet: false,
+    snow: false,
+  }
 
   it('prefills every date from day one', () => {
     expect(buildDays('2026-12-20', '2026-12-22', [], ONE)).toEqual([
@@ -226,8 +232,8 @@ describe('buildDays', () => {
 
   it('keeps edited days when the dates change and copies day one into new dates', () => {
     const prev = [
-      { day: '2026-12-20', occasion: 'casual', low: 60, high: 75 },
-      { day: '2026-12-21', occasion: 'work', low: 30, high: 40 },
+      { day: '2026-12-20', ...ONE },
+      { ...ONE, day: '2026-12-21', occasion: 'work', low: 30, high: 40 },
     ]
     const days = buildDays('2026-12-21', '2026-12-23', prev, ONE)
     expect(days.map((d) => d.day)).toEqual([
@@ -247,6 +253,14 @@ describe('buildDays', () => {
       '2027-01-01',
       '2027-01-02',
     ])
+  })
+
+  it('carries rain and snow, false where an entry lacks them', () => {
+    const prev = [{ day: '2026-12-21', occasion: 'work', low: 30, high: 40 }]
+    const dayOne = { ...ONE, wet: true, snow: true }
+    const [first, second] = buildDays('2026-12-20', '2026-12-21', prev, dayOne)
+    expect(first).toMatchObject({ wet: true, snow: true })
+    expect(second).toMatchObject({ wet: false, snow: false })
   })
 
   it('caps at 31 days', () => {

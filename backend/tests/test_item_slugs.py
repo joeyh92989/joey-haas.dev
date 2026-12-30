@@ -15,6 +15,7 @@ from models import Item, ItemStatus, ItemType
 from tests.test_items_bulk import _item
 from tests.test_items_bulk import client_for as items_client
 from tests.test_public import client_for as public_client
+from tests.volume_seed import seed_volumes
 
 BACKEND = Path(__file__).resolve().parent.parent
 
@@ -80,6 +81,12 @@ def test_a_game_called_taste_does_not_take_the_taste_match_route():
     item = uuid.uuid4()
     slug = item_slugs.unique_slug("Taste", "game", item, lambda c: False)
     assert slug == f"taste-{item.hex[:6]}"
+
+
+def test_a_game_called_closet_does_not_take_the_closet_sandbox_route():
+    item = uuid.uuid4()
+    slug = item_slugs.unique_slug("Closet", "game", item, lambda c: False)
+    assert slug == f"closet-{item.hex[:6]}"
 
 
 def test_a_title_that_is_a_uuid_never_becomes_a_uuid_shaped_slug():
@@ -315,14 +322,25 @@ async def test_the_public_stats_filter_names_a_page_only_for_a_public_item(
     public = await _public_item(sessionmaker_for_test, "Open Game")
     private = await _public_item(sessionmaker_for_test, "Hidden Game", is_public=False)
     async with sessionmaker_for_test() as session:
-        keep = await public_path_filter(session)
+        comic = Item(
+            type=ItemType.COMIC,
+            title="Open Comic",
+            status=ItemStatus.BACKLOG,
+            is_public=True,
+        )
+        session.add(comic)
+        await seed_volumes(session, comic, [{"from": 1, "to": 12}])
+        await session.commit()
+        keep = await public_path_filter(session, date(2026, 10, 20))
     assert keep("/shelf/open-game")
     assert keep(f"/shelf/{public.id}")
-    assert keep("/shelf/open-game/12")
+    assert keep("/shelf/open-comic/12")
+    assert keep(f"/shelf/{comic.id}/12")
+    assert not keep("/shelf/open-game/12")
     assert not keep("/shelf/hidden-game")
     assert not keep(f"/shelf/{private.id}")
     assert not keep("/shelf/unknown-slug")
-    # Pages that are not items are untouched, so the year page is still named.
+    # Pages that are not items pass the allowlist on their own rules.
     assert keep("/shelf/year/2026")
     assert keep("/shelf/games")
 

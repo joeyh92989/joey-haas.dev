@@ -16,8 +16,10 @@ can preview it before Joey turns it on anyway (#1253). A photo that cannot be
 decoded is posted `rejected` with no bytes, so it does not take a slot every
 night; replacing the photo resets it. Any other cutter or encoder exception
 is a failure, not posted; three in a row stop the run (the rest count as
-skipped). The API refusing a `ready` or `rejected` body (422) is answered
-with an empty `rejected` for the same reason.
+skipped). The API refusing a photo fetch with 409 (a cutout decision was made
+since the pending list) counts as skipped. The API refusing a `ready` or
+`rejected` body (422) is answered with an empty `rejected`, so it is not
+retried.
 
 Needs httpx2 and Pillow beside the standard library. rembg (2.0.61, which
 nightly.yml installs on the runner) is imported only when the cutter is
@@ -224,6 +226,10 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> bool:
     except httpx2.HTTPError as error:
         logger.warning("%s: photo fetch failed: %s", garment_id, type(error).__name__)
         counts["failed"] += 1
+        return False
+    if response.status_code == 409:
+        logger.info("%s: photo not served (409): already decided", garment_id)
+        counts["skipped"] += 1
         return False
     if response.status_code != 200:
         logger.warning("%s: photo answered %s", garment_id, response.status_code)

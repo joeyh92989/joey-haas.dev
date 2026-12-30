@@ -338,6 +338,26 @@ describe('fetchSnapshot', () => {
     expect(SNAPSHOTS.comics.valid([])).toBe(false)
   })
 
+  it('writes a comics body with its reads verbatim', async () => {
+    const text = JSON.stringify({
+      series: [],
+      stats: {},
+      this_week: { weeks: [], later: [] },
+      reads: [{ kind: 'issues', numbers: [1, 2], read_on: '2026-11-01' }],
+      undated_issues_read: 1,
+    })
+    const fetchImpl = api({
+      '/api/health': ok({ status: 'ok' }),
+      '/api/public/items': ok(ITEMS),
+      '/api/public/stats': ok(STATS),
+      '/api/public/comics': ok(JSON.parse(text), text),
+    })
+    expect(await run(fetchImpl)).toBe('written')
+    expect(await fs.readFile(path.join(outDir, 'comics.json'), 'utf8')).toBe(
+      text,
+    )
+  })
+
   it('writes next verbatim when the API serves it', async () => {
     const text = JSON.stringify(NEXT)
     const fetchImpl = api({

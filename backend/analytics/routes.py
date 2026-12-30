@@ -11,9 +11,11 @@ rollup is also on core.auth.JOB_ROUTES for the nightly workflow.
 
 `GET /api/public/site-stats` is the /stats page's read: the same summary
 for the last thirty days and for everything, with the public reductions
-(a host is named only when it is on analytics.PUBLIC_REFERRER_DOMAINS and
-has PUBLIC_REFERRER_MIN visitors, a private item's page is never listed,
-no best-day referrer), cached
+(a referrer is named only as a domain on analytics.PUBLIC_REFERRER_DOMAINS or
+"google.com", and only with PUBLIC_REFERRER_MIN visitors, a page is listed only when
+analytics.domain.is_public_path accepts it, so never a private item's or
+list's or a hidden Kitchen page, and never a comic part, year or month that
+has no page; no best-day referrer), cached
 for an hour on the cache the admin read shares, so the rollup clears both.
 """
 
@@ -27,11 +29,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
-from sqlalchemy import delete, distinct, func, literal_column, select
+from sqlalchemy import delete, distinct, func, literal_column, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from analytics import domain
 from analytics.domain import (
-    ITEM_PATH,
     MAX_BODY_BYTES,
     RANGES,
     RETENTION_DAYS,
@@ -40,27 +42,41 @@ from analytics.domain import (
     client_ip,
     daily_salt,
     is_automated,
-    is_public_referrer,
+    is_public_path,
     normalise,
+    public_referrer_name,
     range_start,
     summarise,
     visitor_hash,
 )
 from auth import session_admin
+from comics.store import load_holds_many
 from core.auth import require_admin
 from core.deps import get_session, get_session_factory, state_of
 from daily_cap import DailyCap
 from db import rowcount
 from misc_schemas import AdminSummaryOut, RollupOut
-from models import DailyStat, Item, PageView
+from models import (
+    DailyStat,
+    Item,
+    PageView,
+    PlaySession,
+    Playthrough,
+    PlaythroughOutcome,
+    ShelfList,
+)
+from public.comic_reads import comic_reads, read_issues
+from public.comics import public_comic_items
+from public.issues import load_comic_index
 from public.outputs import PublicSiteStatsOut
 from request_body import read_capped
 
 logger = logging.getLogger(__name__)
 
-# A referrer host with fewer visitors than this in the range is folded into
+# A referrer name with fewer visitors than this in the range is folded into
 # `referrers_other` on the public read: a handful of visitors can name a
-# person's own blog or a company's intranet host.
+# person's own blog or a company's intranet host. It applies to the name after
+# any renaming (a domain's total across its subdomains), not to a single host.
 PUBLIC_REFERRER_MIN = 5
 # The public body changes once a day (the rollup) and a little through the
 # day (today's raw rows); an hour of staleness is fine for a public page.
@@ -246,7 +262,7 @@ async def load_summary(
     today: date,
     *,
     fold_referrers_below: int = 0,
-    keep_referrer: Callable[[str], bool] | None = None,
+    name_referrer: Callable[[str], str | None] | None = None,
     keep_path: Callable[[str], bool] | None = None,
 ) -> dict:
     """analytics.summarise over the range `span` ending `today`."""
@@ -256,30 +272,88 @@ async def load_summary(
         start,
         today,
         fold_referrers_below=fold_referrers_below,
-        keep_referrer=keep_referrer,
+        name_referrer=name_referrer,
         keep_path=keep_path,
     )
 
 
-async def public_path_filter(session: AsyncSession) -> Callable[[str], bool]:
-    """A keep_path for the public read: an item page is listed only while
-    its item is public, so a private game's page is never named. A comic's
-    issue and edition pages (/shelf/<id>/<n>, /shelf/<id>/ed-...) follow
-    their series the same way. A page is named by id or slug (#479); either
-    counts as the item."""
-    public: set[str] = set()
+async def _public_dates(session: AsyncSession, today: date) -> set[date]:
+    """The days that give a year or month page something to show: a public
+    item's finish, finished run or play session. `today` and the day before
+    are added, so the current pages are named even while empty (the owner's
+    date can be a day behind UTC)."""
+    query = union(
+        select(Item.finished_at).where(Item.is_public, Item.finished_at.is_not(None)),
+        select(Playthrough.finished_on)
+        .join(Item, Item.id == Playthrough.item_id)
+        .where(
+            Item.is_public,
+            Playthrough.outcome == PlaythroughOutcome.FINISHED,
+            Playthrough.finished_on.is_not(None),
+        ),
+        select(PlaySession.played_on)
+        .join(Item, Item.id == PlaySession.item_id)
+        .where(Item.is_public),
+    )
+    days = {day for day in (await session.scalars(query)).all() if day is not None}
+    return {*days, today, today - timedelta(days=1)}
+
+
+async def _public_read_years(session: AsyncSession) -> set[int]:
+    """The years a public comic has a dated read in: the rows of
+    /api/public/comics `reads`, which give a year page (not a month page)
+    something to show."""
+    items = await public_comic_items(session)
+    ids = [item.id for item in items]
+    reads, _ = comic_reads(
+        items,
+        await read_issues(session, ids),
+        await load_holds_many(session, ids),
+    )
+    return {read.read_on.year for read in reads}
+
+
+async def public_path_filter(
+    session: AsyncSession, today: date
+) -> Callable[[str], bool]:
+    """A keep_path for the public read: analytics.domain.is_public_path over
+    the public items and lists as they are `today`. A page is named by id or
+    slug (#479); either counts as the item. A comic's issue and volume pages
+    are the ones the build makes (load_comic_index). A year page is also named
+    for a year with a comic read; a month page shows none."""
+    items: set[str] = set()
     for item_id, slug in (
         await session.execute(select(Item.id, Item.slug).where(Item.is_public))
     ).all():
-        public.add(str(item_id))
+        items.add(str(item_id))
         if slug:
-            public.add(slug)
+            items.add(slug)
+    parts: dict[str, set[str]] = {}
+    for comic in await load_comic_index(session, today):
+        pages = {str(issue.number) for issue in comic.issues}
+        pages.update(volume.slug for volume in comic.volumes)
+        parts[str(comic.item_id)] = pages
+        if comic.item_slug:
+            parts[comic.item_slug] = pages
+    days = await _public_dates(session, today)
+    read_years = await _public_read_years(session)
+    years = {f"{year:04}" for year in {day.year for day in days} | read_years}
+    months = {f"{day.year:04}-{day.month:02}" for day in days}
+    lists = set(
+        (await session.scalars(select(ShelfList.slug).where(ShelfList.is_public))).all()
+    )
 
     def keep(path: str) -> bool:
-        # ITEM_PATH spells out the issue and edition suffix, so every form of
-        # an item page reaches the same check and nothing else does.
-        match = ITEM_PATH.fullmatch(path)
-        return match is None or match.group(1) in public
+        return is_public_path(
+            path,
+            item_keys=items,
+            item_parts=parts,
+            years=years,
+            months=months,
+            list_slugs=lists,
+            kitchen_enabled=domain.KITCHEN_ENABLED,
+            recipes=domain.KITCHEN_RECIPES,
+        )
 
     return keep
 
@@ -335,8 +409,8 @@ async def site_stats(
     async def build() -> dict:
         reductions = {
             "fold_referrers_below": PUBLIC_REFERRER_MIN,
-            "keep_referrer": is_public_referrer,
-            "keep_path": await public_path_filter(session),
+            "name_referrer": public_referrer_name,
+            "keep_path": await public_path_filter(session, today),
         }
         summaries = await load_summaries(session, ["30d", "all"], today, **reductions)
         return {"thirty": summaries["30d"], "all": summaries["all"]}

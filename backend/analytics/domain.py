@@ -19,6 +19,12 @@ Abuse is bounded four ways: every field is validated and anything unexpected
 is dropped; one IP (an IPv6 /64) counts at most DAILY_CAP views a day; the
 whole site stores at most DAILY_TOTAL views a day (both in memory, which is
 enough on one free dyno); and the body is capped at MAX_BODY_BYTES.
+
+The public read names a page only when `is_public_path` accepts it, so a
+private item's or list's page, a hidden Kitchen page, and any path no rule
+covers stay unnamed. A number in a path (a comic's issue, edition or volume,
+a year, a month) is named only when that page exists, since a caller chooses
+the digits. The admin read names every path.
 """
 
 from __future__ import annotations
@@ -28,7 +34,7 @@ import hmac
 import ipaddress
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -73,12 +79,25 @@ _EXACT_PATHS = frozenset(
         "/shelf/next",
         "/shelf/how",
         "/shelf/intake",
+        "/shelf/closet",
         "/shelf/year",
         "/shelf/3d",
         "/shelf/lists",
         "/shelf/taste",
         "/shelf/watched",
         "/shelf/queue",
+    }
+)
+# Kitchen as the frontend builds it: `enabled` in content/kitchen.js and the
+# slugs under content/recipes/. Copied here because the API service
+# (rootDir: backend) cannot read them; tests/test_analytics.py fails when the
+# two differ.
+KITCHEN_ENABLED = False
+KITCHEN_RECIPES = frozenset(
+    {
+        "cast-iron-skillet-cornbread",
+        "sheet-pan-harissa-chickpeas-and-carrots",
+        "weeknight-chili-crisp-noodles",
     }
 )
 # An item's key in its URL: its id, or its slug (item_slugs.py; #479). A slug
@@ -108,10 +127,11 @@ _PATTERNS = (
     re.compile(r"/shelf/journal/\d{4}-\d{2}"),
 )
 # Referrers the public /stats page may name: search engines and the big
-# public sites. A host is on the list when it is one of these domains or a
-# subdomain of one. Anything else (someone's blog, a company intranet, a
-# chat app's link host) is summed into "other" however many visitors it
-# brought; the admin read still names every host.
+# public sites. A host that is one of these domains or a subdomain of one is
+# shown as the domain listed here: the beacon is unauthenticated, so the
+# labels left of it are the caller's text. Anything else (someone's blog, a
+# company intranet, a chat app's link host) is summed into "other" however
+# many visitors it brought; the admin read still names every host.
 PUBLIC_REFERRER_DOMAINS = frozenset(
     {
         "bing.com",
@@ -139,8 +159,30 @@ _GOOGLE = re.compile(r"(?:www\.)?google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2
 # An item page's path, before and after the /spine -> /shelf rename, with the
 # optional comic suffix: an issue (/<n>), a collected edition (/ed-...) or a
 # volume (/vol-<n>).
-# The group is the item's id or slug.
-ITEM_PATH = re.compile(rf"/(?:shelf|spine)/({_ITEM_KEY})(?:/{_ITEM_PART})?")
+# The groups are the item's id or slug, and that suffix or None.
+ITEM_PATH = re.compile(rf"/(?:shelf|spine)/({_ITEM_KEY})(?:/({_ITEM_PART}))?")
+_LIST_PATH = re.compile(r"/shelf/lists/([a-z0-9]+(?:-[a-z0-9]+)*)")
+_RECIPE_PATH = re.compile(r"/kitchen/([a-z0-9]+(?:-[a-z0-9]+)*)")
+# Year and month pages, before and after the rename. The group is the year or
+# the month.
+_DATED_PATH = re.compile(
+    r"/(?:shelf|spine)/(?:year/([0-9]{4})|journal/([0-9]{4}-[0-9]{2}))"
+)
+# Fixed pages an older site counted: before the /spine -> /shelf rename, and in
+# sections since removed. Their slug pages (/blog/<slug>, /til/<slug>,
+# /travel/<slug>) stay unnamed: the slug was caller text nothing can now verify.
+_LEGACY_PATHS = frozenset(
+    {
+        "/spine",
+        "/spine/next",
+        "/spine/how",
+        "/spine/year",
+        "/blog",
+        "/til",
+        "/travel",
+        "/denver",
+    }
+)
 _HOSTNAME = re.compile(
     r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*"
 )
@@ -290,6 +332,42 @@ def normalise(body: bytes) -> Event | None:
     return Event(path=path, ref=ref, device=device)
 
 
+def is_public_path(
+    path: str,
+    *,
+    item_keys: Container[str],
+    item_parts: Mapping[str, Container[str]],
+    years: Container[str],
+    months: Container[str],
+    list_slugs: Container[str],
+    kitchen_enabled: bool,
+    recipes: Container[str],
+) -> bool:
+    """True when the public /stats page may name the stored `path`.
+
+    An allowlist: anything no rule accepts is False. `item_keys` are the
+    public items' ids and slugs, `list_slugs` the public lists' slugs.
+    `item_parts` gives, under each of an item's keys, the pages it has below
+    its own ("12", "ed-1-6", "vol-3"); `years` ("2026") and `months`
+    ("2026-11") are those whose pages may be named.
+    """
+    if path == "/kitchen":
+        return kitchen_enabled
+    if path in _EXACT_PATHS or path in _LEGACY_PATHS:
+        return True
+    if dated := _DATED_PATH.fullmatch(path):
+        year, month = dated.groups()
+        return year in years if year else month in months
+    if item := ITEM_PATH.fullmatch(path):
+        key, part = item.groups()
+        return key in item_keys and (part is None or part in item_parts.get(key, ()))
+    if ranked := _LIST_PATH.fullmatch(path):
+        return ranked.group(1) in list_slugs
+    if recipe := _RECIPE_PATH.fullmatch(path):
+        return kitchen_enabled and recipe.group(1) in recipes
+    return False
+
+
 @dataclass(frozen=True)
 class Stat:
     """One day's counts for one value of one dimension: a daily_stats row."""
@@ -343,15 +421,15 @@ def _ranked(totals: dict[str, int], first: str | None = None) -> list[dict]:
     return [{"value": value, "count": count} for value, count in rows[:LIST_SIZE]]
 
 
-def is_public_referrer(host: str) -> bool:
-    """True when the public /stats page may name `host`: a domain on
-    PUBLIC_REFERRER_DOMAINS, a subdomain of one, or a Google search host."""
+def public_referrer_name(host: str) -> str | None:
+    """What the public /stats page may call `host`: the domain on
+    PUBLIC_REFERRER_DOMAINS it is or sits under, "google.com" for a Google
+    search host, else None. Never any other part of `host`."""
     if _GOOGLE.fullmatch(host):
-        return True
+        return "google.com"
     labels = host.split(".")
-    return any(
-        ".".join(labels[i:]) in PUBLIC_REFERRER_DOMAINS for i in range(len(labels))
-    )
+    suffixes = (".".join(labels[i:]) for i in range(len(labels)))
+    return next((s for s in suffixes if s in PUBLIC_REFERRER_DOMAINS), None)
 
 
 def summarise(
@@ -360,7 +438,7 @@ def summarise(
     end: date,
     *,
     fold_referrers_below: int = 0,
-    keep_referrer: Callable[[str], bool] | None = None,
+    name_referrer: Callable[[str], str | None] | None = None,
     keep_path: Callable[[str], bool] | None = None,
 ) -> dict:
     """The Analytics page's body over `start`..`end` inclusive.
@@ -370,17 +448,21 @@ def summarise(
     with the most views (the latest on a tie), with the referrer that
     brought more than half of its visits, when one did.
 
-    With `fold_referrers_below`, every named host with fewer visitors than
+    With `fold_referrers_below`, every referrer name with fewer visitors than
     that leaves the referrer list before it is cut to `LIST_SIZE`, and
-    their visitors are summed into `referrers_other`. The public read uses
-    it so a host with a handful of visitors (someone's own blog, a company
-    intranet) is never named. Direct (`''`) never folds. Hosts the cap
-    cuts are not "other": they are simply not listed.
+    their visitors are summed into `referrers_other`. The minimum applies to
+    the name after any renaming (a domain's total across its subdomains), not
+    to a single host. The public read uses it so a name with a handful of
+    visitors (someone's own blog, a company intranet) is never shown. Direct
+    (`''`) never folds. Names the cap cuts are not "other": they are simply
+    not listed.
 
-    `keep_referrer`, when given, folds every named host it refuses the same
-    way, whatever its count. `keep_path`, when given, leaves the paths it
-    refuses out of the page list (their views still count in the totals):
-    the public read uses it to keep a private item's page unnamed.
+    `name_referrer`, when given, renames every named host as the rows are
+    read, so hosts given one name are summed before the fold, the cap and the
+    best day's referrer. A host it answers None for goes to
+    `referrers_other`, whatever its count. `keep_path`, when given, leaves
+    the paths it refuses out of the page list (their views still count in the
+    totals): the public read uses it to keep private and hidden pages unnamed.
     """
     by_day: dict[date, int] = {}
     visitors = 0
@@ -390,6 +472,7 @@ def summarise(
     day_referrers: dict[date, dict[str, int]] = {}
     # Visits begun each day: the views that carried a referrer, '' included.
     day_entries: dict[date, int] = {}
+    other = 0
     for stat in stats:
         if not start <= stat.day <= end:
             continue
@@ -401,10 +484,18 @@ def summarise(
                 continue
             pages[stat.value] = pages.get(stat.value, 0) + stat.views
         elif stat.dimension == "referrer":
-            referrers[stat.value] = referrers.get(stat.value, 0) + stat.visitors
             day_entries[stat.day] = day_entries.get(stat.day, 0) + stat.views
-            if stat.value:
-                day_referrers.setdefault(stat.day, {})[stat.value] = stat.views
+            host = stat.value
+            if host and name_referrer is not None:
+                name = name_referrer(host)
+                if name is None:
+                    other += stat.visitors
+                    continue
+                host = name
+            referrers[host] = referrers.get(host, 0) + stat.visitors
+            if host:
+                named = day_referrers.setdefault(stat.day, {})
+                named[host] = named.get(host, 0) + stat.views
         elif stat.dimension == "device":
             devices[stat.value] = devices.get(stat.value, 0) + stat.views
 
@@ -429,18 +520,13 @@ def summarise(
         series.append({"day": day, "views": by_day.get(day, 0)})
         day += timedelta(days=1)
 
-    other = 0
-    if fold_referrers_below > 0 or keep_referrer is not None:
+    if fold_referrers_below > 0:
         small = [
             host
             for host, count in referrers.items()
-            if host
-            and (
-                count < fold_referrers_below
-                or (keep_referrer is not None and not keep_referrer(host))
-            )
+            if host and count < fold_referrers_below
         ]
-        other = sum(referrers.pop(host) for host in small)
+        other += sum(referrers.pop(host) for host in small)
 
     return {
         "start": start,

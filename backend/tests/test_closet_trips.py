@@ -122,6 +122,8 @@ async def test_create_returns_an_unplanned_trip(sessionmaker_for_test):
         "occasion": "weekend",
         "low": 50,
         "high": 70,
+        "wet": False,
+        "snow": False,
     }
     async with sessionmaker_for_test() as session:
         row = await session.get(ClosetTrip, uuid.UUID(made["id"]))
@@ -140,7 +142,7 @@ async def test_list_orders_by_start_desc_then_created_desc(sessionmaker_for_test
     assert set(listed[0]) == {
         "id", "name", "starts_on", "ends_on", "laundry_every", "created_at",
         "day_count", "planned", "stale", "packed_count", "checked_count",
-        "gap_count",
+        "gap_count", "pack_light",
     }  # fmt: skip
 
 

@@ -24,7 +24,7 @@ import { DAY_YEAR } from '../lib/formatDate.js'
  * A project with `to` lives on this site and is linked with a router Link, so
  * it navigates without a full page load; `url` links away.
  * `strip: 'favourites'` adds the collection's cover strip, read from the build-time
- * snapshot, not the API. `tagline`, `line`, `hero`, `differently`, `highlights` and `links` render
+ * snapshot, not the API. `tagline`, `line`, `hero`, `differently`, `highlights`, `links` and `closet` render
  * only when set. Each project is a numbered record card, as on Home, one per
  * row; the tagline rides the card's strip.
  */
@@ -135,6 +135,21 @@ export default function Projects() {
                     ),
                   )}
                 </p>
+              )}
+              {project.closet && (
+                <div className="project-closet mt-3 text-sm">
+                  <p className="max-w-[min(45rem,68ch)] text-muted-foreground">
+                    {project.closet.text}
+                  </p>
+                  <p className="mt-1">
+                    <Link to={project.closet.to} className={PHONE_LINK}>
+                      {project.closet.label}{' '}
+                      <span aria-hidden="true" className="max-[700px]:ml-1">
+                        &rarr;
+                      </span>
+                    </Link>
+                  </p>
+                </div>
               )}
               {project.line && (
                 <p className="project-line mt-4 max-w-[min(45rem,68ch)] text-sm text-foreground">

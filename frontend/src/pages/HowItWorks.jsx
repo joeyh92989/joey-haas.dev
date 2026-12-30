@@ -20,11 +20,13 @@ import {
 } from '../components/tonightClasses.js'
 import {
   HOW_TRY,
+  TOUR_CLOSET,
   TOUR_CLOSING,
   TOUR_COVERS,
   TOUR_LEDE,
   TOUR_TITLE,
 } from '../components/tourClasses.js'
+import { PHONE_LINK } from '../components/sharedClasses.js'
 
 const copy = spine.how
 const NEWEST = 4
@@ -245,6 +247,14 @@ export default function HowItWorks() {
           {live[stop.n]}
         </Stop>
       ))}
+      <div className={`tour-closet ${TOUR_CLOSET}`}>
+        <p>{copy.closet.text}</p>
+        <p>
+          <Link to={copy.closet.to} className={PHONE_LINK}>
+            {copy.closet.label}
+          </Link>
+        </p>
+      </div>
       <p className={`tour-closing ${TOUR_CLOSING}`}>
         <a href={copy.closing.source.href}>{copy.closing.source.label}</a>
         <Link to={copy.closing.shelf.to}>{copy.closing.shelf.label}</Link>

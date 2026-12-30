@@ -8,6 +8,14 @@ rest of `/api/closet`. Every write reads the trip row `FOR UPDATE`
 (`populate_existing`), so two phones editing one trip serialise. Garments are
 referenced by id inside JSON, never by foreign key.
 
+Rain and snow (#1291) are stored as `"wet": true` and `"snow": true` on a
+`days` entry and a plan day, written only when true. The read adds what the
+plan does not store: each day's too-cold slots and each packed piece's
+needs-washing mark, both from the current garments.
+
+Pack light (#1290) is stored as `"pack_light": true` on each entry of the
+trip's `days`, written only when on; the plan records which way it was made.
+
 Plan: `POST /trips/{id}/plan` runs the pure trip planner over the active
 closet and stores ids only; a re-plan keeps the swaps and ticks that still
 hold. Swap: `PUT /trips/{id}/swaps` replaces one slot of one day with a piece
@@ -30,7 +38,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet.domain import OCCASIONS, SLOT_ORDER, Piece
 from closet.today.reading import load_pieces
-from closet.trip import TripDay, TripPlan, day_pool, plan_trip
+from closet.trip import (
+    TripDay,
+    TripPlan,
+    day_pool,
+    missed_limits,
+    plan_trip,
+    too_cold,
+)
 from closet.trips_schemas import (
     CheckIn,
     PoolPiece,
@@ -40,7 +55,9 @@ from closet.trips_schemas import (
     TripPatch,
     TripSummary,
 )
+from closet.wardrobe.base import LAUNDRY_STATUSES
 from closet.wardrobe.garment_out import _image_url, cutout_luma_of, photo_state
+from closet.wardrobe.wash import derived_dirty
 from core.auth import require_admin
 from core.deps import get_session
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
@@ -51,6 +68,8 @@ MIN_F, MAX_F = -60, 130
 NO_SUCH_TRIP = "No such trip"
 NOT_PLANNED = "Plan the trip first"
 DAY_KEYS = ("day", "occasion", "low", "high")
+# Booleans a day keeps only when true, and the word a refusal uses for each.
+WEATHER_FLAGS = {"wet": "Rain", "snow": "Snow"}
 
 
 def _unprocessable(detail: str) -> HTTPException:
@@ -131,14 +150,30 @@ def clean_days(raw: Any, starts_on: date, ends_on: date) -> list[dict[str, Any]]
             )
         if low > high:
             raise _unprocessable(f"The low for {iso} is above the high")
-        out.append(
-            {"day": iso, "occasion": entry["occasion"], "low": low, "high": high}
-        )
+        day = {"day": iso, "occasion": entry["occasion"], "low": low, "high": high}
+        for key, word in WEATHER_FLAGS.items():
+            flag = entry.get(key, False)
+            if not isinstance(flag, bool):
+                raise _unprocessable(f"{word} for {iso} is true or false")
+            if flag:
+                day[key] = True
+        out.append(day)
     return out
 
 
+def clean_pack_light(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise _unprocessable("Pack light is true or false")
+    return value
+
+
 def validate(
-    name: Any, starts_on: Any, ends_on: Any, days: Any, laundry_every: Any
+    name: Any,
+    starts_on: Any,
+    ends_on: Any,
+    days: Any,
+    laundry_every: Any,
+    pack_light: Any,
 ) -> dict[str, Any]:
     """The column values for a whole trip, or a 422. `days` are dicts."""
     clean = clean_name(name)
@@ -146,30 +181,62 @@ def validate(
     end = clean_date(ends_on, "end date")
     if end < start:
         raise _unprocessable("A trip cannot end before it starts")
+    entries = clean_days(days, start, end)
+    laundry = clean_laundry(laundry_every)
+    if clean_pack_light(pack_light):
+        entries = [{**entry, "pack_light": True} for entry in entries]
     return {
         "name": clean,
         "starts_on": start,
         "ends_on": end,
-        "days": clean_days(days, start, end),
-        "laundry_every": clean_laundry(laundry_every),
+        "days": entries,
+        "laundry_every": laundry,
     }
 
 
 # --- read --------------------------------------------------------------------------
 
 
+def trip_pack_light(trip: ClosetTrip) -> bool:
+    """The trip's Pack light setting, kept on its `days` entries; a trip saved
+    without it is off."""
+    return any(entry.get("pack_light") for entry in trip.days)
+
+
+def day_fields(entry: dict[str, Any]) -> dict[str, Any]:
+    """One day's inputs from a `days` entry or a plan day: `DAY_KEYS` and the
+    weather flags, false where the entry has none."""
+    return {
+        **{key: entry.get(key) for key in DAY_KEYS},
+        **{key: bool(entry.get(key)) for key in WEATHER_FLAGS},
+    }
+
+
+def trip_day(entry: dict[str, Any]) -> TripDay:
+    """The solver's day for a `days` entry or a plan day."""
+    return TripDay(
+        date.fromisoformat(entry["day"]),
+        entry["occasion"],
+        entry["low"],
+        entry["high"],
+        wet=bool(entry.get("wet")),
+        snow=bool(entry.get("snow")),
+    )
+
+
 def is_stale(trip: ClosetTrip) -> bool:
-    """The stored plan was made from other days or laundry interval than the
-    trip holds now (compared field by field). No plan is never stale."""
+    """The stored plan was made from other days, laundry interval or Pack light
+    setting than the trip holds now (days compared field by field; a plan
+    without the setting counts as off). No plan is never stale."""
     plan = trip.plan
     if not plan:
         return False
     if plan.get("laundry_every") != trip.laundry_every:
         return True
-    made = [
-        {key: entry.get(key) for key in DAY_KEYS} for entry in plan.get("days") or []
-    ]
-    return made != [{key: entry.get(key) for key in DAY_KEYS} for entry in trip.days]
+    if bool(plan.get("pack_light")) != trip_pack_light(trip):
+        return True
+    made = [day_fields(entry) for entry in plan.get("days") or []]
+    return made != [day_fields(entry) for entry in trip.days]
 
 
 def effective_days(
@@ -214,6 +281,24 @@ def _packed_set(trip: ClosetTrip) -> set[str]:
     return {gid for items in packing_ids(trip).values() for gid in items}
 
 
+def missed(trip: ClosetTrip) -> list[dict[str, Any]]:
+    """The limits the effective outfits (swaps applied) break, counted against
+    the laundry interval the plan was made with. Empty unless the plan was made
+    with Pack light off: a Pack light plan repeats by design, and an older plan
+    (no setting) was not made to the limits."""
+    plan = trip.plan
+    if not plan or plan.get("pack_light") is not False:
+        return []
+    worn = {
+        slot: [[date.fromisoformat(d) for d in days] for days in items.values()]
+        for slot, items in packing_ids(trip).items()
+    }
+    return [
+        {"slot": slot, "limit": limit}
+        for slot, limit in missed_limits(worn, plan.get("laundry_every"))
+    ]
+
+
 def read_summary(trip: ClosetTrip) -> dict[str, Any]:
     """A summary body. The counts come from the stored plan alone, so a list
     of trips needs no garment query."""
@@ -224,6 +309,7 @@ def read_summary(trip: ClosetTrip) -> dict[str, Any]:
         "starts_on": trip.starts_on,
         "ends_on": trip.ends_on,
         "laundry_every": trip.laundry_every,
+        "pack_light": trip_pack_light(trip),
         "created_at": trip.created_at,
         "day_count": len(trip.days),
         "planned": trip.plan is not None,
@@ -303,9 +389,19 @@ async def read_trips(
     session: AsyncSession, trips: Sequence[ClosetTrip]
 ) -> list[dict[str, Any]]:
     """The `TripOut` bodies for `trips`: one garments statement for every id
-    the plans use, however many trips."""
+    the plans use, and one wash read, however many trips."""
     ids = {gid for trip in trips for gid in _packed_set(trip)}
     found = await _garments(session, ids)
+    dirty = await derived_dirty(session, [row for row, _, _ in found.values()])
+    # In the wash: put in the hamper by hand, or worn out (#832).
+    unwashed = {
+        gid
+        for gid, (row, _, _) in found.items()
+        # A listed or gone piece has no laundry, whatever stamp it still has.
+        if row.status in LAUNDRY_STATUSES
+        and (row.in_hamper_since is not None or row.id in dirty)
+    }
+    warmth = {gid: row.warmth for gid, (row, _, _) in found.items()}
     bodies = []
     for trip in trips:
         checked = set(trip.checked or [])
@@ -316,6 +412,7 @@ async def read_trips(
                     **_piece_fields(gid, found, slot),
                     "days": days,
                     "checked": gid in checked,
+                    "needs_washing": gid in unwashed,
                 }
                 for gid, days in items.items()
             ]
@@ -336,7 +433,13 @@ async def read_trips(
                 )
             day_plans.append(
                 {
-                    **{key: entry[key] for key in DAY_KEYS},
+                    **day_fields(entry),
+                    "cold": list(
+                        too_cold(
+                            trip_day(entry),
+                            {slot: warmth.get(gid) for slot, gid in outfit.items()},
+                        )
+                    ),
                     "outfit": outfit_pieces,
                     "relaxed": entry.get("relaxed") or {},
                     "gaps": day_gaps(entry, outfit),
@@ -345,9 +448,10 @@ async def read_trips(
         bodies.append(
             {
                 **read_summary(trip),
-                "days": [{key: e[key] for key in DAY_KEYS} for e in trip.days],
+                "days": [day_fields(e) for e in trip.days],
                 "packing": packing,
                 "day_plans": day_plans,
+                "missed": missed(trip),
             }
         )
     return bodies
@@ -360,13 +464,17 @@ async def read_trip(session: AsyncSession, trip: ClosetTrip) -> dict[str, Any]:
 # --- plan --------------------------------------------------------------------------
 
 
-def plan_json(plan: TripPlan, laundry_every: int | None) -> dict[str, Any]:
+def plan_json(
+    plan: TripPlan, laundry_every: int | None, pack_light: bool
+) -> dict[str, Any]:
     """The stored plan: ids as strings, dates as ISO, no names."""
     days = []
     for day in plan.days:
         pieces = day.outfit.pieces if day.outfit else ()
+        flags = {"wet": day.read.wet, "snow": day.read.snow}
         days.append(
             {
+                **{key: True for key, on in flags.items() if on},
                 "day": day.day.isoformat(),
                 "occasion": day.occasion,
                 "low": day.read.low,
@@ -378,6 +486,7 @@ def plan_json(plan: TripPlan, laundry_every: int | None) -> dict[str, Any]:
         )
     return {
         "laundry_every": laundry_every,
+        "pack_light": pack_light,
         "days": days,
         "capsule": [
             {
@@ -457,6 +566,7 @@ async def create_trip(
         fields.ends_on,
         fields.days,
         fields.laundry_every,
+        fields.pack_light,
     )
     trip = ClosetTrip(id=uuid.uuid4(), swaps={}, checked=[], **values)
     session.add(trip)
@@ -483,12 +593,10 @@ async def plan_route(
     held to the commit. Swaps and ticks that still hold are kept."""
     trip = await locked(session, trip_id)
     pieces, _, _ = await load_pieces(session, trip.starts_on)
-    days = [
-        TripDay(date.fromisoformat(d["day"]), d["occasion"], d["low"], d["high"])
-        for d in trip.days
-    ]
-    plan = plan_trip(pieces, days, trip.laundry_every)
-    trip.plan = plan_json(plan, trip.laundry_every)
+    days = [trip_day(d) for d in trip.days]
+    pack_light = trip_pack_light(trip)
+    plan = plan_trip(pieces, days, trip.laundry_every, pack_light=pack_light)
+    trip.plan = plan_json(plan, trip.laundry_every, pack_light)
     trip.swaps = kept_swaps(trip.swaps, {d.day.isoformat(): d for d in days}, pieces)
     packed = _packed_set(trip)
     trip.checked = [gid for gid in trip.checked or [] if gid in packed]
@@ -522,11 +630,8 @@ async def swap_route(
         if key is None:
             raise _unprocessable("The garment id is not valid")
         pieces, _, _ = await load_pieces(session, trip.starts_on)
-        trip_day = TripDay(
-            date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
-        )
         try:
-            pool = day_pool(pieces, trip_day, slot)
+            pool = day_pool(pieces, trip_day(entry), slot)
         except ValueError:
             raise _unprocessable(f"{day} has no {slot} slot") from None
         if not any(s.piece.id == str(key) for s in pool):
@@ -564,11 +669,8 @@ async def pool_route(
     if slot not in SLOT_ORDER:
         raise _unprocessable("That is not a slot")
     pieces, _, _ = await load_pieces(session, trip.starts_on)
-    trip_day = TripDay(
-        date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
-    )
     try:
-        pool = day_pool(pieces, trip_day, slot)
+        pool = day_pool(pieces, trip_day(entry), slot)
     except ValueError:
         raise _unprocessable(f"{day} has no {slot} slot") from None
     found = await _garments(session, {s.piece.id for s in pool})
@@ -628,6 +730,7 @@ async def patch_trip(
         fields.ends_on if "ends_on" in given else trip.ends_on.isoformat(),
         fields.days if "days" in given else trip.days,
         fields.laundry_every if "laundry_every" in given else trip.laundry_every,
+        fields.pack_light if "pack_light" in given else trip_pack_light(trip),
     )
     for column, value in values.items():
         setattr(trip, column, value)

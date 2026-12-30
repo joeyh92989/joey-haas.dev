@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { useCanonicalKey } from '../lib/useCanonicalKey.js'
 import { ShelfTrail } from '../components/ShelfByline.jsx'
@@ -29,7 +29,14 @@ import { cx } from '../lib/cx.js'
 import { spine } from '../content/spine.js'
 import { SAVED_NOT_REFRESHED } from '../content/status.js'
 import { apiFetch } from '../lib/api.js'
-import { setMark } from '../lib/comicEdits.js'
+import {
+  earlierDates,
+  numberRuns,
+  restoreSeries,
+  setMark,
+  skipIssue,
+  undoDates,
+} from '../lib/comicEdits.js'
 import { issuePath, itemPath, volumePath } from '../lib/spinePaths.js'
 import { useLiveRead } from '../lib/useLiveRead.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
@@ -51,25 +58,110 @@ const SMALL_BUTTON = cx(
 )
 
 /**
+ * Puts a read-to-the-end back exactly: what the mark made owned goes back to
+ * missing, what it only made read goes back to owned, then the skips and the
+ * series' own fields return. Every step is safe to repeat, for a retry.
+ */
+async function undoReadToEnd(id, result) {
+  const owned = new Set(result.newly_owned ?? [])
+  const readOnly = (result.newly_read ?? []).filter((n) => !owned.has(n))
+  const dates = undoDates(result.cleared)
+  for (const [state, numbers] of [
+    ['missing', [...owned]],
+    ['owned', readOnly],
+  ]) {
+    for (const [from, to] of numberRuns(numbers)) {
+      await setMark(id, from, state, to > from ? to : undefined, dates)
+    }
+  }
+  for (const n of result.unskipped ?? []) await skipIssue(id, n)
+  if (result.previous) await restoreSeries(id, result.previous)
+}
+
+/** Whether a mark's answer moved anything an Undo would have to put back. */
+const changedSomething = (result) =>
+  Boolean(result.previous) ||
+  ['newly_read', 'newly_owned', 'unskipped', 'dated'].some(
+    (key) => result[key]?.length,
+  )
+
+/**
  * The owner's buttons: Read to the end (when the book has a linked range on
- * this title) and the way to edit, which opens the book's admin page.
+ * this title) and the way to edit, which opens the book's admin page. After a
+ * read to the end a status line offers Undo, and "Read earlier" when it saved
+ * a date.
  */
 function OwnerBox({ id, slug, range, read, onChanged }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // The mark route's answer to the last read to the end.
+  const [last, setLast] = useState(null)
+  const readRef = useRef(null)
+  const undoRef = useRef(null)
+  const refocus = useRef(null)
 
-  async function readToEnd() {
+  useEffect(() => {
+    if (!busy && refocus.current) {
+      refocus.current.current?.focus()
+      refocus.current = null
+    }
+  })
+
+  /**
+   * One write and the page read again, with the API's words on a refusal. The
+   * page is read after a failure too: some of the writes may have landed.
+   */
+  async function run(action) {
     setBusy(true)
     setError(null)
     try {
-      await setMark(id, range.from_number, 'read', range.to_number)
-      await onChanged()
+      try {
+        await action()
+      } finally {
+        await onChanged()
+      }
     } catch (failure) {
       setError(failure?.message || ISSUE.owner.failed)
     } finally {
       setBusy(false)
     }
   }
+
+  const readToEnd = () =>
+    run(async () => {
+      const result = await setMark(
+        id,
+        range.from_number,
+        'read',
+        range.to_number,
+      )
+      // A repeat press changes nothing: Undo still means the one that did.
+      setLast((previous) =>
+        changedSomething(result) ? result : (previous ?? result),
+      )
+    })
+
+  const undo = () =>
+    run(async () => {
+      await undoReadToEnd(id, last)
+      refocus.current = readRef
+      setLast(null)
+    })
+
+  const readEarlier = () =>
+    run(async () => {
+      await setMark(
+        id,
+        range.from_number,
+        'read',
+        range.to_number,
+        earlierDates(last.dated),
+      )
+      refocus.current = undoRef
+      setLast({ ...last, dated: [] })
+    })
+
+  const link = buttonVariants({ variant: 'link', size: 'bare' })
 
   return (
     <div className={cx('comic-issue-owner', OWNER_BOX)}>
@@ -81,6 +173,7 @@ function OwnerBox({ id, slug, range, read, onChanged }) {
           <button
             type="button"
             className={SMALL_BUTTON}
+            ref={readRef}
             disabled={busy || read}
             onClick={readToEnd}
           >
@@ -91,11 +184,43 @@ function OwnerBox({ id, slug, range, read, onChanged }) {
           {COPY.owner.edit}
         </Link>
       </div>
-      {error && (
-        <p className="admin-error" role="alert">
-          {error}
-        </p>
-      )}
+      <p
+        className="comic-issue-saved mt-2 mb-0 min-h-[1.4rem] text-[0.8125rem] text-muted-foreground"
+        role="status"
+      >
+        {error && (
+          <span className="admin-error" role="alert">
+            {error}{' '}
+          </span>
+        )}
+        {last && (
+          <>
+            {ISSUE.owner.marked.read}{' '}
+            <button
+              type="button"
+              ref={undoRef}
+              className={link}
+              disabled={busy}
+              onClick={undo}
+            >
+              {ISSUE.owner.undo}
+            </button>
+            {(last.dated?.length ?? 0) > 0 && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className={cx(link, 'ml-2')}
+                  disabled={busy}
+                  onClick={readEarlier}
+                >
+                  {ISSUE.owner.readEarlier}
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </p>
     </div>
   )
 }

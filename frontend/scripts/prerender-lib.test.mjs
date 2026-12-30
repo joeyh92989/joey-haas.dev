@@ -192,6 +192,7 @@ describe('publicRoutes', () => {
       '/shelf/how',
       '/shelf/comics',
       '/shelf/intake',
+      '/shelf/closet',
       '/shelf/lists',
       '/shelf/taste',
       '/shelf/watched',
@@ -230,6 +231,9 @@ describe('publicRoutes', () => {
     expect(routeAt(routes, '/shelf/intake').title).toBe(
       'Try the intake · My Shelf',
     )
+    expect(routeAt(routes, '/shelf/closet').title).toBe(
+      'Try the closet · My Shelf',
+    )
     expect(routeAt(routes, `/shelf/${ITEM.id}`).title).toBe(
       'Hades II · My Shelf',
     )
@@ -261,7 +265,7 @@ describe('publicRoutes', () => {
   it('leaves out items without an id', () => {
     const bare = publicRoutes({ items: [{ title: 'No id' }] })
     // One fewer while Kitchen is hidden (#1262).
-    expect(bare).toHaveLength(kitchen.enabled ? 19 : 18)
+    expect(bare).toHaveLength(kitchen.enabled ? 20 : 19)
   })
 })
 
@@ -683,7 +687,7 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route', () => {
     const xml = sitemap(publicRoutes({ items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(kitchen.enabled ? 19 : 18)
+    expect(xml.match(/<url>/g)).toHaveLength(kitchen.enabled ? 20 : 19)
     expect(xml.includes('/kitchen')).toBe(kitchen.enabled)
     expect(xml).toContain('<loc>https://joey-haas.dev/about</loc>')
   })
@@ -783,6 +787,102 @@ describe('year in review routes', () => {
     expect(years[0].description.startsWith('2 games finished in 2026')).toBe(
       true,
     )
+  })
+})
+
+describe('year in review routes with comics', () => {
+  const read = (read_on, over) => ({
+    kind: 'issues',
+    item_id: 'c1',
+    title: 'Lantern Ward',
+    numbers: [1],
+    read_on,
+    ...over,
+  })
+  const book = (read_on) => read(read_on, { kind: 'book', numbers: [] })
+  const yearRoutes = (input) =>
+    publicRoutes(input).filter((route) => route.path.includes('/year/'))
+  const finished = (id, finished_at) => ({ ...ITEM, id, finished_at })
+
+  it('adds a page per year with a finish or a read', () => {
+    const years = yearRoutes({
+      items: [finished('a', '2025-03-01')],
+      comics: { reads: [read('2026-02-01'), read('2024-02-01')] },
+    })
+    expect(years.map((route) => route.path)).toEqual([
+      '/shelf/year/2026',
+      '/shelf/year/2025',
+      '/shelf/year/2024',
+    ])
+  })
+
+  it('names only what the year has', () => {
+    const [both, comics, books, games] = yearRoutes({
+      items: [
+        finished('a', '2026-03-01'),
+        finished('b', '2026-04-01'),
+        finished('c', '2023-04-01'),
+      ],
+      comics: {
+        reads: [
+          read('2026-02-01', { numbers: [1, 2] }),
+          read('2025-02-01'),
+          book('2025-03-01'),
+          book('2024-03-01'),
+          book('2024-04-01'),
+        ],
+      },
+    }).map((route) => route.description)
+    expect(both).toBe(
+      '2 games finished and 2 comic issues read in 2026: the highlights, the months and every finish and read, from Joey Haas’s My Shelf.',
+    )
+    expect(comics).toBe(
+      '1 comic issue and 1 book read in 2025: the months and every read, from Joey Haas’s My Shelf.',
+    )
+    expect(books).toBe(
+      '2 books read in 2024: the months and every read, from Joey Haas’s My Shelf.',
+    )
+    expect(games).toBe(
+      '1 game finished in 2023: the highlights, the months, the genres and every finish, from Joey Haas’s My Shelf.',
+    )
+  })
+
+  it('lists issues and books beside games', () => {
+    const [year] = yearRoutes({
+      items: [finished('a', '2026-03-01')],
+      comics: { reads: [read('2026-02-01'), book('2026-05-01')] },
+    })
+    expect(year.description).toMatch(
+      /^1 game finished, 1 comic issue and 1 book read in 2026:/,
+    )
+  })
+
+  it('dates a year by its latest finish or read', () => {
+    const lastmod = (finishedAt, readOn) =>
+      yearRoutes({
+        items: [finished('a', finishedAt)],
+        comics: { reads: [read(readOn)] },
+      })[0].lastmod
+    expect(lastmod('2026-03-01', '2026-05-02')).toBe('2026-05-02')
+    expect(lastmod('2026-06-01', '2026-05-02')).toBe('2026-06-01')
+  })
+
+  it('adds no page for a year with no finish, issue or book', () => {
+    const years = yearRoutes({
+      items: [],
+      comics: { reads: [read('2026-02-01', { numbers: [] })] },
+    })
+    expect(years).toEqual([])
+  })
+
+  it('keeps the games years without a comics snapshot', () => {
+    for (const comics of [undefined, null, {}]) {
+      const years = yearRoutes({
+        items: [finished('a', '2026-03-01')],
+        comics,
+      })
+      expect(years.map((route) => route.path)).toEqual(['/shelf/year/2026'])
+    }
   })
 })
 
@@ -892,6 +992,16 @@ describe('render.yaml rewrites', () => {
     })
     expect(rules.findIndex((rule) => rule.source === '/shelf/intake')).toBe(
       rules.findIndex((rule) => rule.source === '/shelf/comics') + 1,
+    )
+  })
+
+  it('rewrites the closet sandbox ahead of the catch-all (#1299)', () => {
+    expect(rules).toContainEqual({
+      source: '/shelf/closet',
+      destination: '/shelf/closet/index.html',
+    })
+    expect(rules.findIndex((rule) => rule.source === '/shelf/closet')).toBe(
+      rules.findIndex((rule) => rule.source === '/shelf/intake') + 1,
     )
   })
 

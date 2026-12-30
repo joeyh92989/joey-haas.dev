@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.jsx'
 import AdminClosetTrip from './AdminClosetTrip.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
@@ -130,6 +131,24 @@ function renderAt(path = `/admin/closet/trips/${ID}`) {
   )
 }
 
+/** The real route table, with a way to move it to another trip. */
+function renderApp() {
+  let navigate
+  function Grab() {
+    navigate = useNavigate()
+    return null
+  }
+  render(
+    <MemoryRouter initialEntries={[`/admin/closet/trips/${ID}`]}>
+      <App />
+      <Grab />
+    </MemoryRouter>,
+  )
+  return (id) => act(() => navigate(`/admin/closet/trips/${id}`))
+}
+
+const text = (element) => element.textContent
+
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function showModal() {
     this.setAttribute('open', '')
@@ -153,6 +172,24 @@ describe('AdminClosetTrip', () => {
     )
     expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
     expect(screen.getByText(/Mar 1 to Mar 2, 2027/)).toBeInTheDocument()
+  })
+
+  // App.jsx keys the page by id and AdminLayout keys its boundary by path;
+  // either one remounts it, so this fails only if both go.
+  it('starts fresh on a new trip id through the app routes', async () => {
+    const NEXT = '22222222-2222-4222-8222-222222222222'
+    stub({
+      'GET /api/auth/me': () => json({ email: 'admin@example.com' }),
+      [`GET /trips/${ID}`]: () => json(trip()),
+      [`GET /trips/${NEXT}`]: () => new Promise(() => {}),
+    })
+    const go = renderApp()
+    const first = { level: 1, name: 'Test trip' }
+    await screen.findByRole('heading', first)
+    await go(NEXT)
+    expect(screen.queryByRole('heading', first)).toBeNull()
+    await go('not-a-uuid')
+    expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
   })
 
   it('has the Packing list tab by default, then Days', async () => {
@@ -193,6 +230,34 @@ describe('AdminClosetTrip', () => {
     renderAt()
     await screen.findByRole('tab', { name: copy.packingTab })
     expect(screen.queryByText(copy.staleNotice)).toBeNull()
+  })
+
+  const ALL_MISSED = [
+    { slot: 'mid', limit: 2 },
+    { slot: 'top', limit: 2 },
+    { slot: 'bottom', limit: 2 },
+  ]
+  const worn = /is worn (on )?more than/
+
+  it('says each missed limit, in order, with no cause', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip({ missed: ALL_MISSED })) })
+    renderAt()
+    await screen.findByRole('tab', { name: copy.packingTab })
+    expect(screen.getAllByText(worn).map(text)).toEqual([
+      'A mid layer is worn on more than 2 days.',
+      'A top is worn more than 2 times without a wash.',
+      'A bottom is worn on more than 2 days.',
+    ])
+  })
+
+  it.each([
+    ['empty', { missed: [] }],
+    ['absent', {}],
+  ])('says nothing when missed is %s', async (_, extra) => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip(extra)) })
+    renderAt()
+    await screen.findByRole('tab', { name: copy.packingTab })
+    expect(screen.queryByText(worn)).toBeNull()
   })
 
   it('an unplanned trip prompts to plan, with no tabs, and plans', async () => {
@@ -244,6 +309,83 @@ describe('AdminClosetTrip', () => {
     await userEvent.click(busy)
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
     await act(async () => pending[0](json(trip())))
+  })
+
+  describe('tab keyboard', () => {
+    async function open() {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      renderAt()
+      return {
+        packing: await screen.findByRole('tab', { name: copy.packingTab }),
+        days: screen.getByRole('tab', { name: copy.daysTab }),
+      }
+    }
+    const focused = (element) => waitFor(() => expect(element).toHaveFocus())
+
+    it('names the tab list', async () => {
+      await open()
+      expect(
+        screen.getByRole('tablist', { name: copy.tabsLabel }),
+      ).toBeInTheDocument()
+    })
+
+    it('draws each tab ring outside the tab, not inset', async () => {
+      const { packing, days } = await open()
+      for (const tab of [packing, days]) {
+        expect(tab).toHaveClass('focus-visible:outline-offset-2')
+        expect(tab).not.toHaveClass('focus-visible:outline-offset-[-2px]')
+      }
+    })
+
+    it('has only the selected tab in the Tab order', async () => {
+      const { packing, days } = await open()
+      expect(packing).toHaveAttribute('tabindex', '0')
+      expect(days).toHaveAttribute('tabindex', '-1')
+      await userEvent.click(days)
+      expect(days).toHaveAttribute('tabindex', '0')
+      expect(packing).toHaveAttribute('tabindex', '-1')
+    })
+
+    it('moves focus with the arrows, Home and End without selecting', async () => {
+      const { packing, days } = await open()
+      act(() => packing.focus())
+      for (const [key, to] of [
+        ['{ArrowRight}', days],
+        ['{ArrowLeft}', packing],
+        ['{End}', days],
+        ['{Home}', packing],
+        ['{End}', days],
+      ]) {
+        await userEvent.keyboard(key)
+        await focused(to)
+      }
+      expect(packing).toHaveAttribute('aria-selected', 'true')
+      expect(days).toHaveAttribute('aria-selected', 'false')
+    })
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('selects the focused tab with %s', async (_, key) => {
+      const { packing, days } = await open()
+      act(() => packing.focus())
+      await userEvent.keyboard('{ArrowRight}')
+      await focused(days)
+      await userEvent.keyboard(key)
+      expect(days).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByText('50 to 60 F')).toBeInTheDocument()
+    })
+
+    it('reaches the panel with Tab, with a focus ring and the same text size', async () => {
+      const { packing } = await open()
+      act(() => packing.focus())
+      await userEvent.tab()
+      const panel = screen.getByRole('tabpanel')
+      expect(panel).toHaveFocus()
+      expect(panel).toHaveAttribute('aria-labelledby', packing.id)
+      expect(panel).toHaveClass('focus-ring', 'text-[length:inherit]')
+      expect(panel).not.toHaveClass('text-sm')
+    })
   })
 
   it('ties each tab to the panel and the panel to its tab', async () => {
@@ -698,6 +840,86 @@ describe('AdminClosetTrip', () => {
       const second = within(screen.getAllByRole('listitem', { name: /Mar/ })[1])
       expect(second.getByText(copy.aPiece)).toBeInTheDocument()
       expect(second.getByText(copy.notInCloset)).toBeInTheDocument()
+    })
+  })
+
+  describe('warnings', () => {
+    async function openDays() {
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('tab', { name: copy.daysTab }),
+      )
+    }
+
+    /** Snow and rain on day one, cold shoes both days, cold outer on day two. */
+    function coldTrip() {
+      const t = trip()
+      const [one, two] = t.day_plans
+      t.day_plans = [
+        { ...one, wet: true, snow: true, cold: ['shoes'] },
+        { ...two, wet: false, snow: false, cold: ['outer', 'shoes'] },
+      ]
+      for (const plan of t.day_plans)
+        plan.outfit.push({
+          slot: 'outer',
+          id: 'g4',
+          name: 'Piece 4',
+          image: null,
+          primary_hex: null,
+          available: true,
+          swapped: false,
+        })
+      t.day_plans[1].outfit.push(one.outfit[1])
+      t.packing[0].items[0] = piece(1, { needs_washing: true })
+      return t
+    }
+    const cards = () => screen.getAllByRole('listitem', { name: /Mar/ })
+
+    it('says rain, snow and what is not warm enough on the day', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(coldTrip()) })
+      await openDays()
+      const [first, second] = cards().map((card) => within(card))
+      expect(first.getByText(copy.rain)).toBeInTheDocument()
+      expect(first.getByText(copy.snow)).toBeInTheDocument()
+      expect(second.queryByText(copy.rain)).toBeNull()
+      expect(second.queryByText(copy.snow)).toBeNull()
+      expect(first.getAllByText(copy.notWarm)).toHaveLength(1)
+      expect(second.getAllByText(copy.notWarm)).toHaveLength(2)
+      expect(
+        first.getByText('The shoes are not warm enough for 50 to 60 F.'),
+      ).toBeInTheDocument()
+      expect(
+        second.getByText(
+          'The outer layer and shoes are not warm enough for 40 to 55 F.',
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('tops the packing list with the days per cold slot and marks the wash', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(coldTrip()) })
+      renderAt()
+      expect(
+        await screen.findByText('The outer layer is not warm enough on Mar 2.'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('The shoes are not warm enough on Mar 1, Mar 2.'),
+      ).toBeInTheDocument()
+      const marks = screen.getAllByText(copy.needsWashing)
+      expect(marks).toHaveLength(1)
+      expect(marks[0].closest('label')).toHaveTextContent('Piece 1')
+      expect(screen.getByRole('checkbox', { name: /Piece 1/ })).toBeEnabled()
+    })
+
+    it('shows none of it for a reply without the new fields', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      renderAt()
+      await screen.findByRole('checkbox', { name: /Piece 1/ })
+      expect(screen.queryByText(/not warm enough/i)).toBeNull()
+      expect(screen.queryByText(copy.needsWashing)).toBeNull()
+      await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+      expect(screen.queryByText(/not warm enough/i)).toBeNull()
+      expect(screen.queryByText(copy.rain)).toBeNull()
+      expect(screen.queryByText(copy.snow)).toBeNull()
     })
   })
 

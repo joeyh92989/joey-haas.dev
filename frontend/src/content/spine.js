@@ -38,6 +38,12 @@ export const spine = {
       'A tour of My Shelf: intake, the physical catalog, Play next, Radar, Discover, and the nightly job, with each public result beside the signed-in tool that made it.',
     lede: 'Everything on My Shelf comes out of a pipeline I run for myself. Each stop pairs the public result with a drawing of the signed-in tool that made it and links to the code it runs.',
     tocLabel: 'Stops',
+    // The closet's sandbox page, after the last stop.
+    closet: {
+      text: 'The closet picks my outfit from the weather, the occasion and whether I’m biking. You can try its rules on an invented wardrobe.',
+      to: '/shelf/closet',
+      label: 'Try the closet',
+    },
     live: 'Live, from the public API',
     behind: 'Behind the sign-in',
     stopLabel: 'Stop',
@@ -765,6 +771,7 @@ export const spine = {
         openName: (series, n) => `Open ${series} #${n}`,
         marked: (series, n, state) => `${series} #${n} marked ${state}.`,
         undo: 'Undo',
+        readEarlier: 'Read earlier',
         failed: 'Could not save that. Try again.',
         /** Lower-case state words for the status line. */
         words: { read: 'read', owned: 'owned', missing: 'missing' },
@@ -964,13 +971,14 @@ export const spine = {
         skip: 'Skip · private',
         skipped: 'Skipped · private ✓',
         failed: 'Could not save that change. Try again.',
-        /** The status line under the buttons, and the word Undo. */
+        /** The status line under the buttons, and its two buttons. */
         marked: {
           missing: 'Marked missing.',
           owned: 'Marked owned.',
           read: 'Marked read.',
         },
         undo: 'Undo',
+        readEarlier: 'Read earlier',
         /** The server's words for a book held only in an edition. */
         inEdition: (label) => `In ${label}. Change that on the book’s page.`,
       },

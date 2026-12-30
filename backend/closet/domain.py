@@ -18,6 +18,7 @@ is left. When the model cannot answer, `template()` here is the plan.
   is none. Layers are chosen for the morning, the top for the afternoon,
   the bottom for the day's middle: Denver's swing is the reason to layer.
   Riding makes the morning `BIKE_CHILL` degrees colder.
+  `target_sources` gives the temperature behind each slot's target.
 - **Formality** per occasion is a range with a target (`OCCASION_FORMALITY`);
   an untagged formality passes the range, but untagged pieces (warmth or
   formality missing) are the last relaxation step (below).
@@ -30,10 +31,11 @@ is left. When the model cannot answer, `template()` here is the plan.
   `slot_pool` holds this for `candidates` and `slot_fallback` alike; its
   `min_pool` argument (default `MIN_POOL`) lets the capsule solver stop at one.
 - **The funnel.** `RULES` is one ordered table (turned down, laundry, held,
-  season, formality, tagged, bike, repeat) that `eligible`, `slot_pool` and `funnel`
-  all read. `funnel` returns, per slot, the pieces left after each rule, the
-  relaxed steps and the pool, so Today can say why a slot is short;
-  `funnel_out` is its stored shape. The footnote's `fit` is the sum of the
+  season, formality, tagged, bike, repeat) that `eligible`, `slot_pool`,
+  `funnel` and `failed_rules` all read. `funnel` returns, per slot, the pieces
+  left after each rule, the relaxed steps and the pool, so Today can say why a
+  slot is short; `funnel_out` is its stored shape. `failed_rules` names the
+  first rule each piece left out fails. The footnote's `fit` is the sum of the
   final pool sizes of the slots the owner did not fix.
 - **Distinct tops.** `template` gives each outfit a top of its own while the
   pool has one; a pool under `OUTFITS` shares (`top_pool`).
@@ -99,6 +101,12 @@ WEIGHTS = {
     "season": 2.0,
     "graphic": 4.0,
 }
+GRAPHIC_OCCASION = "office"  # where a graphic top costs WEIGHTS["graphic"]
+# (at least this many °F, warmth), warmest first; colder than all of them
+# asks `COLDEST_WARMTH`.
+WARMTH_BANDS = ((80, 1), (68, 2), (55, 3), (40, 4))
+COLDEST_WARMTH = 5
+UNDER_COAT_DEGREES = 10  # the mid's morning reads this much warmer under a coat
 LINEN_MIN_LOW_F = 50  # below this low, shorts and linen are out of the pool
 MIN_POOL = 3  # a slot with fewer eligible pieces relaxes a rule, one at a time
 # In the order tried; the plan body and the Today page use these names.
@@ -216,7 +224,7 @@ def read_sentence(read: WeatherRead, bike: bool, month: str = "") -> str:
     start, end = ("ride in", "ride home") if bike else ("morning", "afternoon")
     low, high = _feel(read.low), _feel(read.high)
     text = f"{low.capitalize()} {start}, {high} {end}"
-    if read.swing >= 15:
+    if read.swing >= 15 and layer_slots(read, bike):
         text += f" — layer for a {read.swing}° swing"
     if read.snow:
         text += "; snow in the forecast"
@@ -227,10 +235,10 @@ def read_sentence(read: WeatherRead, bike: bool, month: str = "") -> str:
 
 def warmth_for(temp_f: float) -> int:
     """The garment warmth (1 linen tee to 5 down parka) a temperature asks."""
-    for at_least, warmth in ((80, 1), (68, 2), (55, 3), (40, 4)):
+    for at_least, warmth in WARMTH_BANDS:
         if temp_f >= at_least:
             return warmth
-    return 5
+    return COLDEST_WARMTH
 
 
 def layer_slots(read: WeatherRead, bike: bool) -> tuple[str, ...]:
@@ -241,19 +249,24 @@ def layer_slots(read: WeatherRead, bike: bool) -> tuple[str, ...]:
     return ("mid",) if read.swing >= SWING_LAYER else ()
 
 
-def targets(read: WeatherRead, bike: bool) -> dict[str, int]:
-    """The warmth each slot should be."""
+def target_sources(read: WeatherRead, bike: bool) -> dict[str, float]:
+    """The temperature each slot's warmth target is read from."""
     morning = read.low - (BIKE_CHILL if bike else 0)
     layers = layer_slots(read, bike)
     return {
-        "outer": warmth_for(morning),
+        "outer": morning,
         # Under a coat the mid works less hard.
-        "mid": warmth_for(morning + (10 if "outer" in layers else 0)),
-        "top": warmth_for(read.high),
-        "bottom": warmth_for((read.low + read.high) / 2),
-        "shoes": warmth_for(morning),
-        "accessory": warmth_for(morning),
+        "mid": morning + (UNDER_COAT_DEGREES if "outer" in layers else 0),
+        "top": read.high,
+        "bottom": (read.low + read.high) / 2,
+        "shoes": morning,
+        "accessory": morning,
     }
+
+
+def targets(read: WeatherRead, bike: bool) -> dict[str, int]:
+    """The warmth each slot should be."""
+    return {slot: warmth_for(temp) for slot, temp in target_sources(read, bike).items()}
 
 
 # The morning low or afternoon high must move at least this far before a plan
@@ -391,13 +404,20 @@ def in_season(piece: Piece, month: int) -> bool:
     return not piece.seasons or month in piece.seasons
 
 
+def formality_band(occasion: str, widen: int = 0) -> tuple[int, int]:
+    """The occasion's lowest and highest formality, `widen` steps further
+    each side (clamped to the 1 to 5 scale)."""
+    low, high, _ = OCCASION_FORMALITY.get(occasion, (1, 5, 3))
+    return max(low - widen, 1), min(high + widen, 5)
+
+
 def fits_occasion(piece: Piece, occasion: str, widen: int = 0) -> bool:
     """Formality inside the occasion's band, `widen` steps further each
     side (clamped to the 1 to 5 scale)."""
     if piece.formality is None:
         return True
-    low, high, _ = OCCASION_FORMALITY.get(occasion, (1, 5, 3))
-    return max(low - widen, 1) <= piece.formality <= min(high + widen, 5)
+    low, high = formality_band(occasion, widen)
+    return low <= piece.formality <= high
 
 
 def is_tagged(piece: Piece) -> bool:
@@ -626,7 +646,11 @@ def score(piece: Piece, target: int, occasion: str, day: date, snow: bool) -> fl
     if not in_season(piece, day.month):
         total -= WEIGHTS["season"]
     # A graphic tee is allowed at the office but rarely worn there (#550).
-    if occasion == "office" and piece.category == "top" and piece.graphic is True:
+    if (
+        occasion == GRAPHIC_OCCASION
+        and piece.category == "top"
+        and piece.graphic is True
+    ):
         total -= WEIGHTS["graphic"]
     if snow and piece.category == "shoes" and "boot" in _words(piece):
         total += SNOW_BOOT_BONUS
@@ -795,16 +819,12 @@ def funnel(
                 pieces, slot, request, read, skip, held, lifted
             )
         )
-        low, high, _ = OCCASION_FORMALITY.get(request.occasion, (1, 5, 3))
+        low, high = formality_band(request.occasion, 1)
         relaxed = tuple(
             RelaxedStep(
                 step,
                 count,
-                **(
-                    {"low": max(low - 1, 1), "high": min(high + 1, 5)}
-                    if step == "formality"
-                    else {}
-                ),
+                **({"low": low, "high": high} if step == "formality" else {}),
             )
             for step, count in steps
         )
@@ -836,6 +856,42 @@ def funnel_out(found: dict[str, SlotFunnel]) -> dict[str, dict[str, Any]]:
         }
         for slot, f in found.items()
     }
+
+
+def failed_rules(
+    pieces: Sequence[Piece],
+    request: Request,
+    read: WeatherRead,
+    found: Candidates,
+) -> dict[str, dict[str, str]]:
+    """For each slot of `found` the owner's piece does not fill, each piece
+    left out of its pool and the key of the first `RULES` row it fails.
+    Lifted are `RELAX_STEPS` up to the last one in `found.relaxed`: a later
+    step was tried and added nothing, so its rule still stands. It takes no
+    `held` set, so pieces held by later pinned days that are in
+    `request.excluded` are reported as turned_down."""
+    fixed = found.fixed
+    out: dict[str, dict[str, str]] = {}
+    for slot in found.slots:
+        if fixed is not None and fixed.category == slot:
+            continue
+        steps = found.relaxed.get(slot)
+        lifted = frozenset(
+            RELAX_STEPS[: RELAX_STEPS.index(steps[-1]) + 1] if steps else ()
+        )
+        rules = [
+            (key, passes)
+            for key, applies, passes in RULES
+            if applies(slot, request, read, False)
+        ]
+        failed: dict[str, str] = {}
+        for piece in _in_slot(pieces, slot, fixed.id if fixed else None):
+            for key, passes in rules:
+                if not passes(piece, request, read, frozenset(), lifted):
+                    failed[piece.id] = key
+                    break
+        out[slot] = failed
+    return out
 
 
 def slot_fallback(

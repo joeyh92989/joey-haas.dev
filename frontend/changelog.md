@@ -4,6 +4,16 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-29
+
+- [/now](/now) now has a Comics section beside games, with what to read next and my four latest reads. A year in review page has a Comics tab beside Games, with issues read, books read, series, months and every read, and a year with only comic reads now has a page too. The Library Card gains a comics band with my three latest reads. I only have dates for reads since I started saving them, so earlier ones aren’t listed or counted.
+- Closet trips: I can mark rain or snow on each day. The trip page now says when the shoes or outer layer are not warm enough, and the packing list marks anything that needs washing.
+- [Try the closet](/shelf/closet): set the day and see the outfit my closet’s real rules pick from an invented wardrobe, and why other pieces were left out.
+
+## 2026-12-23
+
+- Closet trips: I now get a wider mix of tops, bottoms and mid layers across the days, and the trip page says when a piece has to be worn more often than that. A Pack light box on the trip form brings back the smallest bag.
+
 ## 2026-12-19
 
 - In the [3D shelf](/shelf/3d), sweeping the pointer along a row of cases no longer flickers between two neighbours: the name above the pointer follows the slot you are over, even while the case you pointed at is swung out across its neighbour.

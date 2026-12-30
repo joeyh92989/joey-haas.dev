@@ -51,6 +51,11 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |
+| 2026-12-29 | [Closet listing draft and sold price: spike findings (#1296)](2026-12-29-closet-listing-draft-spike-findings.md) | spike-findings | done | #1296 | #366 |
+| 2026-12-29 | [Public site stats name only listed referrer domains (#1321)](2026-12-29-public-referrer-names-plan.md) | plan | done | #1321, #1352 | #366 |
+| 2026-12-29 | [Skip a Neon rehearsal whose inputs have not changed (#1336)](2026-12-29-skip-unchanged-rehearsals-plan.md) | plan | done | #1336 | #366 |
+| 2026-12-23 | [Public site stats never name a private list or a hidden Kitchen page (#1280)](2026-12-23-site-stats-private-paths-plan.md) | plan | done | #1280 | #366 |
 | 2026-12-19 | [About photo test walks every JPEG marker up to SOS (#1272)](2026-12-19-jpeg-marker-walk-design.md) | plan | done | #1272 | #366 |
 | 2026-12-19 | [Check live Render routes against render.yaml (#1271)](2026-12-19-render-routes-diff-design.md) | plan | done | #1271 | #366 |
 | 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | done | #1200, #1201 | #366 |
@@ -102,6 +107,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet: plan row locks in the weather check and in `store()` (#1329, #1330)](2026-12-29-closet-plan-row-locks-plan.md) | plan | done | #1329, #1330 | #539 |
 | 2026-12-17 | [Closet picker: record forecast history and replay it against the re-plan threshold (#826)](2026-12-17-forecast-history-design.md) | plan | done | #826 | #539 |
 | 2026-12-14 | [Closet plan locks: swap and day overrides lock the plan row (#1026, #1027)](2026-12-14-closet-plan-locks-design.md) | design | done | #1026, #1027 | #539 |
 | 2026-12-14 | [Closet: Today, the queue drain and the weekly job spare a concurrent Wore this (#1123)](2026-12-14-closet-wore-race-design.md) | design | done | #1123 | #539 |
@@ -142,6 +148,8 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet trips: wet, snow, too-cold and laundry warnings](2026-12-29-trip-warnings-design.md) | design | done | #1291 | #814 |
+| 2026-12-23 | [Closet packing: outfit variety on trips (#1290, epic #814)](2026-12-23-trip-variety-plan.md) | plan | done | #1290 | #814 |
 | 2026-12-15 | [Closet packing: Trips page follow-ups (#1160, epic #814)](2026-12-15-closet-trips-followups-plan.md) | plan | done | #1160 | #814 |
 | 2026-12-15 | [Closet packing: Trips page (#847, epic #814)](2026-12-15-closet-trips-page-design.md) | plan | done | #847 | #814 |
 | 2026-12-14 | [Capsule cover uses strict pools, relaxes only an empty day (#1143, epic #814)](2026-12-14-capsule-strict-pools-design.md) | plan | done | #1143 | #814 |
@@ -152,6 +160,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-23 | [Closet cutouts: the job token's photo read, and the luma backfill (#1278, #1286)](2026-12-23-cutout-photo-and-luma-plan.md) | plan | done | #1278, #1286 | #816 |
 | 2026-12-23 | [Closet cutouts: keep JOB_TOKEN out of the pip install step (#1279)](2026-12-23-nightly-token-scope-plan.md) | plan | done | #1279 | #816 |
 | 2026-12-17 | [Spike card: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-card.md) | spike-card | done | #849 | #816 |
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
@@ -163,6 +172,8 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Spike card: queue and comics props in the 3D bedroom (#1295)](2026-12-29-room-props-spike-card.md) | spike-card | done | #1295 | #820 |
+| 2026-12-29 | [Spike findings: queue and comics props in the 3D bedroom (#1295)](2026-12-29-room-props-spike-findings.md) | spike-findings | done | #1295 | #820 |
 | 2026-12-18 | [3D bedroom: per-theme time-of-day presets (#1257)](2026-12-18-shelf3d-tod-per-theme-design.md) | plan | done | #1257 | #820 |
 | 2026-12-17 | [Spike findings: time-of-day light for the 3D bedroom (#853)](2026-12-17-shelf3d-time-of-day-spike-findings.md) | spike-findings | done | #853 | #820 |
 | 2026-12-14 | [3D bedroom: CRT Daily fallback and N64 filter](2026-12-14-crt-daily-n64-plan.md) | plan | done | #855 | #820 |
@@ -181,6 +192,9 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Watching: a link never puts a private title's data on a public item (#1318)](2026-12-29-private-rating-links-design.md) | plan | done | #1318 | #933 |
+| 2026-12-23 | [Watching: want-list links and empty title snapshots (#1277, #1283)](2026-12-23-watching-link-and-snapshot-plan.md) | plan | done | #1277, #1283 | #933 |
+| 2026-12-23 | [Watching: record movie discover and Apple TV, with the source's own query (#1284)](2026-12-23-watching-recorder-plan.md) | plan | done | #1284 | #933 |
 | 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |
 | 2026-12-18 | [Watching queue: follow-ups from #1070 and #1071 (#1255)](2026-12-18-watching-queue-followups-design.md) | design | done | #1255 | #933 |
 | 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
@@ -294,10 +308,28 @@
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
 | 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
+### Epic #1287
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-29 | [Comics on /now, the year page and the Library Card (#1303, #1304, #1305)](2026-12-29-cross-media-comics-pages-plan.md) | plan | done | #1303, #1304, #1305 | #1287 |
+| 2026-12-23 | [Save the date a comic is read (#1301)](2026-12-23-comic-read-dates-plan.md) | plan | done | #1301 | #1287 |
+| 2026-12-23 | [Publish dated comic reads (#1302)](2026-12-23-public-comic-reads-plan.md) | plan | done | #1302 | #1287 |
+
+### Epic #1289
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-29 | [Closet sandbox: links from the tour and Projects (#1300)](2026-12-29-closet-links-design.md) | design | done | #1300 | #1289 |
+| 2026-12-23 | [Closet sandbox: answers file from the real rules (#1298)](2026-12-23-closet-sandbox-answers-plan.md) | plan | done | #1298 | #1289 |
+| 2026-12-23 | [Closet sandbox: the page at /shelf/closet (#1299)](2026-12-23-closet-sandbox-page-plan.md) | plan | done | #1299 | #1289 |
+| 2026-12-23 | [Closet: the weather sentence says "layer" only when the rules add one (#1316)](2026-12-23-layer-sentence-plan.md) | plan | done | #1316 | #1289 |
+
 ### No epic
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-29 | [Closet trip page, profile tap target and closet e2e mocks (#1331 to #1335)](2026-12-29-closet-trip-and-mocks-design.md) | design | done | #1331, #1332, #1333, #1334, #1335 | - |
 | 2026-12-13 | [Gap finder counts one plan per day (#901)](2026-12-13-gap-finder-dedupe-design.md) | design | done | - | - |
 | 2026-12-13 | [Game Library Card fixes (#923, #924, #925)](2026-12-13-library-card-fixes-design.md) | design | done | - | - |
 | 2026-12-13 | [Non-feature backlog sweep: bugs, perf and hygiene](2026-12-13-nonfeature-sweep-design.md) | design | done | - | - |

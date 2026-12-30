@@ -107,8 +107,11 @@ schema-only branch has no `alembic_version` row), so only this PR's revisions
 run; that assumes production is at the base head, which the apply-then-merge
 order guarantees. A failed upgrade fails the PR.
 
-- The branch is replaced on every push and deleted by `.github/workflows/pr-closed.yml`
-  when the PR closes. It also expires after seven days. A schema-only branch is a
+- The branch is replaced on every rehearsal; a push that changes nothing the
+  rehearsal reads is skipped
+  ([When the Neon rehearsal is skipped](../../.github/workflows/README.md#when-the-neon-rehearsal-is-skipped)).
+  `.github/workflows/pr-closed.yml` deletes it when the PR closes, and it also
+  expires after seven days. A schema-only branch is a
   **root** branch (no parent), and a free Neon project allows three roots with
   `production` one of them, so at most **two** migration PRs can be open at once;
   a third's rehearsal fails at branch creation until one closes.
