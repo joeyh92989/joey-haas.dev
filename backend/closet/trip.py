@@ -8,6 +8,10 @@ pools allow. Pack light instead takes the fewest pieces. Shoes and outer layers
 are the fewest either way. A limit never leaves a day undressed; `missed_limits`
 names the ones a plan breaks.
 
+A snow day's shoes come from the boots when its pool holds one, and shoes and
+outer layers come from the warm enough pieces when there is one; `too_cold`
+names the slots where what is worn still falls short.
+
 Pure: it imports only the standard library and `closet`, reads no clock and
 writes nothing. Home history (last worn, wears, the hamper) never reaches it.
 """
@@ -32,6 +36,10 @@ DAY_LIMITS = {"mid": MID_DAY_LIMIT, "bottom": BOTTOM_DAY_LIMIT}
 ARRANGE_BUDGET = 4000
 # Tops each pass of the top search may try before it keeps the best it has.
 TOP_SEARCH_BUDGET = 1500
+# Warmth steps below a day's target at which a slot's piece is too cold.
+SHOE_COLD_STEPS = 2
+OUTER_COLD_STEPS = 1
+COLD_STEPS = {"shoes": SHOE_COLD_STEPS, "outer": OUTER_COLD_STEPS}
 # A wear past the limit outweighs any number of unsuitable ones.
 _OVER_COST = 1000
 
@@ -43,12 +51,15 @@ _Wears = dict[str, tuple[int, date]]
 
 @dataclass(frozen=True)
 class TripDay:
-    """One day of the trip: its occasion and the typed low and high (F)."""
+    """One day of the trip: its occasion, the typed low and high (F), and
+    whether it rains or snows."""
 
     day: date
     occasion: str
     low: int
     high: int
+    wet: bool = False
+    snow: bool = False
 
 
 @dataclass(frozen=True)
@@ -130,7 +141,7 @@ def _day_inputs(trip: TripDay) -> tuple[Request, WeatherRead]:
         trip.day, trip.occasion, bike=False, repeat_top_days=0, repeat_outfit_weeks=0
     )
     read = WeatherRead(
-        trip.low, trip.high, wet=False, snow=False, forecast=False, typed=True
+        trip.low, trip.high, wet=trip.wet, snow=trip.snow, forecast=False, typed=True
     )
     return request, read
 
@@ -145,7 +156,8 @@ def _slot_ranked(
 ) -> tuple[list[Scored], tuple[str, ...]]:
     """One slot's ranked pool and the steps relaxed to fill it. Cover slots
     use strict pools and relax only an empty one (#1143); tops keep
-    relax-to-MIN_POOL (one distinct piece per day)."""
+    relax-to-MIN_POOL (one distinct piece per day). Shoe and outer pools also
+    reach past a strict pool for a boot or a warm piece (`_reach`)."""
     pool, steps = closet.slot_pool(
         pieces,
         slot,
@@ -153,7 +165,92 @@ def _slot_ranked(
         read,
         min_pool=1 if slot in COVER_SLOTS else closet.MIN_POOL,
     )
+    if slot in COLD_STEPS:
+        pool, steps = _reach(pieces, slot, request, read, target, pool, steps)
     return rank_pool(pool, target, trip.occasion, trip.day, read.snow), steps
+
+
+def _short_of_warmth(slot: str, warmth: int, target: int) -> bool:
+    return target - warmth >= COLD_STEPS[slot]
+
+
+def _is_boot(piece: Piece) -> bool:
+    """ "boot" in the name or subtype, the test `closet.domain.score` uses."""
+    return "boot" in f"{piece.name} {piece.subtype or ''}".lower()
+
+
+def _warm_enough(slot: str, piece: Piece, target: int) -> bool:
+    return piece.warmth is not None and not _short_of_warmth(slot, piece.warmth, target)
+
+
+def _reach(
+    pieces: Sequence[Piece],
+    slot: str,
+    request: Request,
+    read: WeatherRead,
+    target: int,
+    pool: list[Piece],
+    steps: tuple[str, ...],
+) -> tuple[list[Piece], tuple[str, ...]]:
+    """A shoe or outer pool widened by the same relaxing, over only the pieces
+    it lacks: boots on a snow day with none, then warm enough pieces (boots,
+    when the day has them) when none of those is. A piece relaxing cannot
+    admit stays out."""
+    found = {p.id: p for p in pool}
+    used = set(steps)
+
+    def add(wanted: Sequence[Piece]) -> None:
+        more, lifted = closet.slot_pool(wanted, slot, request, read, min_pool=1)
+        found.update((p.id, p) for p in more)
+        used.update(lifted)
+
+    boots_only = False
+    if slot == "shoes" and read.snow:
+        if not any(_is_boot(p) for p in found.values()):
+            add([p for p in pieces if _is_boot(p)])
+        boots_only = any(_is_boot(p) for p in found.values())
+    held = [p for p in found.values() if not boots_only or _is_boot(p)]
+    if not any(_warm_enough(slot, p, target) for p in held):
+        add(
+            [
+                p
+                for p in pieces
+                if _warm_enough(slot, p, target) and (not boots_only or _is_boot(p))
+            ]
+        )
+    return list(found.values()), tuple(s for s in closet.RELAX_STEPS if s in used)
+
+
+def _fitting(slot: str, ranked: list[Scored], target: int, snow: bool) -> list[Scored]:
+    """The part of a shoe or outer pool the plan draws on, in the same order:
+    a snow day's boots when there is one, then the warm enough pieces when
+    there is one. Other slots, and a pool with neither, stay whole."""
+    if slot not in COLD_STEPS:
+        return ranked
+    if slot == "shoes" and snow:
+        ranked = [s for s in ranked if _is_boot(s.piece)] or ranked
+    warm = [s for s in ranked if _warm_enough(slot, s.piece, target)]
+    return warm or ranked
+
+
+def too_cold(day: TripDay, warmth: Mapping[str, int | None]) -> tuple[str, ...]:
+    """The slots, in `SLOT_ORDER`, where the piece worn is too cold for the
+    day. `warmth` maps a worn slot to its piece's warmth; a piece with none,
+    and a slot the day has no need of, never warns."""
+    _, read = _day_inputs(day)
+    slots = (*closet.layer_slots(read, False), *closet.CORE_SLOTS)
+    goal = closet.targets(read, False)
+    cold: list[str] = []
+    for slot in closet.SLOT_ORDER:
+        worn = warmth.get(slot)
+        if (
+            slot in COLD_STEPS
+            and slot in slots
+            and worn is not None
+            and _short_of_warmth(slot, worn, goal[slot])
+        ):
+            cold.append(slot)
+    return tuple(cold)
 
 
 def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
@@ -163,9 +260,8 @@ def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
     ranked: dict[str, list[Scored]] = {}
     relaxed: dict[str, tuple[str, ...]] = {}
     for slot in slots:
-        ranked[slot], steps = _slot_ranked(
-            pieces, slot, trip, request, read, goal[slot]
-        )
+        pool, steps = _slot_ranked(pieces, slot, trip, request, read, goal[slot])
+        ranked[slot] = _fitting(slot, pool, goal[slot], read.snow)
         if steps:
             relaxed[slot] = steps
     return _Day(
@@ -175,10 +271,11 @@ def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
 
 
 def day_pool(pieces: Sequence[Piece], trip: TripDay, slot: str) -> list[Scored]:
-    """The ranked pool `plan_trip` draws on for one day and slot: transient
+    """The ranked pool a swap may choose from for one day and slot: transient
     pieces dropped, home history wiped, strict for the cover slots and
-    relaxed as `plan_trip` does. Raises ValueError when the day has no such
-    slot. Pure and deterministic."""
+    relaxed and widened as `plan_trip` does, but not narrowed to boots or warm
+    pieces.
+    Raises ValueError when the day has no such slot. Pure and deterministic."""
     neutral = [_neutral(p) for p in pieces if not p.transient]
     request, read = _day_inputs(trip)
     slots, _ = closet.day_slots(request, read, neutral)
@@ -696,7 +793,11 @@ def plan_trip(
     not in the hamper) and transient ones dropped; days are taken in date
     order. Each day's pools are strict for the cover slots, relaxed one step
     at a time only when a slot's strict pool is empty, and only until it holds
-    a piece (`DayPlan.relaxed`); tops relax to `closet.domain.MIN_POOL`.
+    a piece (`DayPlan.relaxed`); tops relax to `closet.domain.MIN_POOL`. Shoe
+    and outer pools with no warm enough piece (or, on a snow day, no boot) are
+    widened the same way for one. A
+    snow day's shoe pool is then narrowed to boots, and shoe and outer pools to
+    warm enough pieces, each only when the pool holds one.
 
     Shoes and outer layers are chosen by greedy set cover and may repeat every
     day. Mids and bottoms are matched to days within their day limits, then

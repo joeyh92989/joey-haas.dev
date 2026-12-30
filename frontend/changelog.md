@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-29
 
+- Closet trips: I can mark rain or snow on each day. The trip page now says when the shoes or outer layer are not warm enough, and the packing list marks anything that needs washing.
 - [Try the closet](/shelf/closet): set the day and see the outfit my closet’s real rules pick from an invented wardrobe, and why other pieces were left out.
 
 ## 2026-12-23

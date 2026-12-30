@@ -57,7 +57,8 @@ async def test_create_with_and_without_pack_light(
         listed = (await client.get(URL)).json()[0]
     assert made["pack_light"] is expected and listed["pack_light"] is expected
     assert made["missed"] == []
-    assert made["days"] == days_for(DAY, 3)  # the stored flag is not a day field
+    # The stored Pack light flag is not a day field; the weather flags always read.
+    assert made["days"] == days_for(DAY, 3, wet=False, snow=False)
     row = await row_of(sessionmaker_for_test, made["id"])
     assert stored_flags(row) == [True if expected else None] * 3
     if not expected:

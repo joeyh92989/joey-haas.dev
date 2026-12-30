@@ -843,6 +843,86 @@ describe('AdminClosetTrip', () => {
     })
   })
 
+  describe('warnings', () => {
+    async function openDays() {
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('tab', { name: copy.daysTab }),
+      )
+    }
+
+    /** Snow and rain on day one, cold shoes both days, cold outer on day two. */
+    function coldTrip() {
+      const t = trip()
+      const [one, two] = t.day_plans
+      t.day_plans = [
+        { ...one, wet: true, snow: true, cold: ['shoes'] },
+        { ...two, wet: false, snow: false, cold: ['outer', 'shoes'] },
+      ]
+      for (const plan of t.day_plans)
+        plan.outfit.push({
+          slot: 'outer',
+          id: 'g4',
+          name: 'Piece 4',
+          image: null,
+          primary_hex: null,
+          available: true,
+          swapped: false,
+        })
+      t.day_plans[1].outfit.push(one.outfit[1])
+      t.packing[0].items[0] = piece(1, { needs_washing: true })
+      return t
+    }
+    const cards = () => screen.getAllByRole('listitem', { name: /Mar/ })
+
+    it('says rain, snow and what is not warm enough on the day', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(coldTrip()) })
+      await openDays()
+      const [first, second] = cards().map((card) => within(card))
+      expect(first.getByText(copy.rain)).toBeInTheDocument()
+      expect(first.getByText(copy.snow)).toBeInTheDocument()
+      expect(second.queryByText(copy.rain)).toBeNull()
+      expect(second.queryByText(copy.snow)).toBeNull()
+      expect(first.getAllByText(copy.notWarm)).toHaveLength(1)
+      expect(second.getAllByText(copy.notWarm)).toHaveLength(2)
+      expect(
+        first.getByText('The shoes are not warm enough for 50 to 60 F.'),
+      ).toBeInTheDocument()
+      expect(
+        second.getByText(
+          'The outer layer and shoes are not warm enough for 40 to 55 F.',
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('tops the packing list with the days per cold slot and marks the wash', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(coldTrip()) })
+      renderAt()
+      expect(
+        await screen.findByText('The outer layer is not warm enough on Mar 2.'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('The shoes are not warm enough on Mar 1, Mar 2.'),
+      ).toBeInTheDocument()
+      const marks = screen.getAllByText(copy.needsWashing)
+      expect(marks).toHaveLength(1)
+      expect(marks[0].closest('label')).toHaveTextContent('Piece 1')
+      expect(screen.getByRole('checkbox', { name: /Piece 1/ })).toBeEnabled()
+    })
+
+    it('shows none of it for a reply without the new fields', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      renderAt()
+      await screen.findByRole('checkbox', { name: /Piece 1/ })
+      expect(screen.queryByText(/not warm enough/i)).toBeNull()
+      expect(screen.queryByText(copy.needsWashing)).toBeNull()
+      await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+      expect(screen.queryByText(/not warm enough/i)).toBeNull()
+      expect(screen.queryByText(copy.rain)).toBeNull()
+      expect(screen.queryByText(copy.snow)).toBeNull()
+    })
+  })
+
   describe('swap sheet', () => {
     const POOL = [
       {
