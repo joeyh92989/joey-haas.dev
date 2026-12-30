@@ -563,6 +563,42 @@ export const adminCopy = {
     undo: 'Undo',
     unpackAll: 'Unpack all',
   },
+  // The Draft listing sheet (#1341), from Review and a listed piece's page.
+  closetListing: {
+    heading: 'Draft listing',
+    open: 'Draft listing',
+    close: 'Close',
+    title: 'Title',
+    description: 'Description',
+    price: 'Price',
+    edit: 'Edit',
+    editPart: (part) => `Edit ${part.toLowerCase()}`,
+    done: 'Done',
+    priceRate: (percent, source) =>
+      `${percent}% of ${source === 'paid' ? 'what you paid' : 'the store price'}`,
+    priceFrom: (source) =>
+      `From ${source === 'paid' ? 'what you paid' : 'the store price'}`,
+    addPaid: 'Add what you paid',
+    check: 'Check before you post',
+    noName: 'No name: add one to get a title',
+    missing: {
+      brand: 'No brand',
+      color: 'No color',
+      size: 'No size',
+      material: 'No material',
+      notes: 'No notes: look it over',
+    },
+    sizesFailed: 'Your sizes couldn’t be read',
+    loadingSizes: 'Loading your sizes…',
+    ownNote: 'Condition is your own note: read it first',
+    copyGroup: 'Copy',
+    copy: (part) => `Copy ${part.toLowerCase()}`,
+    copiedName: (part) => `Copy ${part.toLowerCase()}, copied`,
+    copied: (part) => `${part} copied.`,
+    next: (part) => `Next: ${part.toLowerCase()}.`,
+    allCopied: 'All copied.',
+    refused: 'Couldn’t copy. Select the text instead.',
+  },
   // The laundry: Needs wash on a piece, Did laundry on the Closet (#831).
   closetLaundry: {
     needsWash: 'Needs wash',
