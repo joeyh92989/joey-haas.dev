@@ -126,7 +126,7 @@ export default function ClosetTripPacking({ packing, dayPlans = [], onTick }) {
   return (
     <div className="grid gap-4">
       {cold.length > 0 && (
-        <ul className="m-0 grid list-none gap-[0.35rem] p-0">
+        <ul className="m-0 grid list-none gap-1 p-0">
           {cold.map((line) => (
             <li key={line} className={WEEK_NOTE_ITEM}>
               {line}

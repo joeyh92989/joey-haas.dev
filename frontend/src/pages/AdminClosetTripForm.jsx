@@ -191,11 +191,11 @@ function DayRow({ entry, first, onChange }) {
           <span id={`${at}-weather`} className={LABEL}>
             {copy.dayFields.weather}
           </span>
-          <div className="flex min-h-10 items-center gap-5 max-[700px]:min-h-11">
+          <div className="flex items-center gap-5">
             {['wet', 'snow'].map((key) => (
               <label
                 key={key}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[0.875rem] max-[700px]:min-h-11"
+                className="tap-phone inline-flex min-h-10 cursor-pointer items-center gap-2 text-[0.875rem]"
               >
                 <input
                   type="checkbox"
