@@ -89,6 +89,9 @@ of real output.
 | Largest part's share of the foreground | 0.965 to 1.0 | under 0.85 |
 | Touches the image border | 4 of 20 | not a gate: tight crops touch it |
 
+Note 2026-12-30 (#1281): for `shoes` the largest-part check now counts the two largest parts
+together against the same 0.85, so a separated pair passes. Other categories are unchanged.
+
 ## Recommendation
 
 1. **Model: `u2net`** if Joey sees no edge-quality gap that matters: Apache-2.0, 0.7 s and

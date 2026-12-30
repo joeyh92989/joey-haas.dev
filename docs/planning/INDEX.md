@@ -160,6 +160,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-30 | [Closet cutouts: let a separated pair of shoes pass the quality gate (#1281)](2026-12-30-shoe-pair-cutouts-plan.md) | plan | done | #1281 | #816 |
 | 2026-12-23 | [Closet cutouts: the job token's photo read, and the luma backfill (#1278, #1286)](2026-12-23-cutout-photo-and-luma-plan.md) | plan | done | #1278, #1286 | #816 |
 | 2026-12-23 | [Closet cutouts: keep JOB_TOKEN out of the pip install step (#1279)](2026-12-23-nightly-token-scope-plan.md) | plan | done | #1279 | #816 |
 | 2026-12-17 | [Spike card: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-card.md) | spike-card | done | #849 | #816 |

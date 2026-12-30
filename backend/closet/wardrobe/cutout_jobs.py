@@ -102,6 +102,7 @@ async def pending(
                 func.md5(GarmentImage.webp),
                 GarmentImage.width,
                 GarmentImage.height,
+                Garment.category,
             )
             .join(Garment, Garment.id == GarmentImage.garment_id)
             .where(*_eligible())
@@ -114,8 +115,14 @@ async def pending(
     )
     return {
         "garments": [
-            {"garment_id": gid, "photo": digest, "width": w, "height": h}
-            for gid, digest, w, h in rows
+            {
+                "garment_id": gid,
+                "photo": digest,
+                "width": w,
+                "height": h,
+                "category": category,
+            }
+            for gid, digest, w, h, category in rows
         ],
         "remaining": max((total or 0) - len(rows), 0),
     }

@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-30
+
+- Closet: a photo of a pair of shoes can now get its background removed when the two shoes sit apart. Photos already turned down stay as they are until replaced.
+
 ## 2026-12-29
 
 - [/now](/now) now has a Comics section beside games, with what to read next and my four latest reads. A year in review page has a Comics tab beside Games, with issues read, books read, series, months and every read, and a year with only comic reads now has a page too. The Library Card gains a comics band with my three latest reads. I only have dates for reads since I started saving them, so earlier ones aren’t listed or counted.

@@ -95,6 +95,48 @@ def test_largest_part_at_eighty_five_percent_passes():
     assert cutouts.gate(alpha_image(200, 200, rects)) is None
 
 
+def test_the_largest_part_boundary_is_exact_without_a_category():
+    second = (0, 100, 100, 115)  # 1500 px
+    # 8500 / 10000 = 85% exactly; one row less is 8400 / 9900.
+    assert cutouts.gate(alpha_image(200, 200, [(0, 0, 100, 85), second])) is None
+    reason = cutouts.gate(alpha_image(200, 200, [(0, 0, 100, 84), second]))
+    assert reason is not None and "largest part holds" in reason
+
+
+PAIR = [(0, 0, 85, 50), (100, 0, 185, 50)]  # two parts of 4250 px
+
+
+def test_a_separated_pair_of_shoes_passes():
+    assert cutouts.gate(alpha_image(200, 200, PAIR), "shoes") is None
+
+
+@pytest.mark.parametrize("category", [None, "top"])
+def test_the_same_two_parts_are_rejected_for_anything_but_shoes(category):
+    reason = cutouts.gate(alpha_image(200, 200, PAIR), category)
+    assert reason is not None and "largest part holds only 50%" in reason
+
+
+def test_the_two_largest_parts_boundary_is_exact_for_shoes():
+    third = (0, 100, 100, 115)  # 1500 px
+    # 8500 / 10000 = 85% exactly; one row off a shoe is 8415 / 9915.
+    assert cutouts.gate(alpha_image(200, 200, [*PAIR, third]), "shoes") is None
+    short = [PAIR[0], (100, 0, 185, 49), third]
+    reason = cutouts.gate(alpha_image(200, 200, short), "shoes")
+    assert reason is not None and "largest part holds" in reason
+
+
+def test_a_rejection_does_not_say_whether_the_garment_is_shoes():
+    # The log is public: the same mask must read the same for every category.
+    mask = alpha_image(200, 200, [*PAIR, (0, 100, 100, 135)])  # 3500 px
+    reason = cutouts.gate(mask, "shoes")
+    assert reason is not None
+    assert reason == cutouts.gate(mask, None)
+
+
+def test_a_single_part_passes_for_shoes():
+    assert cutouts.gate(alpha_image(200, 200, [(50, 50, 150, 150)]), "shoes") is None
+
+
 def test_alpha_above_half_counts_as_foreground():
     image = Image.new("L", (200, 200), 100)  # 39%: background
     image.paste(200, (50, 50, 150, 150))  # 78%: foreground
@@ -191,6 +233,10 @@ def tiny_cutter(_data):
     return rgba(200, 200, [(90, 90, 110, 110)])
 
 
+def pair_cutter(_data):
+    return rgba(200, 200, PAIR)
+
+
 def raising_cutter(_data):
     raise ValueError("rembg blew up")
 
@@ -221,6 +267,22 @@ async def test_a_gate_failure_is_posted_rejected_with_the_cutout_body():
     assert cut.format == "WEBP" and "A" in cut.getbands()
     assert cut.size == (200, 200)
     assert b'"rejected":1' in api.summary_text()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        ({"category": "shoes"}, "ready"),
+        ({"category": "top"}, "rejected"),
+        ({"category": None}, "rejected"),
+        ({}, "rejected"),  # an API that does not send the category yet
+    ],
+)
+async def test_the_loop_passes_the_category_to_the_gate(extra, expected):
+    api = FakeApi([{**garment(7), **extra}])
+    assert await run(api, pair_cutter) == 0
+    assert [p[2] for p in api.posts] == [expected]
 
 
 @pytest.mark.asyncio

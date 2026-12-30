@@ -10,7 +10,8 @@ D1). The API only lists the work and stores the result: GET
 /api/closet/jobs/cutouts/pending, GET .../{id}/photo, POST .../{id} and POST
 .../summary (docs/planning/2026-12-17-cutout-nightly-job-design.md).
 
-Each cutout passes a quality gate (D3) before it is posted. A photo that
+Each cutout passes a quality gate (D3) before it is posted; for shoes the
+largest-share rule counts the two largest parts together (#1281). A photo that
 fails the gate is posted `rejected` WITH its encoded WebP, so the garment page
 can preview it before Joey turns it on anyway (#1253). A photo that cannot be
 decoded is posted `rejected` with no bytes, so it does not take a slot every
@@ -112,9 +113,10 @@ def part_sizes(mask: bytearray, width: int, height: int) -> list[int]:
     return sorted(sizes, reverse=True)
 
 
-def gate(alpha: Image.Image) -> str | None:
+def gate(alpha: Image.Image, category: str | None = None) -> str | None:
     """Why the cutout is rejected, or None when it passes. Touching the
-    frame's border is not a gate."""
+    frame's border is not a gate. For `shoes` the two largest parts count
+    together against MIN_LARGEST_SHARE, since a pair is two separate parts."""
     small = downsample(alpha)
     width, height = small.size
     mask = bytearray(1 if value > FOREGROUND_ALPHA else 0 for value in small.tobytes())
@@ -129,8 +131,10 @@ def gate(alpha: Image.Image) -> str | None:
     parts = [size for size in sizes if size > PART_FRACTION * frame]
     if len(parts) > MAX_PARTS:
         return f"too many parts ({len(parts)} over {PART_FRACTION:.1%} of the frame)"
-    largest = sizes[0] / foreground
-    if largest < MIN_LARGEST_SHARE:
+    main = sum(sizes[: 2 if category == "shoes" else 1])
+    if main / foreground < MIN_LARGEST_SHARE:
+        # The log is public: the same words and number for every category.
+        largest = sizes[0] / foreground
         return f"largest part holds only {largest:.0%} of the foreground"
     return None
 
@@ -239,7 +243,8 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> bool:
     body, result = b"", "rejected"
     try:
         image = await asyncio.to_thread(cutter, response.content)
-        reason = gate(image.getchannel("A"))
+        # .get: the script and the API deploy separately.
+        reason = gate(image.getchannel("A"), item.get("category"))
         if reason is None:
             body, result = encode_webp(image, size), "ready"
         else:

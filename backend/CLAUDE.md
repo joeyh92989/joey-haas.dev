@@ -1545,7 +1545,8 @@ only while its item is public, and a comic part, year or month page only when th
   `tests/test_job_token.py` is the point of it: it pins the whitelist
   exactly, so a new route cannot become reachable by the token unnoticed.
 - **Cutout job routes (#851):** `GET /api/closet/jobs/cutouts/pending?limit=` (1-100, oldest first, each with the
-  photo's md5), `GET .../{garment_id}/photo` (served only while `cutout_state` is `none`, else 409; `Cache-Control: no-store`), `POST .../{garment_id}?photo=<md5>&result=ready|rejected` (raw WebP body
+  photo's md5 and the garment's `category`, null when untagged; the script's quality gate counts the two largest parts
+  together for `shoes` only, the largest alone otherwise, #1281), `GET .../{garment_id}/photo` (served only while `cutout_state` is `none`, else 409; `Cache-Control: no-store`), `POST .../{garment_id}?photo=<md5>&result=ready|rejected` (raw WebP body
   for `ready`: WebP, alpha, the photo's size, at most 2 MB; 409 for a changed photo or a state not `none`, 422 for a bad
   body) and `POST .../summary` (stored at `closet_settings["cutout.last_run"]`, one of `STATUS_KEYS`, so it shows in
   `GET /api/closet/status`). All four are in `JOB_ROUTES`; the code is `closet/wardrobe/cutout_jobs.py` and the runner
