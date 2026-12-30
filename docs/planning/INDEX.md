@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-30 | [Closet: draft a listing for a listed garment (#1341)](2026-12-30-listing-draft-design.md) | design | planned | #1341 | #366 |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
@@ -52,6 +51,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-30 | [Closet: draft a listing for a listed garment (#1341)](2026-12-30-listing-draft-design.md) | design | done | #1341 | #366 |
 | 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |
 | 2026-12-29 | [Closet listing draft and sold price: spike findings (#1296)](2026-12-29-closet-listing-draft-spike-findings.md) | spike-findings | done | #1296 | #366 |
 | 2026-12-29 | [Public site stats name only listed referrer domains (#1321)](2026-12-29-public-referrer-names-plan.md) | plan | done | #1321, #1352 | #366 |

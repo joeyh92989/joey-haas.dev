@@ -1,7 +1,8 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1341
+pr: 1359
 epic: 366
 kind: feature
 mode: gated
@@ -132,12 +133,12 @@ Sonnet for each, tests first.
 Files: `frontend/src/lib/listing.js`, `listing.test.js`, `components/SellChecklistSheet.jsx` and its
 test.
 
-- [ ] Title and description follow the spike's section 2, including the invented Northfold example,
+- [x] Title and description follow the spike's section 2, including the invented Northfold example,
       word for word.
-- [ ] Brand or colour is left out of the title when the name already contains it, ignoring case.
-- [ ] The category value never appears in the text.
-- [ ] The price table above passes row by row.
-- [ ] A test pins the Sell checklist's full output, written against the old code before the change.
+- [x] Brand or colour is left out of the title when the name already contains it, ignoring case.
+- [x] The category value never appears in the text.
+- [x] The price table above passes row by row.
+- [x] A test pins the Sell checklist's full output, written against the old code before the change.
 
 ### 2. Sizes on the review response
 
@@ -145,8 +146,8 @@ Files: `backend/closet/schemas.py`, `backend/closet/review_routes.py`,
 `backend/tests/test_closet_review.py`, `backend/tests/test_closet_response_models.py`,
 `frontend/e2e/closet-mocks.js`.
 
-- [ ] `sizes` carries the profile's sizes, and `{}` when there are none.
-- [ ] The response keys test includes it.
+- [x] `sizes` carries the profile's sizes, and `{}` when there are none.
+- [x] The response keys test includes it.
 
 ### 3. The panel and its two entries
 
@@ -156,15 +157,15 @@ Depends on 1 and 2. Files: `components/ListingDraftSheet.jsx` and its test,
 `frontend/e2e/admin-closet.spec.js`, `frontend/changelog.md`, `docs/design-system.md`,
 `frontend/CLAUDE.md`.
 
-- [ ] Draft listing opens from each listed row, and from a garment's page only while it is `listed`.
-- [ ] Every state in the table above has a test, and so does a refused clipboard.
-- [ ] A test covers copy order, ticks, and an edit clearing its tick.
-- [ ] Copied text equals what is shown, after an edit too. Copy price copies the number alone.
-- [ ] `#price-paid` focuses the field, from Review and on the garment page.
-- [ ] The admin browser test opens the sheet at each review width in both themes with no sideways
+- [x] Draft listing opens from each listed row, and from a garment's page only while it is `listed`.
+- [x] Every state in the table above has a test, and so does a refused clipboard.
+- [x] A test covers copy order, ticks, and an edit clearing its tick.
+- [x] Copied text equals what is shown, after an edit too. Copy price copies the number alone.
+- [x] `#price-paid` focuses the field, from Review and on the garment page.
+- [x] The admin browser test opens the sheet at each review width in both themes with no sideways
       scroll and no axe violation, and reads the clipboard once.
-- [ ] Matches `c-listing-preview.html` at 400px and 1280px, apart from call 1.
-- [ ] Changelog entry added.
+- [x] Matches `c-listing-preview.html` at 400px and 1280px, apart from call 1.
+- [x] Changelog entry added.
 
 ## Ship notes
 
