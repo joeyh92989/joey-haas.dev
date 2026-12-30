@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-30 | [Closet cutouts: let a separated pair of shoes pass the quality gate (#1281)](2026-12-30-shoe-pair-cutouts-plan.md) | plan | active | #1281 | #816 |
 | 2026-12-23 | [Public closet sandbox (epic #1289, spike #1294)](2026-12-23-closet-sandbox-design.md) | design | planned | #1294 | #1289 |
 | 2026-12-23 | [Cross-media Now and Year in Review (epic #1287, spike #1292)](2026-12-23-cross-media-design.md) | design | planned | #1292 | #1287 |
 | 2026-12-23 | [Shelfle Watched mode (epic #1288, spike #1293)](2026-12-23-shelfle-watched-design.md) | design | planned | #1293 | #1288 |
@@ -161,6 +160,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-30 | [Closet cutouts: let a separated pair of shoes pass the quality gate (#1281)](2026-12-30-shoe-pair-cutouts-plan.md) | plan | done | #1281 | #816 |
 | 2026-12-23 | [Closet cutouts: the job token's photo read, and the luma backfill (#1278, #1286)](2026-12-23-cutout-photo-and-luma-plan.md) | plan | done | #1278, #1286 | #816 |
 | 2026-12-17 | [Spike card: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-card.md) | spike-card | done | #849 | #816 |
 | 2026-12-17 | [Spike findings: closet cutouts, benchmark models on real photos (#849)](2026-12-17-closet-cutouts-benchmark-spike-findings.md) | spike-findings | done | #849 | #816 |
