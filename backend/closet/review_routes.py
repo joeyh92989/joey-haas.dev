@@ -3,8 +3,9 @@
 - **`GET /review`** is the whole page: the deck (`closet.domain.deck` over every
   garment, with the latest opinion batch attached to flagged pieces only),
   the four tiles, the season-turn banner, the packed garments due back,
-  the listed garments awaiting Mark sold, and the next turn for the empty
-  state. Nothing is stored about the deck itself; it is recomputed.
+  the listed garments awaiting Mark sold, the next turn for the empty state,
+  and the profile's sizes (a listing draft falls back to them). Nothing is
+  stored about the deck itself; it is recomputed.
 - **The season turn** in force is the latest turn date on or before today
   (`closet.domain.current_turn`, from the profile). It is *open* until its banner
   is dismissed (`review.dismissed` in `closet_settings`, the turn's date):
@@ -374,6 +375,7 @@ async def review(
         ],
         "due_back": [out(h.id) for h in due],
         "listed": [out(h.id) for h in held if h.status == "listed"],
+        "sizes": sizes,
         "opinion_batch_on": batch.get("batch_on"),
     }
 

@@ -184,6 +184,7 @@ async def test_review_lists_the_deck_tiles_and_banner(sessionmaker_for_test):
         "gone_this_year": 0,
     }
     assert body["next_turn"] == "late April"
+    assert body["sizes"] == {}
 
 
 async def test_dismissing_the_turn_closes_its_banner_and_flags(sessionmaker_for_test):
@@ -651,6 +652,8 @@ async def test_a_deck_card_carries_the_garments_own_size_before_the_profiles(
         body = (await client.get("/api/closet/review")).json()
     sizes = {c["garment"]["name"]: c["size"] for c in body["deck"]}
     assert sizes == {"never worn": "M", "linen shirt": "Large", "shorts": "32"}
+    # #1341: a listing draft reads the profile's sizes for the pieces off the deck
+    assert body["sizes"] == {"top": "M", "bottom": "32"}
 
 
 async def test_the_review_reads_the_kept_decisions_once(sessionmaker_for_test):
