@@ -36,6 +36,8 @@ Out: tiles and boards (#852), the owner switch (#850, shipped), a Render depende
   more than 4 connected parts each exceed 0.5% of the frame, or when the largest part is under 85% of the foreground.
   Touching the border is not a gate. Pure Pillow on a downsampled alpha (long edge 200), so the logic is unit-tested in
   the backend suite without rembg or numpy.
+  Note 2026-12-30 (#1281): for `shoes` the two largest parts are counted together against the 85%; the pending list
+  carries each garment's `category` for it.
 - **Cap:** 25 a night (env `CUTOUT_CAP`, workflow_dispatch input `cutout_cap`), oldest garments first, so the first
   nights drain the closet.
 - **Rejected stays rejected:** a gate failure or a rembg exception on a photo sets `cutout_state = rejected` (no bytes),

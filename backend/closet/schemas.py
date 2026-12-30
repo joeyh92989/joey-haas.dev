@@ -269,6 +269,7 @@ class CutoutPendingItem(BaseModel):
     photo: str
     width: int
     height: int
+    category: GarmentCategory | None = None
 
 
 class CutoutSummary(BaseModel):

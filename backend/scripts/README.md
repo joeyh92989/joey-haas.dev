@@ -547,7 +547,8 @@ instance has 512 MB, so the model runs on the runner (design D1,
 work and stores the result.
 
 **Loop:** `GET /api/closet/jobs/cutouts/pending?limit=<cap>` (oldest garment
-first), then for each: fetch the photo, cut it out, gate it, and
+first; each garment carries its `category`, null when untagged), then for
+each: fetch the photo, cut it out, gate it, and
 `POST /api/closet/jobs/cutouts/{id}?photo=<md5>&result=ready|rejected` (a raw
 WebP body for `ready`; for `rejected` the gate-failed cutout's WebP, or empty
 when the photo was undecodable), then one
@@ -561,8 +562,11 @@ too (nothing posted, the run goes on).
 200 px on the long edge; foreground is alpha above 50%. A cutout is
 `rejected` when the foreground is under 8% or over 85% of the frame, when
 more than 4 connected parts each exceed 0.5% of the frame, or when the
-largest part holds under 85% of the foreground. Touching the border is not a
-gate. Only a gate failure, an undecodable photo, or the API refusing a
+largest part holds under 85% of the foreground. For `shoes` the two largest
+parts are counted together against that 85%, so a separated pair passes
+(#1281); any other category, and an unknown one (untagged, or an API that
+does not send `category`), is judged on the largest part alone. Touching the
+border is not a gate. Only a gate failure, an undecodable photo, or the API refusing a
 body (422) is posted `rejected`, so one bad photo never takes a slot
 every night; replacing the photo resets it. A gate failure keeps its cutout
 bytes (served only by `?variant=preview`, so the garment page can show what

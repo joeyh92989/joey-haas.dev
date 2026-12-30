@@ -10,7 +10,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import undefer
 
 from core.auth import JOB_ROUTES
-from models import ClosetSetting, GarmentImage
+from models import ClosetSetting, Garment, GarmentImage
 from tests.test_closet_cutout import _set_cutout, url
 from tests.test_closet_routes import client_for, jpeg, photos
 
@@ -79,6 +79,20 @@ async def test_pending_lists_waiting_photos_oldest_first_with_md5(
     assert (first["width"], first["height"]) == await _size(
         sessionmaker_for_test, first["garment_id"]
     )
+
+
+async def test_pending_carries_each_category_null_when_untagged(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        tagged, untagged = await _upload(client, 2)
+        async with sessionmaker_for_test() as session:
+            (await session.get(Garment, tagged)).category = "shoes"
+            (await session.get(Garment, untagged)).category = None
+            await session.commit()
+        body = (await client.get(f"{JOBS}/pending")).json()
+    categories = {g["garment_id"]: g["category"] for g in body["garments"]}
+    assert categories == {tagged: "shoes", untagged: None}
 
 
 async def test_pending_limit_is_1_to_100(sessionmaker_for_test):
