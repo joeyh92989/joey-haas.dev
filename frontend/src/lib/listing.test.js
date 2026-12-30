@@ -82,6 +82,21 @@ describe('listingDraft', () => {
     })
   })
 
+  it.each([
+    ["Wren's", 'Wren’s 501 jeans'],
+    ['Wren’s', "Wren's 501 jeans"],
+  ])('takes either apostrophe as the same (%s)', (brand, name) => {
+    expect(listingDraft({ ...shirt, brand, name }, null).title).toBe(
+      `${name} Heather Navy Size M`,
+    )
+  })
+
+  it('never writes the store price', () => {
+    const garment = { ...shirt, paid: null, product_price: '180.00' }
+    const { title, description } = listingDraft(garment, null)
+    expect(`${title}\n${description}`).not.toContain('180')
+  })
+
   it('leaves out brand and colour the name already contains', () => {
     const garment = {
       ...shirt,

@@ -75,17 +75,18 @@ export function listingFacts(garment, size) {
 
 /**
  * Whether `text` holds `phrase` as whole words, ignoring case: a colour
- * "Red" is not in "Tailored".
+ * "Red" is not in "Tailored". A curly apostrophe matches a straight one.
  *
  * @param {string} text
  * @param {string} phrase
  */
 function contains(text, phrase) {
-  const literal = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const plain = (/** @type {string} */ value) => value.replaceAll('’', "'")
+  const literal = plain(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(
     `(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`,
     'iu',
-  ).test(text)
+  ).test(plain(text))
 }
 
 /**
