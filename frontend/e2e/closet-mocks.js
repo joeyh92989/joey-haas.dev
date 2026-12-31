@@ -258,7 +258,7 @@ const REVIEW = {
     garment(
       'l1',
       'Averyveryveryverylongunbrokengarmentnamewithoutanyspaces12345678',
-      { status: 'listed' },
+      { status: 'listed', notes: 'A small mark on one cuff.', paid: '40.00' },
     ),
   ],
 }
@@ -1040,7 +1040,8 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
       )
       return json({ days, total: days.length, limit: 30, offset: 0 })
     }
-    if (pathname === '/api/closet/review') return json(REVIEW)
+    if (pathname === '/api/closet/review')
+      return json({ ...REVIEW, sizes: profile.sizes })
     if (pathname === '/api/closet/insights') return json(INSIGHTS)
     if (pathname === '/api/closet/candidates')
       return json({

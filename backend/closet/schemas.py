@@ -527,6 +527,7 @@ class ReviewOut(BaseModel):
     due_back: list[GarmentOut]
     listed: list[GarmentOut]
     opinion_batch_on: str | None
+    sizes: dict[str, str]
 
 
 class DecisionOut(BaseModel):

@@ -206,6 +206,17 @@ const STATES = [
     },
   },
   {
+    name: 'Listing draft',
+    route: '/admin/closet/review',
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page.getByRole('button', { name: 'Draft listing' }).click()
+      await expect(
+        page.getByRole('dialog').getByText('35% of what you paid'),
+      ).toBeVisible()
+    },
+  },
+  {
     name: 'Pack month',
     route: '/admin/closet/review',
     scope: 'main',
@@ -495,6 +506,43 @@ for (const [theme, size] of THEMES.flatMap((t) =>
     ).toEqual([])
   })
 }
+
+// The Draft listing sheet (#1341): it fits and passes axe at every width in
+// both themes, and what Copy puts on the clipboard is what it shows.
+for (const size of WIDTHS) {
+  for (const theme of THEMES) {
+    test(`Listing draft fits and passes axe at ${size.width}px, ${theme}`, async ({
+      page,
+    }) => {
+      const state = STATES.find((entry) => entry.name === 'Listing draft')
+      await open(page, state.route, size, theme)
+      await state.prep(page)
+      const spill = await page.getByRole('dialog').evaluate((dialog) =>
+        [dialog, ...dialog.querySelectorAll('*')]
+          .filter((el) => getComputedStyle(el).overflowX !== 'visible')
+          .filter((el) => el.tagName !== 'TEXTAREA')
+          .map((el) => el.scrollWidth - el.clientWidth)
+          .filter((px) => px > 0),
+      )
+      expect(spill).toEqual([])
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      expect(await axeFresh(page)).toEqual([])
+    })
+  }
+}
+
+test('Listing draft copies the title it shows', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page, '/admin/closet/review', WIDTHS[1])
+  await page.getByRole('button', { name: 'Draft listing' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Draft listing' })
+  const title = await sheet.locator('[data-part="title"]').textContent()
+  await sheet.getByRole('button', { name: 'Copy title' }).click()
+  await expect(sheet.getByRole('status')).toHaveText(
+    'Title copied. Next: description.',
+  )
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(title)
+})
 
 // Closet → Week (#562): the read-only ledger. The mock's server day is a
 // Tuesday (2026-11-10) in a Sunday-to-Saturday week; a Saturday case moves it.

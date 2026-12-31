@@ -60,6 +60,8 @@ export const REVIEW_LISTED_LIST = 'grid list-none gap-2'
 export const REVIEW_LISTED_ROW =
   'flex flex-wrap items-center justify-between gap-4 [&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere]'
 
+export const REVIEW_LISTED_ACTS = 'ml-auto flex gap-2'
+
 /** The sell sheet's listing checklist. */
 export const SELL_CHECK = 'grid grid-cols-[6rem_1fr] gap-4 [align-items:start]'
 export const SELL_THUMB = `block aspect-square w-24 overflow-hidden rounded-md bg-muted ${THUMB_IMG}`
@@ -69,6 +71,37 @@ export const SELL_TERM = `${GARMENT_STAT} pt-[0.15rem] uppercase`
 export const SELL_COPIED = 'min-h-[1.4em]'
 export const SELL_BODY = 'grid gap-3 p-4'
 export const SELL_ACTIONS = 'flex flex-wrap justify-end gap-2'
+
+/** The Draft listing sheet (#1341): the head and the copy tray stay put and
+ *  the middle scrolls. `open:` keeps a closed dialog hidden. */
+export const LISTING_SHEET =
+  'open:flex max-w-[52rem] flex-col overflow-hidden max-[34rem]:h-[calc(100dvh-1rem)]'
+export const LISTING_HEAD =
+  'flex items-center justify-between gap-4 border-b border-line-card py-2 pr-2 pl-4 [&_h2]:text-[1.125rem]'
+export const LISTING_SCROLL = 'min-h-0 flex-1 overflow-auto'
+export const LISTING_BODY =
+  'grid grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-5 p-4 [align-items:start] max-[640px]:grid-cols-[minmax(0,1fr)] max-[640px]:gap-4'
+export const LISTING_PHOTO = `block aspect-[4/5] w-full overflow-hidden rounded-md border border-border max-[640px]:w-24 ${THUMB_IMG}`
+export const LISTING_MAIN = 'grid min-w-0 gap-4'
+/** A part of the listing with its Edit, or its label, Done and field. */
+export const LISTING_PART =
+  'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 [align-items:start]'
+export const LISTING_LABEL = 'self-center text-sm font-medium'
+export const LISTING_FIELD = 'col-span-full field-sizing-content'
+const LISTING_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+export const LISTING_TITLE = `${LISTING_TEXT} font-serif text-xl font-medium`
+export const LISTING_DESCRIPTION = LISTING_TEXT
+export const LISTING_PRICE = 'flex flex-wrap items-baseline gap-x-3 gap-y-1'
+export const LISTING_FIGURE = 'font-mono text-2xl font-medium'
+/** The number alone: a hand selection leaves the "$" behind. */
+export const LISTING_AMOUNT = 'select-all'
+export const LISTING_CHECKS =
+  'grid gap-2 border-t border-line-card pt-3 text-sm [&_h3]:font-sans [&_h3]:text-sm [&_h3]:font-medium'
+export const LISTING_TRAY = 'grid gap-2 border-t border-border px-4 py-3'
+export const LISTING_STATUS = 'min-h-[1.5em] text-sm'
+export const LISTING_COPIES = 'grid grid-flow-col auto-cols-fr gap-2'
+/** Over a small button's look: a long word wraps rather than widening. */
+export const LISTING_COPY = 'h-auto! min-h-9 min-w-0 px-1! whitespace-normal!'
 
 /** The undo toast after an outcome. */
 export const CLOSET_TOAST =

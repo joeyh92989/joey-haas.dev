@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { garmentTitle } from '../lib/closet.js'
+import { listingFacts } from '../lib/listing.js'
 import { Swatch } from './OutfitSwatches.jsx'
 import Sheet from './Sheet.jsx'
 import { btn } from './closetClasses.js'
@@ -25,12 +26,13 @@ import {
  * so a card from an older server still reads right.
  */
 export function listingLines(garment, size) {
+  const facts = listingFacts(garment, size)
   return [
-    ['Item', garmentTitle(garment)],
-    ['Brand', garment.brand || 'Unknown'],
-    ['Size', garment.size || size || 'Not on the profile'],
-    ['Condition', garment.notes || 'No notes: look it over'],
-    ['Material', garment.material || 'Unknown'],
+    ['Item', facts.name ?? garmentTitle(garment)],
+    ['Brand', facts.brand ?? 'Unknown'],
+    ['Size', facts.size ?? 'Not on the profile'],
+    ['Condition', facts.notes ?? 'No notes: look it over'],
+    ['Material', facts.material ?? 'Unknown'],
   ]
 }
 

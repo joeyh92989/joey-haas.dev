@@ -381,6 +381,20 @@ number under it), never nested inside it. Rules:
 - Signed in, the wall is open (no fold), because the owner is working on it.
   A long missing stretch folds for a visitor.
 
+## Text to copy somewhere else
+
+The closet's Draft listing (`ListingDraftSheet`, #1341) is the pattern for text
+made here and pasted into another site. It is a `Sheet` (52rem at most on a
+desktop, full height on a phone) whose head and copy tray stay put while the
+middle scrolls. The text is shown as the reader of the other site will see it;
+Edit swaps one part for a textarea in place, and nothing is stored. The tray
+has one Copy button per part, and the first one not yet copied is the only
+primary. A copied part keeps a tick (also in the button's name) while its text
+is what was copied, a `role="status"` line says what was copied and what is next, and focus
+moves to that next button. A refused clipboard says so in the same line and
+selects the text. What is missing is listed under "Check before you post",
+never filled with a stand-in word.
+
 ## An instantly saved change
 
 A change that writes at once (a cover tap, an issue page's Owned and Read)

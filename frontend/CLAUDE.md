@@ -439,6 +439,13 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   Bottom, Shoes, and the Rule column sticks when it scrolls). `OutfitBoard` is the small board only. The
   funnel's fixture is `src/testing/funnelFixture.js`, the same data as
   `backend/tests/fixtures/funnel_literal.json`, which a vitest compares.
+  **Draft listing (#1341).** `ListingDraftSheet` (with `ListingDraftParts.jsx`)
+  opens from each listed row on Review and from a listed piece's page. It takes
+  the saved `GarmentOut`, the profile's size for its category (`sizes` on the
+  review response, which may be absent; the garment page reads the profile and
+  passes `loading` or `failed`) and draws what `lib/listing.js` returns; copy is
+  `adminCopy.closetListing`. "Add what you paid" lands on `#price-paid`, the
+  garment form's field.
   A piece with no photo draws its `primary_hex`, else the `--gc-<family>`
   token for its colour family, else a neutral box. Those
   tokens are the one place raw colour values are allowed (a garment's colour

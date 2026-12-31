@@ -210,7 +210,7 @@ async def test_review_bodies_keep_their_exact_keys(sessionmaker_for_test):
         body = (await client.get("/api/closet/review")).json()
         assert set(body) == {
             "day", "turn", "next_turn", "banner", "tiles", "deck", "due_back",
-            "listed", "opinion_batch_on",
+            "listed", "opinion_batch_on", "sizes",
         }  # fmt: skip
         assert set(body["turn"]) == {"name", "on", "open"}
         assert set(body["banner"]) == {"turn", "turn_on", "season", "count", "until"}

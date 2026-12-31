@@ -360,6 +360,8 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
           <span className="flex items-center gap-2">
             <span aria-hidden="true">$</span>
             <input
+              // The Draft listing sheet sends focus here (#1341).
+              id="price-paid"
               className={`${field} flex-1`}
               type="number"
               inputMode="decimal"
