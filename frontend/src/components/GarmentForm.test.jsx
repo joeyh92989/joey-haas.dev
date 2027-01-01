@@ -27,14 +27,13 @@ const garment = {
 describe('GarmentForm state', () => {
   it('keeps an unset graphic flag null through a save', () => {
     expect(formFrom(garment).graphic).toBeNull()
-    expect(bodyFrom(formFrom(garment)).graphic).toBeNull()
-    expect(bodyFrom(formFrom({ ...garment, graphic: false })).graphic).toBe(
-      false,
-    )
+    expect(bodyFrom(formFrom(garment), garment).graphic).toBeNull()
+    const plain = { ...garment, graphic: false }
+    expect(bodyFrom(formFrom(plain), plain).graphic).toBe(false)
   })
 
   it('saves an untagged garment as active, blanks as null', () => {
-    const body = bodyFrom({ ...formFrom(garment), notes: '  ' })
+    const body = bodyFrom({ ...formFrom(garment), notes: '  ' }, garment)
     expect(body).toMatchObject({
       name: 'Navy oxford',
       brand: 'Uniqlo',
@@ -47,25 +46,48 @@ describe('GarmentForm state', () => {
     })
   })
 
+  it('leaves out a status and month that did not change', () => {
+    for (const saved of [
+      { ...garment, status: 'listed' },
+      { ...garment, status: 'packed', back_on: '2027-05-01' },
+    ]) {
+      const body = bodyFrom(formFrom(saved), saved)
+      expect(body).not.toHaveProperty('status')
+      expect(body).not.toHaveProperty('back_on')
+    }
+  })
+
   it('sends back_on as the first of its month, and only while packed', () => {
-    const packed = formFrom({
-      ...garment,
-      status: 'packed',
-      back_on: '2027-05-01',
-    })
+    const saved = { ...garment, status: 'packed', back_on: '2027-05-01' }
+    const packed = formFrom(saved)
     expect(packed.back_on).toBe('2027-05')
-    expect(bodyFrom(packed).back_on).toBe('2027-05-01')
-    expect(bodyFrom({ ...packed, status: 'active' }).back_on).toBeNull()
+    const moved = bodyFrom({ ...packed, back_on: '2027-06' }, saved)
+    expect(moved.back_on).toBe('2027-06-01')
+    expect(moved).not.toHaveProperty('status')
+    expect(bodyFrom({ ...packed, back_on: '' }, saved).back_on).toBeNull()
+    expect(bodyFrom({ ...packed, status: 'active' }, saved)).toMatchObject({
+      status: 'active',
+      back_on: null,
+    })
+    const active = { ...garment, status: 'active' }
+    expect(
+      bodyFrom(
+        { ...formFrom(active), status: 'packed', back_on: '2027-05' },
+        active,
+      ),
+    ).toMatchObject({ status: 'packed', back_on: '2027-05-01' })
   })
 
   it('carries brand, store color and size, blanks as null', () => {
     const form = formFrom({ ...garment, color_name: 'Grey Twill', size: 'M' })
-    expect(bodyFrom(form)).toMatchObject({
+    expect(bodyFrom(form, garment)).toMatchObject({
       brand: 'Uniqlo',
       color_name: 'Grey Twill',
       size: 'M',
     })
-    expect(bodyFrom({ ...form, color_name: ' ', size: '' })).toMatchObject({
+    expect(
+      bodyFrom({ ...form, color_name: ' ', size: '' }, garment),
+    ).toMatchObject({
       color_name: null,
       size: null,
     })
@@ -89,9 +111,11 @@ describe('GarmentForm price paid', () => {
   it('reads paid as a string and sends a blank as null', () => {
     expect(formFrom(garment).paid).toBe('')
     expect(formFrom({ ...garment, paid: '30.00' }).paid).toBe('30.00')
-    expect(bodyFrom(formFrom(garment)).paid).toBeNull()
-    expect(bodyFrom({ ...formFrom(garment), paid: ' ' }).paid).toBeNull()
-    expect(bodyFrom(formFrom({ ...garment, paid: '30.00' })).paid).toBe('30.00')
+    expect(bodyFrom(formFrom(garment), garment).paid).toBeNull()
+    const blank = { ...formFrom(garment), paid: ' ' }
+    expect(bodyFrom(blank, garment).paid).toBeNull()
+    const paid = { ...garment, paid: '30.00' }
+    expect(bodyFrom(formFrom(paid), paid).paid).toBe('30.00')
   })
 
   it('shows the product price as the placeholder, and says what blank means', () => {
@@ -144,11 +168,13 @@ describe('GarmentForm status changed from outside', () => {
     return { rerender: (next) => rerender(form(next)), save }
   }
 
-  it('saves the new status', async () => {
+  const status = () => screen.getByRole('combobox', { name: 'Status' })
+
+  it('shows the new status and does not send it back', async () => {
     const { rerender, save } = renderForm()
     rerender({ ...listed, status: 'gone' })
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('gone')
-    expect((await save()).status).toBe('gone')
+    expect(status()).toHaveValue('gone')
+    expect(await save()).not.toHaveProperty('status')
   })
 
   it('keeps an unsaved name through a status change', async () => {
@@ -157,7 +183,9 @@ describe('GarmentForm status changed from outside', () => {
     await userEvent.clear(name)
     await userEvent.type(name, 'Blue oxford')
     rerender({ ...listed, status: 'gone' })
-    expect(await save()).toMatchObject({ name: 'Blue oxford', status: 'gone' })
+    const body = await save()
+    expect(body.name).toBe('Blue oxford')
+    expect(body).not.toHaveProperty('status')
   })
 
   it('keeps an unsaved status choice when another field changes', async () => {
@@ -173,17 +201,26 @@ describe('GarmentForm status changed from outside', () => {
   it('follows a sale and then its undo back to listed', async () => {
     const { rerender, save } = renderForm()
     rerender({ ...listed, status: 'gone' })
-    expect((await save()).status).toBe('gone')
+    expect(status()).toHaveValue('gone')
     rerender({ ...listed })
-    expect((await save()).status).toBe('listed')
+    expect(status()).toHaveValue('listed')
+    expect(await save()).not.toHaveProperty('status')
   })
 
   it('takes back_on from the garment along with the status', async () => {
     const { rerender, save } = renderForm()
     rerender({ ...listed, status: 'packed', back_on: '2027-05-01' })
-    expect(await save()).toMatchObject({
-      status: 'packed',
-      back_on: '2027-05-01',
-    })
+    expect(screen.getByLabelText('Back in')).toHaveValue('2027-05')
+    const body = await save()
+    expect(body).not.toHaveProperty('status')
+    expect(body).not.toHaveProperty('back_on')
+  })
+
+  it('takes a month changed outside, and does not send the old one', async () => {
+    const packed = { ...listed, status: 'packed', back_on: '2027-05-01' }
+    const { rerender, save } = renderForm(packed)
+    rerender({ ...packed, back_on: '2027-09-01' })
+    expect(screen.getByLabelText('Back in')).toHaveValue('2027-09')
+    expect(await save()).not.toHaveProperty('back_on')
   })
 })

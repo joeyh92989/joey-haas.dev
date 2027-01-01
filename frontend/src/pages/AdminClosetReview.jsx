@@ -174,6 +174,7 @@ export default function AdminClosetReview() {
   const [review, setReview] = useState(null)
   const [error, setError] = useState(null)
   // A write that landed but whose fresh read failed: the page is behind.
+  // 'sale' for a sale or its undo, said above the list; else 'page'.
   const [stale, setStale] = useState(false)
   const [slow, setSlow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -195,15 +196,19 @@ export default function AdminClosetReview() {
   const [bannerHidden, setBannerHidden] = useState(false)
   // Where focus goes after the next render: bumped, never set back, so the
   // effect runs after the render that carries the new review.
-  // `row` names a listed row's Mark sold; without one, the deck.
+  // `row` names a listed row's Mark sold, or `{undo: true}` the sale toast's
+  // Undo; without one, the deck.
   const [focusAsk, setFocusAsk] = useState({ count: 0, row: null })
   const pageRef = useRef(null)
   const busyRef = useRef(false)
   const headingRef = useRef(null)
   const emptyRef = useRef(null)
+  const undoRef = useRef(null)
 
   function take(body) {
     setReview(body)
+    // A row that has left takes its open price field with it, for good.
+    setPricing((id) => (body.listed.some((g) => g.id === id) ? id : null))
     // Only a figure the badge does not already show is worth a re-read.
     const cached = queryClient.getQueryData(ADMIN_KEYS.closetCounts)
     if (cached && cached.flagged !== body.tiles.flagged)
@@ -247,7 +252,9 @@ export default function AdminClosetReview() {
     const { count, row } = focusAsk
     if (!count) return
     let button = null
-    if (row) {
+    if (row?.undo) {
+      button = undoRef.current
+    } else if (row) {
       const all = [...pageRef.current.querySelectorAll('[data-sold-open]')]
       if (row.sold) {
         // The row now in the sold one's place, else the one before.
@@ -316,8 +323,9 @@ export default function AdminClosetReview() {
       const answer = await response.json()
       // Pack, sell, donate, unpack and undo all change garments.
       await refreshGarments(queryClient)
-      if (!(await refresh())) setStale(true)
-      return { ok: true, answer }
+      const behind = !(await refresh())
+      if (behind) setStale(quiet ? 'sale' : 'page')
+      return { ok: true, answer, behind }
     } catch {
       return failed(null, ACTION_ERROR)
     } finally {
@@ -333,7 +341,7 @@ export default function AdminClosetReview() {
     try {
       if (await refresh()) {
         setStale(false)
-        focusDeck()
+        focusAfter(toast?.sale ? { ...toast.sale, sold: true } : null)
       }
     } finally {
       busyRef.current = false
@@ -412,6 +420,12 @@ export default function AdminClosetReview() {
       return result.message
     }
     setPricing(null)
+    // The list couldn't be read again: the sold row must not stay live.
+    if (result.behind)
+      setReview((was) => ({
+        ...was,
+        listed: was.listed.filter((g) => g.id !== id),
+      }))
     setToast({
       words: soldWords(garmentTitle(garment), price, result.answer),
       token: result.answer.undo,
@@ -437,7 +451,10 @@ export default function AdminClosetReview() {
     // offering it goes too, and the route's words stay in the error.
     if (!result.ok) {
       if (result.status === 409) setToast(null)
-      if (sale) setSaleError(result.message)
+      if (sale) {
+        setSaleError(result.message)
+        focusAfter(result.status === 409 ? { id: sale.id } : { undo: true })
+      }
       return
     }
     setToast(null)
@@ -473,12 +490,26 @@ export default function AdminClosetReview() {
     <UndoToast
       words={toast.words}
       busy={busy}
+      undoRef={undoRef}
       onUndo={undo}
       onDismiss={() => {
         setToast(null)
-        if (toast.sale) focusDeck()
+        if (toast.sale) focusAfter({ ...toast.sale, sold: true })
       }}
     />
+  )
+  const staleLine = stale && (
+    <p className="admin-error" role="alert">
+      Saved, but the list couldn’t refresh.{' '}
+      <button
+        type="button"
+        className="link-button"
+        disabled={busy}
+        onClick={retryRefresh}
+      >
+        {adminCopy.closetReview.tryAgain}
+      </button>
+    </p>
   )
 
   return (
@@ -495,19 +526,7 @@ export default function AdminClosetReview() {
           {error}
         </p>
       )}
-      {stale && (
-        <p className="admin-error" role="alert">
-          Saved, but the list couldn’t refresh.{' '}
-          <button
-            type="button"
-            className="link-button"
-            disabled={busy}
-            onClick={retryRefresh}
-          >
-            {adminCopy.closetReview.tryAgain}
-          </button>
-        </p>
-      )}
+      {stale !== 'sale' && staleLine}
       {!toast?.sale && undoToast}
       {!review && !error && (
         <p className="muted" role="status">
@@ -572,13 +591,14 @@ export default function AdminClosetReview() {
             />
           )}
 
-          {(saleError || toast?.sale) && (
+          {(saleError || toast?.sale || stale === 'sale') && (
             <div className={REVIEW_SALE}>
               {saleError && (
                 <p className="admin-error" role="alert">
                   {saleError}
                 </p>
               )}
+              {stale === 'sale' && staleLine}
               {toast?.sale && undoToast}
             </div>
           )}

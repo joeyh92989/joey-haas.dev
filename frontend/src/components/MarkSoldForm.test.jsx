@@ -88,6 +88,8 @@ describe('MarkSoldForm', () => {
     )
     expect(input).toHaveValue(45)
     expect(input).toHaveFocus()
+    // The amount was fine; only the save failed.
+    expect(input).not.toHaveAttribute('aria-invalid')
   })
 
   it('sends one request for a double press, and holds still', async () => {
@@ -114,6 +116,14 @@ describe('MarkSoldForm', () => {
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onCancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not cancel while the page is busy, and keeps focus', async () => {
+    const { user, onCancel, input } = setup({ busy: true })
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(input).toHaveFocus()
   })
 
   it('does not confirm while the page is busy', () => {

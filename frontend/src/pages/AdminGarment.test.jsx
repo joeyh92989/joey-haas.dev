@@ -1141,8 +1141,8 @@ describe('AdminGarment', () => {
         },
         'PATCH /api/closet/garments/g1': (options) => {
           const body = JSON.parse(options.body)
-          state.status = body.status
-          return json({ ...LISTED, ...body })
+          state.status = body.status ?? state.status
+          return json({ ...LISTED, ...body, status: state.status })
         },
       })
     }
@@ -1180,6 +1180,9 @@ describe('AdminGarment', () => {
         expect(words()).toHaveTextContent('Sold: Wool coat, $45.00'),
       )
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus()
+      expect(
+        screen.getByRole('button', { name: 'Undo' }),
+      ).toHaveAccessibleDescription('Sold: Wool coat, $45.00')
       expect(screen.queryByText('Listed for sale')).not.toBeInTheDocument()
       expect(status()).toHaveValue('gone')
       expect(calls.find((c) => c.method === 'POST').body).toEqual({
@@ -1194,8 +1197,58 @@ describe('AdminGarment', () => {
       expect(calls.find((c) => c.method === 'POST').body).toBeUndefined()
       await user.click(screen.getByRole('button', { name: 'Save' }))
       await screen.findByText(/^Saved ·/)
-      expect(calls.find((c) => c.method === 'PATCH').body.status).toBe('gone')
+      expect(calls.find((c) => c.method === 'PATCH').body).not.toHaveProperty(
+        'status',
+      )
       expect(status()).toHaveValue('gone')
+    })
+
+    it('saves from a stale page without cancelling a sale made elsewhere', async () => {
+      const user = userEvent.setup()
+      const state = { status: 'listed' }
+      const calls = serve({ state })
+      renderAt('/admin/closet/g1')
+      await markSold()
+      state.status = 'gone'
+      await user.type(screen.getByLabelText('Name'), ' (wool)')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByText(/^Saved ·/)
+      const { body } = calls.find((c) => c.method === 'PATCH')
+      expect(body).not.toHaveProperty('status')
+      expect(body).not.toHaveProperty('back_on')
+      expect(status()).toHaveValue('gone')
+      expect(screen.queryByText('Listed for sale')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['a server error', () => json({}, 500), null],
+      ['401', () => json({}, 401), SESSION_ENDED],
+    ])(
+      'keeps the toast and returns to Undo when undo meets %s',
+      async (_, reply, said) => {
+        const { user } = await open({
+          undo: () => {
+            // A browser drops focus from a disabled button; jsdom keeps it.
+            document.activeElement.blur()
+            return reply()
+          },
+        })
+        await user.keyboard('{Enter}')
+        await user.click(await screen.findByRole('button', { name: 'Undo' }))
+        const alert = await screen.findByRole('alert')
+        if (said) expect(alert).toHaveTextContent(said)
+        await waitFor(() =>
+          expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus(),
+        )
+      },
+    )
+
+    it('goes to Status when the toast is dismissed', async () => {
+      const { user } = await open()
+      await user.keyboard('{Enter}')
+      await screen.findByRole('button', { name: 'Undo' })
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+      expect(status()).toHaveFocus()
     })
 
     it('drops the toast when a save changes the status', async () => {
@@ -1287,6 +1340,7 @@ describe('AdminGarment', () => {
       ).toHaveAttribute('role', 'alert')
       await waitFor(() => expect(status()).toHaveValue('active'))
       expect(screen.queryByText('Listed for sale')).not.toBeInTheDocument()
+      await waitFor(() => expect(status()).toHaveFocus())
     })
 
     it.each([
@@ -1316,6 +1370,7 @@ describe('AdminGarment', () => {
         expect(
           screen.queryByRole('button', { name: 'Undo' }),
         ).not.toBeInTheDocument()
+        await waitFor(() => expect(status()).toHaveFocus())
       },
     )
   })

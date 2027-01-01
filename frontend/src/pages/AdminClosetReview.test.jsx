@@ -679,6 +679,179 @@ describe('AdminClosetReview', () => {
       expect(markSold('felt hat')).toHaveFocus()
     })
 
+    const KEEP = 'POST /api/closet/garments/g1/decision'
+    const kept = { undo: 'u1', id: 'g1', status: 'active' }
+    const UNDO = 'POST /api/closet/undo'
+    const undoButton = () => screen.getByRole('button', { name: 'Undo' })
+    /** A browser drops focus from a button that is disabled; jsdom keeps it. */
+    const dropFocus = (response) => () => {
+      document.activeElement.blur()
+      return response
+    }
+    const isAbove = (element) => {
+      expect(isBefore(deck(), element)).toBe(true)
+      expect(isBefore(element, listedRegion())).toBe(true)
+    }
+
+    async function sell(user, routes) {
+      await open(user, routes)
+      await user.keyboard('{Enter}')
+      await screen.findByText(/^Sold: wool coat$/)
+    }
+
+    it('closes the price field for good when a fresh review drops the row', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat] }),
+          review({ listed: [] }),
+          review({ listed: [coat] }),
+        ),
+        [KEEP]: kept,
+        [UNDO]: { ids: ['g1'], skipped: 0 },
+      })
+      await user.click(outcome('Keep'))
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      await screen.findByText('wool coat')
+      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    })
+
+    it('keeps focus on Escape while another write is running', async () => {
+      const user = userEvent.setup()
+      let finish
+      await open(user, {
+        'GET /api/closet/review': review({ listed: [coat] }),
+        [KEEP]: () => new Promise((resolve) => (finish = resolve)),
+      })
+      await user.click(outcome('Keep'))
+      field().focus()
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      expect(field()).toHaveFocus()
+      finish(json(kept))
+      await screen.findByText('Kept: never worn')
+    })
+
+    it('says above Listed when a sale saved but the list did not refresh', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          json({}, 500),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+      })
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent('Saved, but the list couldn’t refresh.')
+      isAbove(alert)
+      expect(screen.queryByText('wool coat')).not.toBeInTheDocument()
+      expect(markSold('felt hat')).toHaveFocus()
+      await user.click(
+        screen.getByRole('button', { name: adminCopy.closetReview.tryAgain }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+      )
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
+    it.each([
+      ['a server error', () => json({}, 500)],
+      ['401', () => json({}, 401)],
+      ['no network', () => Promise.reject(new TypeError('offline'))],
+    ])(
+      'keeps the toast, with the words above Listed, when undo meets %s',
+      async (_, reply) => {
+        const user = userEvent.setup()
+        await sell(user, {
+          'GET /api/closet/review': reads(
+            review({ listed: [coat, hat] }),
+            review({ listed: [hat] }),
+          ),
+          [SOLD]: answer(),
+          [UNDO]: () => {
+            document.activeElement.blur()
+            return reply()
+          },
+        })
+        await user.click(undoButton())
+        isAbove(await screen.findByRole('alert'))
+        expect(screen.getByRole('status')).toHaveTextContent('Sold: wool coat')
+        await waitFor(() => expect(undoButton()).toHaveFocus())
+      },
+    )
+
+    it('says the session ended on an undo answering 401', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: dropFocus(json({}, 401)),
+      })
+      await user.click(undoButton())
+      expect(await screen.findByRole('alert')).toHaveTextContent(SESSION_ENDED)
+    })
+
+    it.each([
+      ['its Mark sold', [coat, hat], () => markSold('wool coat')],
+      [
+        'the deck',
+        [hat],
+        () => screen.getByRole('heading', { name: 'never worn' }),
+      ],
+    ])(
+      'drops the toast on an undo answering 409 and focuses %s',
+      async (_, after, target) => {
+        const user = userEvent.setup()
+        await sell(user, {
+          'GET /api/closet/review': reads(
+            review({ listed: [coat, hat] }),
+            review({ listed: [hat] }),
+            review({ listed: after }),
+          ),
+          [SOLD]: answer(),
+          [UNDO]: json({ detail: 'Nothing to undo' }, 409),
+        })
+        await user.click(undoButton())
+        isAbove(await screen.findByText('Nothing to undo'))
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
+        await waitFor(() => expect(target()).toHaveFocus())
+      },
+    )
+
+    it('says above Listed when the undo was skipped', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: { ids: [], skipped: 1 },
+      })
+      await user.click(undoButton())
+      isAbove(await screen.findByText(adminCopy.closetSold.notUndone))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('goes to the row in the sold one’s place on Dismiss', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+      })
+      const toast = screen.getByRole('status').parentElement
+      await user.click(within(toast).getByRole('button', { name: 'Dismiss' }))
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
     it('puts the next deck outcome’s toast back at the top', async () => {
       const user = userEvent.setup()
       await open(user, {

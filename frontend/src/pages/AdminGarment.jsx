@@ -99,7 +99,8 @@ export default function AdminGarment() {
   const [pricing, setPricing] = useState(false)
   const [sale, setSale] = useState(null)
   const [saleError, setSaleError] = useState(null)
-  // 'open' is Mark sold, 'undo' the toast's button.
+  // 'open' is Mark sold, 'undo' the toast's button, 'status' the form's
+  // select, which is also where focus goes when the other two have gone.
   const [focusAsk, setFocusAsk] = useState({ count: 0, target: null })
   const openRef = useRef(null)
   const undoRef = useRef(null)
@@ -145,7 +146,8 @@ export default function AdminGarment() {
 
   useEffect(() => {
     if (!focusAsk.count) return
-    ;(focusAsk.target === 'undo' ? undoRef : openRef).current?.focus()
+    const button = { open: openRef, undo: undoRef }[focusAsk.target]?.current
+    ;(button ?? document.getElementById('garment-status'))?.focus()
   }, [focusAsk])
 
   // A failed read, or a list without this id, in the page's words.
@@ -247,6 +249,7 @@ export default function AdminGarment() {
           if (now && now.status !== 'listed') {
             setPricing(false)
             setSaleError(message)
+            focusOn('status')
           }
         }
         return message
@@ -280,6 +283,7 @@ export default function AdminGarment() {
       })
       if (response.status === 401 || response.status === 403) {
         setSaleError(SESSION_ENDED)
+        focusOn('undo')
         return
       }
       if (!response.ok) {
@@ -288,6 +292,8 @@ export default function AdminGarment() {
           setSale(null)
           await reread()
           focusOn('open')
+        } else {
+          focusOn('undo')
         }
         setSaleError(message)
         return
@@ -303,6 +309,7 @@ export default function AdminGarment() {
       focusOn('open')
     } catch {
       setSaleError(ACTION_ERROR)
+      focusOn('undo')
     } finally {
       setBusy(false)
     }
@@ -448,7 +455,10 @@ export default function AdminGarment() {
           busy={busy}
           undoRef={undoRef}
           onUndo={undoSale}
-          onDismiss={() => setSale(null)}
+          onDismiss={() => {
+            setSale(null)
+            focusOn('status')
+          }}
         />
       )}
       {garment?.status === 'listed' && (

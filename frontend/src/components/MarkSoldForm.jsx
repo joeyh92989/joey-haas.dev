@@ -37,6 +37,8 @@ export default function MarkSoldForm({
   const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  // Whether the words refuse the amount, as opposed to a save that failed.
+  const [refused, setRefused] = useState(false)
 
   useEffect(() => {
     inputRef.current.focus()
@@ -49,6 +51,7 @@ export default function MarkSoldForm({
     const read = readPrice(input.value, input.validity.badInput)
     // The pressed button is about to be disabled, which would drop focus.
     input.focus()
+    setRefused(Boolean(read.error))
     if (read.error) {
       setError(read.error)
       return
@@ -65,7 +68,8 @@ export default function MarkSoldForm({
   function escape(event) {
     if (event.key !== 'Escape') return
     event.preventDefault()
-    if (!savingRef.current) onCancel()
+    // While anything is writing, the Mark sold that takes focus back is off.
+    if (!savingRef.current && !busy) onCancel()
   }
 
   return (
@@ -94,7 +98,7 @@ export default function MarkSoldForm({
           autoComplete="off"
           enterKeyHint="done"
           readOnly={saving}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={error && refused ? true : undefined}
           aria-describedby={`${id}-message`}
           onInput={() => setError(null)}
           onKeyDown={escape}
@@ -111,7 +115,7 @@ export default function MarkSoldForm({
       <button
         type="button"
         className={`${btn('ghost', 'sm')} ${SOLD_ACT}`}
-        disabled={saving}
+        disabled={busy || saving}
         onClick={onCancel}
         onKeyDown={escape}
       >
