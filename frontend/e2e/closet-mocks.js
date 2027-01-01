@@ -859,9 +859,20 @@ function tripsRoute(route, pathname, json) {
 /**
  * Routes `/api/closet/**` to the fixtures above on `page`. `today` is the
  * server's day for the Week page (default: the fixture's Tuesday); a
- * Saturday there makes Tomorrow a day of the next week.
+ * Saturday there makes Tomorrow a day of the next week. `forSale` adds
+ * Review's listed piece to the closet list, so its own page can be opened
+ * (`/admin/closet/l1`).
  */
-export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
+export async function mockCloset(
+  page,
+  { today = WEEK_READ.today, forSale = false } = {},
+) {
+  // Mark sold and its undo (#1343): the ids sold, newest last.
+  const sold = []
+  const listedNow = () =>
+    REVIEW.listed.map((g) =>
+      sold.includes(g.id) ? { ...g, status: 'gone' } : g,
+    )
   // Today's Wore this (`WornOut`), null until posted. The history fixture
   // also lists today, so that day can be edited and undone there; Today and
   // the Week start unworn so that it can be marked.
@@ -1024,10 +1035,25 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
         bike: bike === null ? base.bike : bike === 'true',
       })
     }
+    const sale = pathname.match(/\/garments\/([^/]+)\/sold$/)
+    if (sale && request.method() === 'POST') {
+      sold.push(sale[1])
+      return json({
+        undo: 'u-sold',
+        id: sale[1],
+        status: 'gone',
+        sold_price: request.postDataJSON()?.sold_price ?? null,
+      })
+    }
+    if (pathname === '/api/closet/undo' && request.method() === 'POST')
+      return json({ ids: sold.splice(-1), skipped: 0 })
     if (request.method() !== 'GET') return json(request.postDataJSON?.() ?? {})
     if (pathname === '/api/closet/feedback') return json({ feedback: rows })
     if (pathname === '/api/closet/garments')
-      return json({ garments: GARMENTS, counts })
+      return json({
+        garments: forSale ? [...GARMENTS, ...listedNow()] : GARMENTS,
+        counts,
+      })
     if (pathname.startsWith('/api/closet/garments/')) return json(GARMENTS[0])
     if (pathname === '/api/closet/today') return json({ ...TODAY, worn })
     if (pathname === '/api/closet/week') {
@@ -1041,7 +1067,11 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
       return json({ days, total: days.length, limit: 30, offset: 0 })
     }
     if (pathname === '/api/closet/review')
-      return json({ ...REVIEW, sizes: profile.sizes })
+      return json({
+        ...REVIEW,
+        listed: listedNow().filter((g) => g.status === 'listed'),
+        sizes: profile.sizes,
+      })
     if (pathname === '/api/closet/insights') return json(INSIGHTS)
     if (pathname === '/api/closet/candidates')
       return json({

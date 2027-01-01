@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2027-01-01
+
+- Closet: marking a listed piece sold now asks what it sold for, which can be left empty, and offers Undo. Mark sold is on a listed piece’s own page as well, and Review lists every piece that is for sale.
+
 ## 2026-12-30
 
 - Closet: a piece listed for sale now has Draft listing, which writes a title, a description and a suggested price to edit and copy one at a time, and says what to check before posting.

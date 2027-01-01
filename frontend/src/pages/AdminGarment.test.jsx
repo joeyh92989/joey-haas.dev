@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminCloset from './AdminCloset.jsx'
 import AdminGarment from './AdminGarment.jsx'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
-import { LOAD_ERROR } from '../content/status.js'
+import { adminCopy } from '../content/adminCopy.js'
+import { ACTION_ERROR, LOAD_ERROR, SESSION_ENDED } from '../content/status.js'
 
 const GARMENT = {
   id: 'g1',
@@ -1101,5 +1102,221 @@ describe('AdminGarment', () => {
         calls.filter((c) => c.method === 'GET' && c.path.endsWith('/garments')),
       ).toHaveLength(2)
     })
+  })
+
+  describe('Mark sold (#1343)', () => {
+    const LISTED = {
+      ...GARMENT,
+      name: 'Wool coat',
+      category: 'outer',
+      status: 'listed',
+      paid: '40.00',
+    }
+    const SOLD = 'POST /api/closet/garments/g1/sold'
+    const answer = (extra) =>
+      json({
+        undo: 'u9',
+        id: 'g1',
+        status: 'gone',
+        sold_price: null,
+        ...extra,
+      })
+
+    // The list follows what the sale and its undo did.
+    function serve({ sold, undo, state = { status: 'listed' } } = {}) {
+      return stubApi({
+        'GET /api/closet/garments/g1': () => json({ ...LISTED, ...state }),
+        [SOLD]: (options) => {
+          if (sold) return sold(state, options)
+          state.status = 'gone'
+          const price = options.body
+            ? JSON.parse(options.body).sold_price
+            : null
+          return answer({ sold_price: price })
+        },
+        'POST /api/closet/undo': () => {
+          if (undo) return undo(state)
+          state.status = 'listed'
+          return json({ ids: ['g1'], skipped: 0 })
+        },
+        'PATCH /api/closet/garments/g1': (options) => {
+          const body = JSON.parse(options.body)
+          state.status = body.status
+          return json({ ...LISTED, ...body })
+        },
+      })
+    }
+
+    const markSold = () => screen.findByRole('button', { name: 'Mark sold' })
+    const field = () =>
+      screen.getByRole('spinbutton', { name: 'Sold for (optional)' })
+    const status = () => screen.getByRole('combobox', { name: 'Status' })
+    const words = () => screen.getByText(/^(Sold:|Marked sold)/)
+
+    async function open(options) {
+      const user = userEvent.setup()
+      const calls = serve(options)
+      renderAt('/admin/closet/g1')
+      await user.click(await markSold())
+      return { user, calls }
+    }
+
+    it('opens an empty field in the line; Escape returns to Mark sold', async () => {
+      const { user } = await open()
+      expect(field()).toHaveValue(null)
+      expect(field()).toHaveFocus()
+      expect(
+        screen.queryByRole('button', { name: 'Draft listing' }),
+      ).not.toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('spinbutton', { name: /Sold for/ })).toBeNull()
+      expect(await markSold()).toHaveFocus()
+    })
+
+    it('sells: the line gives way to the toast, Undo focused, form gone', async () => {
+      const { user, calls } = await open()
+      await user.keyboard('45{Enter}')
+      await waitFor(() =>
+        expect(words()).toHaveTextContent('Sold: Wool coat, $45.00'),
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus()
+      expect(screen.queryByText('Listed for sale')).not.toBeInTheDocument()
+      expect(status()).toHaveValue('gone')
+      expect(calls.find((c) => c.method === 'POST').body).toEqual({
+        sold_price: '45.00',
+      })
+    })
+
+    it('leaves the garment gone when the form is then saved', async () => {
+      const { user, calls } = await open()
+      await user.keyboard('{Enter}')
+      await screen.findByRole('button', { name: 'Undo' })
+      expect(calls.find((c) => c.method === 'POST').body).toBeUndefined()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByText(/^Saved ·/)
+      expect(calls.find((c) => c.method === 'PATCH').body.status).toBe('gone')
+      expect(status()).toHaveValue('gone')
+    })
+
+    it('drops the toast when a save changes the status', async () => {
+      const { user } = await open()
+      await user.keyboard('{Enter}')
+      await screen.findByRole('button', { name: 'Undo' })
+      await user.selectOptions(status(), 'active')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByText(/^Saved ·/)
+      expect(
+        screen.queryByRole('button', { name: 'Undo' }),
+      ).not.toBeInTheDocument()
+      await user.selectOptions(status(), 'gone')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(status()).toHaveValue('gone'))
+      expect(
+        screen.queryByRole('button', { name: 'Undo' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('sells after an earlier save without a stale status', async () => {
+      const user = userEvent.setup()
+      serve()
+      renderAt('/admin/closet/g1')
+      await markSold()
+      // A save leaves the page holding its own copy of the piece.
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByText(/^Saved ·/)
+      await user.click(await markSold())
+      await user.keyboard('{Enter}')
+      await screen.findByRole('button', { name: 'Undo' })
+      expect(status()).toHaveValue('gone')
+      expect(screen.queryByText(/^Saved ·/)).not.toBeInTheDocument()
+    })
+
+    it('undo lists it again and returns to Mark sold', async () => {
+      const { user } = await open()
+      await user.keyboard('{Enter}')
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(async () => expect(await markSold()).toHaveFocus())
+      expect(status()).toHaveValue('listed')
+      expect(screen.queryByText(/^Sold:/)).not.toBeInTheDocument()
+    })
+
+    it('says so when the price was sent and not saved', async () => {
+      const { user } = await open({
+        sold: (state) => {
+          state.status = 'gone'
+          return json({ undo: 'u9', id: 'g1', status: 'gone' })
+        },
+      })
+      await user.keyboard('45{Enter}')
+      await waitFor(() =>
+        expect(words()).toHaveTextContent(adminCopy.closetSold.priceLost),
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    })
+
+    it('keeps the price and shows a failed save beside the field', async () => {
+      const { user } = await open({
+        sold: () => Promise.reject(new TypeError('offline')),
+      })
+      await user.keyboard('45{Enter}')
+      const alert = await screen.findByText(ACTION_ERROR)
+      expect(screen.getByRole('form', { name: /^Mark sold/ })).toContainElement(
+        alert,
+      )
+      expect(field()).toHaveValue(45)
+    })
+
+    it('shows an ended session beside the field', async () => {
+      const { user } = await open({ sold: () => json({}, 401) })
+      await user.keyboard('{Enter}')
+      expect(screen.getByRole('form', { name: /^Mark sold/ })).toContainElement(
+        await screen.findByText(SESSION_ENDED),
+      )
+    })
+
+    it('reads the piece again on a 409 and keeps the words', async () => {
+      const { user } = await open({
+        sold: (state) => {
+          state.status = 'active'
+          return json({ detail: 'This piece is not listed' }, 409)
+        },
+      })
+      await user.keyboard('{Enter}')
+      expect(
+        await screen.findByText('This piece is not listed'),
+      ).toHaveAttribute('role', 'alert')
+      await waitFor(() => expect(status()).toHaveValue('active'))
+      expect(screen.queryByText('Listed for sale')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      [
+        'skips it',
+        () => json({ ids: [], skipped: 1 }),
+        () => adminCopy.closetSold.notUndone,
+      ],
+      [
+        'answers 409',
+        () => json({ detail: 'Nothing to undo' }, 409),
+        () => 'Nothing to undo',
+      ],
+    ])(
+      'says so and reads the piece again when undo %s',
+      async (_, reply, said) => {
+        const { user } = await open({
+          undo: (state) => {
+            state.status = 'packed'
+            return reply()
+          },
+        })
+        await user.keyboard('{Enter}')
+        await user.click(await screen.findByRole('button', { name: 'Undo' }))
+        expect(await screen.findByText(said())).toHaveAttribute('role', 'alert')
+        await waitFor(() => expect(status()).toHaveValue('packed'))
+        expect(
+          screen.queryByRole('button', { name: 'Undo' }),
+        ).not.toBeInTheDocument()
+      },
+    )
   })
 })

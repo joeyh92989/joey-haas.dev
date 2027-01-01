@@ -103,7 +103,21 @@ export const LISTING_COPIES = 'grid grid-flow-col auto-cols-fr gap-2'
 /** Over a small button's look: a long word wraps rather than widening. */
 export const LISTING_COPY = 'h-auto! min-h-9 min-w-0 px-1! whitespace-normal!'
 
+/** What Mark sold opens in place (#1343): the label, then the field and the
+ *  two buttons on one line, then the message. */
+export const SOLD_FORM =
+  'grid max-w-[26rem] flex-[1_1_100%] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-md border border-line-card bg-background px-3 pt-2 pb-3 max-[700px]:max-w-none max-[700px]:px-2 max-[700px]:pb-2.5'
+export const SOLD_LABEL = 'col-span-full text-[0.8125rem]'
+export const SOLD_MONEY = 'flex min-w-24 items-center gap-2'
+export const SOLD_ACT = 'max-[700px]:px-2.5'
+/** Words under the field, without the page alert's box or its sticking; empty,
+ *  it takes no room. */
+export const SOLD_MESSAGE =
+  'static col-span-full m-0 border-0 bg-transparent p-0 text-sm text-destructive [overflow-wrap:anywhere] empty:sr-only'
+/** Review's toast after a sale, just above Listed for sale. */
+export const REVIEW_SALE = 'mt-6 max-w-[34rem]'
+
 /** The undo toast after an outcome. */
 export const CLOSET_TOAST =
-  'mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border bg-card px-4 py-2 [&_strong]:font-semibold'
+  'mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-border bg-card px-4 py-2 [&_strong]:font-semibold [&>[role=status]]:min-w-0 [&>[role=status]]:[overflow-wrap:anywhere]'
 export const CLOSET_TOAST_ACTS = 'flex gap-2'

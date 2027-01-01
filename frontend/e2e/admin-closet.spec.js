@@ -217,6 +217,15 @@ const STATES = [
     },
   },
   {
+    name: 'Mark sold open',
+    route: '/admin/closet/review',
+    scope: 'main',
+    prep: async (page) => {
+      await page.getByRole('button', { name: 'Mark sold' }).click()
+      await expect(page.getByLabel('Sold for (optional)')).toBeFocused()
+    },
+  },
+  {
     name: 'Pack month',
     route: '/admin/closet/review',
     scope: 'main',
@@ -1701,3 +1710,71 @@ test('closet review shots', async ({ page }) => {
     }
   }
 })
+
+// Mark sold (#1343): the field, a refused 0, the sale and its undo, on Review
+// and on the listed piece's page. Each step fits and passes axe.
+const SOLD_PAGES = [
+  { name: 'Review', route: '/admin/closet/review' },
+  { name: 'the garment page', route: '/admin/closet/l1' },
+]
+for (const { name, route } of SOLD_PAGES) {
+  for (const size of WIDTHS) {
+    for (const theme of THEMES) {
+      test(`Mark sold and undo on ${name} at ${size.width}px, ${theme}`, async ({
+        page,
+      }) => {
+        await mockCloset(page, { forSale: true })
+        await open(page, route, size, theme)
+        const markSold = page.getByRole('button', { name: 'Mark sold' })
+        const field = page.getByLabel('Sold for (optional)')
+        const fits = async () => {
+          expect(await sideways(page)).toBeLessThanOrEqual(0)
+          expect(await axeFresh(page)).toEqual([])
+        }
+
+        await markSold.click()
+        await expect(field).toBeFocused()
+        await expect(field).toHaveValue('')
+        if (size.width <= 700) {
+          const form = page.getByRole('form', { name: /^Mark sold/ })
+          for (const control of await form.locator('input, button').all())
+            expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(
+              44,
+            )
+        }
+        await fits()
+
+        await field.fill('0')
+        await field.press('Enter')
+        await expect(page.getByRole('alert')).toHaveText(
+          'Enter more than 0, or leave it empty.',
+        )
+        await fits()
+
+        await field.fill('45')
+        await field.press('Enter')
+        const toast = page.getByRole('status').filter({ hasText: 'Sold:' })
+        await expect(toast).toHaveText(/^Sold: Avery.*, \$45\.00$/)
+        const undo = page.getByRole('button', { name: 'Undo' })
+        if (route.endsWith('review')) {
+          // The toast is where the list was, not at the top of the page.
+          const [deckBox, toastBox] = await Promise.all([
+            page.locator('.review-deck').boundingBox(),
+            toast.boundingBox(),
+          ])
+          expect(toastBox.y).toBeGreaterThan(deckBox.y)
+          await expect(toast).toBeInViewport()
+        } else {
+          await expect(undo).toBeFocused()
+          await expect(page.getByLabel('Status')).toHaveValue('gone')
+        }
+        await fits()
+
+        await undo.click()
+        await expect(markSold).toBeFocused()
+        await expect(toast).toHaveCount(0)
+        await fits()
+      })
+    }
+  }
+}
