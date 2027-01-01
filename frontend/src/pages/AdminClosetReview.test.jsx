@@ -852,6 +852,69 @@ describe('AdminClosetReview', () => {
       expect(markSold('felt hat')).toHaveFocus()
     })
 
+    it('focuses the deck on Dismiss while another write is running', async () => {
+      const user = userEvent.setup()
+      let finish
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [KEEP]: () => new Promise((resolve) => (finish = resolve)),
+      })
+      await user.click(outcome('Keep'))
+      const toast = screen.getByRole('status').parentElement
+      await user.click(within(toast).getByRole('button', { name: 'Dismiss' }))
+      expect(screen.getByRole('heading', { name: 'never worn' })).toHaveFocus()
+      finish(json(kept))
+      await screen.findByText('Kept: never worn')
+    })
+
+    const tryAgain = () =>
+      screen.getByRole('button', { name: adminCopy.closetReview.tryAgain })
+
+    it('goes to the returned Mark sold on Try again after a sale’s undo', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+          json({}, 500),
+          review({ listed: [coat, hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: { ids: ['g9'], skipped: 0 },
+      })
+      await user.click(undoButton())
+      await screen.findByRole('alert')
+      await user.click(tryAgain())
+      await waitFor(() => expect(markSold('wool coat')).toHaveFocus())
+    })
+
+    it('goes to the deck on Try again when a later write went stale', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+          json({}, 500),
+          review({ listed: [hat], banner: null }),
+        ),
+        [SOLD]: answer(),
+        'POST /api/closet/review/dismiss': { turn_on: '2026-10-25' },
+      })
+      const banner = screen.getByRole('region', { name: 'Season turn' })
+      await user.click(within(banner).getByRole('button', { name: 'Dismiss' }))
+      await screen.findByRole('alert')
+      await user.click(tryAgain())
+      await waitFor(() =>
+        expect(
+          screen.getByRole('heading', { name: 'never worn' }),
+        ).toHaveFocus(),
+      )
+    })
+
     it('puts the next deck outcome’s toast back at the top', async () => {
       const user = userEvent.setup()
       await open(user, {

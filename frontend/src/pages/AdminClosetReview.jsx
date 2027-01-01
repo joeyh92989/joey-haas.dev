@@ -174,8 +174,9 @@ export default function AdminClosetReview() {
   const [review, setReview] = useState(null)
   const [error, setError] = useState(null)
   // A write that landed but whose fresh read failed: the page is behind.
-  // 'sale' for a sale or its undo, said above the list; else 'page'.
-  const [stale, setStale] = useState(false)
+  // `where` is 'sale' for a sale or its undo, said above the list; else
+  // 'page'. `row` is the sale's listed row, for focus after a retry.
+  const [stale, setStale] = useState(null)
   const [slow, setSlow] = useState(false)
   const [busy, setBusy] = useState(false)
   // Ids skipped and decided this visit. Each counts toward the deck's
@@ -295,14 +296,15 @@ export default function AdminClosetReview() {
    * `{ok: false, status, message}`. The error is set for the page unless
    * `quiet`, where the caller shows the message. A 409 reads the review again
    * too (`fresh`), since it means the page is behind what the server holds.
+   * `row` is kept if the write lands and the fresh read does not.
    */
-  async function write(path, body, { quiet = false } = {}) {
+  async function write(path, body, { quiet = false, row = null } = {}) {
     if (busyRef.current) return { ok: false, status: null, message: null }
     busyRef.current = true
     setBusy(true)
     setError(null)
     setSaleError(null)
-    setStale(false)
+    setStale(null)
     const failed = (status, message) => {
       if (!quiet) setError(message)
       return { ok: false, status, message }
@@ -324,7 +326,7 @@ export default function AdminClosetReview() {
       // Pack, sell, donate, unpack and undo all change garments.
       await refreshGarments(queryClient)
       const behind = !(await refresh())
-      if (behind) setStale(quiet ? 'sale' : 'page')
+      if (behind) setStale({ where: quiet ? 'sale' : 'page', row })
       return { ok: true, answer, behind }
     } catch {
       return failed(null, ACTION_ERROR)
@@ -340,8 +342,8 @@ export default function AdminClosetReview() {
     setBusy(true)
     try {
       if (await refresh()) {
-        setStale(false)
-        focusAfter(toast?.sale ? { ...toast.sale, sold: true } : null)
+        setStale(null)
+        focusAfter(stale.row)
       }
     } finally {
       busyRef.current = false
@@ -408,7 +410,7 @@ export default function AdminClosetReview() {
     const result = await write(
       `/api/closet/garments/${id}/sold`,
       price === null ? undefined : { sold_price: price },
-      { quiet: true },
+      { quiet: true, row: { id, index, sold: true } },
     )
     if (!result.ok) {
       // A 409 took the row, and the field with it: the words move above.
@@ -445,7 +447,7 @@ export default function AdminClosetReview() {
     const result = await write(
       '/api/closet/undo',
       { token },
-      { quiet: Boolean(sale) },
+      { quiet: Boolean(sale), row: sale ? { id: sale.id } : null },
     )
     // A 409 means the undo is gone (spent, replaced or stale): the toast
     // offering it goes too, and the route's words stay in the error.
@@ -494,7 +496,8 @@ export default function AdminClosetReview() {
       onUndo={undo}
       onDismiss={() => {
         setToast(null)
-        if (toast.sale) focusAfter({ ...toast.sale, sold: true })
+        // Every Mark sold is disabled while a write runs: the deck then.
+        if (toast.sale) focusAfter(busy ? null : { ...toast.sale, sold: true })
       }}
     />
   )
@@ -526,7 +529,7 @@ export default function AdminClosetReview() {
           {error}
         </p>
       )}
-      {stale !== 'sale' && staleLine}
+      {stale?.where !== 'sale' && staleLine}
       {!toast?.sale && undoToast}
       {!review && !error && (
         <p className="muted" role="status">
@@ -591,14 +594,14 @@ export default function AdminClosetReview() {
             />
           )}
 
-          {(saleError || toast?.sale || stale === 'sale') && (
+          {(saleError || toast?.sale || stale?.where === 'sale') && (
             <div className={REVIEW_SALE}>
               {saleError && (
                 <p className="admin-error" role="alert">
                   {saleError}
                 </p>
               )}
-              {stale === 'sale' && staleLine}
+              {stale?.where === 'sale' && staleLine}
               {toast?.sale && undoToast}
             </div>
           )}
