@@ -29,9 +29,9 @@ Out: fees, shipping, the marketplace's name, a total on Insights (#1344), changi
 
 ## Decisions
 
-For the owner to confirm:
+Confirmed by the owner on 2027-01-01:
 
-| # | Decision | Recommendation |
+| # | Decision | Choice |
 |---|---|---|
 | 1 | Where the price lives | On the sale's own row, `garment_decisions.sold_price`. Undo already deletes that row, and a second sale gets its own |
 | 2 | A `gone` garment brought back by hand | Write a `kept` decision, so #1344 does not count the old sale. Side effect: Review does not flag the piece until the next season turn |
@@ -89,7 +89,7 @@ tiles and due-back keep the filter.
 
 ### Screen
 
-Recommended mockup: `mockups/2026-12-31-sold-price/a-inline.html` (not in git). The row's buttons, or
+Chosen mockup: `mockups/2026-12-31-sold-price/a-inline.html` (not in git). The row's buttons, or
 the garment page's line, are replaced in place by the field and its own buttons.
 
 - "Sold for (optional)", `$`, an empty number field (`inputmode="decimal"`, no placeholder), an
