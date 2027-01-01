@@ -710,6 +710,19 @@ async def test_mark_sold_without_a_price(sessionmaker_for_test, body):
     assert await sale_prices(sessionmaker_for_test) == [("sold", None)]
 
 
+async def test_mark_sold_with_a_json_header_and_no_body(sessionmaker_for_test):
+    """What the page sends for an empty price."""
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        answer = await client.post(
+            f"/api/closet/garments/{ids['jacket']}/sold",
+            headers={"Content-Type": "application/json"},
+            content=b"",
+        )
+    assert answer.status_code == 200
+    assert answer.json()["sold_price"] is None
+
+
 @pytest.mark.parametrize(
     ("sent", "answered"),
     [("12.50", "12.50"), ("12.5", "12.50"), ("999999.99", "999999.99")],

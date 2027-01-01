@@ -258,9 +258,9 @@ export default function AdminClosetReview() {
     } else if (row) {
       const all = [...pageRef.current.querySelectorAll('[data-sold-open]')]
       if (row.sold) {
-        // The row now in the sold one's place, else the one before.
+        // The row now in the sold one's place, else the last one left.
         const rest = all.filter((el) => el.dataset.soldOpen !== row.id)
-        button = rest[row.index] ?? rest[row.index - 1]
+        button = rest[row.index] ?? rest.at(-1)
       } else {
         button = all.find((el) => el.dataset.soldOpen === row.id)
       }
@@ -461,7 +461,10 @@ export default function AdminClosetReview() {
     }
     setToast(null)
     if (!sale) return focusDeck()
-    if (result.answer.skipped > 0) setSaleError(adminCopy.closetSold.notUndone)
+    // A piece deleted elsewhere is in neither `ids` nor `skipped`.
+    const { ids, skipped } = result.answer
+    if (skipped > 0 || !ids.includes(sale.id))
+      setSaleError(adminCopy.closetSold.notUndone)
     focusAfter({ id: sale.id })
   }
 

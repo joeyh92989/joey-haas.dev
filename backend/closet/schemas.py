@@ -531,7 +531,7 @@ class ReviewOut(BaseModel):
 
 
 class DecisionOut(BaseModel):
-    """`POST /garments/{id}/decision` and `/sold`."""
+    """`POST /garments/{id}/decision`."""
 
     undo: str
     id: str

@@ -48,11 +48,14 @@ function json(body, status = 200) {
  * serves `GET /api/closet/garments/g1` (the piece) is answered by the list
  * `{garments: [piece]}` at the list's path.
  */
+const LIST = 'GET /api/closet/garments'
+
 function listed(handlers) {
   const out = { ...handlers }
   for (const [key, handler] of Object.entries(handlers)) {
-    if (key === 'GET /api/closet/garments/g1')
-      out['GET /api/closet/garments'] = async (options) => {
+    // A test that serves the list itself (a deleted piece) keeps its own.
+    if (key === 'GET /api/closet/garments/g1' && !handlers[LIST])
+      out[LIST] = async (options) => {
         const response = await handler(options)
         return response.ok
           ? json({ garments: [await response.json()] })
@@ -127,9 +130,10 @@ describe('AdminGarment', () => {
       warmth: 3,
       formality: null,
       seasons: [4],
-      status: 'active',
       brand: null,
     })
+    // Untouched: the route makes an untagged piece active.
+    expect(patch.body).not.toHaveProperty('status')
   })
 
   it('shows Graphic print as Not set and keeps null on a save that did not touch it', async () => {
@@ -1125,7 +1129,10 @@ describe('AdminGarment', () => {
     // The list follows what the sale and its undo did.
     function serve({ sold, undo, state = { status: 'listed' } } = {}) {
       return stubApi({
-        'GET /api/closet/garments/g1': () => json({ ...LISTED, ...state }),
+        'GET /api/closet/garments': () =>
+          json({ garments: state.deleted ? [] : [{ ...LISTED, ...state }] }),
+        'GET /api/closet/garments/g1': () =>
+          state.deleted ? json({}, 404) : json({ ...LISTED, ...state }),
         [SOLD]: (options) => {
           if (sold) return sold(state, options)
           state.status = 'gone'
@@ -1373,5 +1380,26 @@ describe('AdminGarment', () => {
         await waitFor(() => expect(status()).toHaveFocus())
       },
     )
+
+    it('does not show a piece deleted elsewhere as listed on undo', async () => {
+      const { user } = await open({
+        undo: (state) => {
+          state.deleted = true
+          return json({ ids: [], skipped: 0 })
+        },
+      })
+      await user.keyboard('{Enter}')
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      expect(
+        await screen.findByText(adminCopy.closetSold.notUndone),
+      ).toHaveAttribute('role', 'alert')
+      expect(
+        await screen.findByText('No garment has this id.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Listed for sale')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Undo' }),
+      ).not.toBeInTheDocument()
+    })
   })
 })

@@ -298,9 +298,10 @@ export default function AdminGarment() {
         setSaleError(message)
         return
       }
-      const { skipped } = await response.json()
+      const { ids, skipped } = await response.json()
       setSale(null)
-      if (skipped > 0) {
+      // A piece deleted elsewhere is in neither `ids` nor `skipped`.
+      if (skipped > 0 || !ids.includes(id)) {
         await reread()
         setSaleError(adminCopy.closetSold.notUndone)
       } else {

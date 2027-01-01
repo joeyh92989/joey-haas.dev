@@ -32,7 +32,7 @@ describe('GarmentForm state', () => {
     expect(bodyFrom(formFrom(plain), plain).graphic).toBe(false)
   })
 
-  it('saves an untagged garment as active, blanks as null', () => {
+  it('leaves an untouched untagged status to the route, blanks as null', () => {
     const body = bodyFrom({ ...formFrom(garment), notes: '  ' }, garment)
     expect(body).toMatchObject({
       name: 'Navy oxford',
@@ -40,10 +40,15 @@ describe('GarmentForm state', () => {
       subtype: null,
       notes: null,
       acquired_on: null,
-      status: 'active',
-      back_on: null,
       seasons: [3, 4, 5],
     })
+    expect(body).not.toHaveProperty('status')
+    expect(body).not.toHaveProperty('back_on')
+  })
+
+  it('sends a status chosen on an untagged garment', () => {
+    const chosen = { ...formFrom(garment), status: 'listed' }
+    expect(bodyFrom(chosen, garment).status).toBe('listed')
   })
 
   it('leaves out a status and month that did not change', () => {

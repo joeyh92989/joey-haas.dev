@@ -838,6 +838,37 @@ describe('AdminClosetReview', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
+    it('says so, without the row, when the sold piece was deleted', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: { ids: [], skipped: 0 },
+      })
+      await user.click(undoButton())
+      isAbove(await screen.findByText(adminCopy.closetSold.notUndone))
+      expect(screen.queryByText('wool coat')).not.toBeInTheDocument()
+    })
+
+    it('focuses the last row when several left and the place is past it', async () => {
+      const user = userEvent.setup()
+      stub({
+        'GET /api/closet/review': reads(
+          review({ listed: [hat, boots, coat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+      })
+      renderPage()
+      await screen.findByText('wool coat')
+      await user.click(markSold('wool coat'))
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(markSold('felt hat')).toHaveFocus())
+    })
+
     it('goes to the row in the sold one’s place on Dismiss', async () => {
       const user = userEvent.setup()
       await sell(user, {

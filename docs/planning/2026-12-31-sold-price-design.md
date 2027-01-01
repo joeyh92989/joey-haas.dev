@@ -44,10 +44,11 @@ My calls:
    `/sold` answers with `sold_price`; when a price was sent and the answer lacks it, the page says
    "Marked sold, but the price wasn’t saved. Undo to try again later."
 2. **The garment form follows the sale.** A form drawn before Mark sold must not put the piece back
-   to `listed`. The form sends `status` only when it differs from the garment's (and `back_on` only
-   with it, or for a changed month), so a page left open while the piece was sold elsewhere does not
-   undo the sale. When the garment's status changes outside the form, the form takes the new status
-   and keeps its other unsaved edits.
+   to `listed`. The form sends `status` only when it differs from what it was filled with (and
+   `back_on` only with it, or for a changed month), so a page left open while the piece was sold
+   elsewhere does not undo the sale. An `untagged` piece shows as `active` and sends nothing
+   either: the route makes it active. When the garment's status changes outside the form, the form
+   takes the new status and keeps its other unsaved edits.
 3. **The hand save locks its row** before it compares the old status with the new one, as Review's
    writes do, so two saves cannot both write a `kept` row.
 4. **Any status counts as brought back**: `gone` to `active`, `packed` or `listed`. Undo does not go

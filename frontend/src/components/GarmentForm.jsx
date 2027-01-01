@@ -81,16 +81,18 @@ export function formFrom(garment) {
 
 /**
  * The PATCH body: every field, blanks as null. `status` is sent only when it
- * differs from the garment's, so a page left open while the piece was sold
- * elsewhere can't list it again. `back_on`, as its month's 1st, goes with a
- * sent status or a changed month.
+ * differs from the one the form was filled with (an untagged piece's is
+ * `active`), so a page left open while the piece was sold elsewhere can't
+ * undo the sale. `back_on`, as its month's 1st, goes with a sent status or a
+ * changed month.
  */
 export function bodyFrom(form, garment) {
   const blank = (value) => (value === '' ? null : value)
   const { status, back_on, ...fields } = form
   const packed = status === 'packed'
-  const moved = status !== garment.status
-  const newMonth = packed && back_on !== formFrom(garment).back_on
+  const drawn = formFrom(garment)
+  const moved = status !== drawn.status
+  const newMonth = packed && back_on !== drawn.back_on
   return {
     ...fields,
     name: blank(form.name.trim()),
@@ -191,8 +193,8 @@ function Color({ label, name, hex, onName, onHex }) {
 
 /**
  * The garment's edit form: everything the tagger fills, by hand. Saving an
- * untagged garment makes it active (the route does the same when no status
- * is sent). Delete asks once more before it removes the garment and its
+ * untagged garment makes it active (the form sends no status it did not
+ * change, and the route does the rest). Delete asks once more before it removes the garment and its
  * photo. When the garment's status or `back_on` changes outside the form
  * (marked sold, or that undone), the form takes the new value and keeps its
  * other unsaved edits.
