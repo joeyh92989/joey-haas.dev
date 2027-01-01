@@ -131,21 +131,21 @@ Files: `backend/migrations/versions/0053_garment_sold_price.py`, `backend/closet
 `test_closet_review.py`, `test_closet_models.py`, `test_closet_response_models.py`,
 `test_migrations.py`, `test_schema_check.py`, plus the hand-save tests beside the existing ones.
 
-- [ ] Every row of the API table has a test, and a refused price leaves the garment `listed`.
-- [ ] Undo removes the row and its price.
-- [ ] The check constraint refuses a price on another outcome, and a price of 0.
-- [ ] A `listed` garment without a category is on Review and can be marked sold, and does not enter
+- [x] Every row of the API table has a test, and a refused price leaves the garment `listed`.
+- [x] Undo removes the row and its price.
+- [x] The check constraint refuses a price on another outcome, and a price of 0.
+- [x] A `listed` garment without a category is on Review and can be marked sold, and does not enter
       the deck or the tiles.
-- [ ] `gone` to each other status by hand writes one `kept` row dated today; a save that leaves the
+- [x] `gone` to each other status by hand writes one `kept` row dated today; a save that leaves the
       garment `gone`, and an undo, write none.
-- [ ] `0053` passes upgrade, downgrade, upgrade and the Neon rehearsal.
+- [x] `0053` passes upgrade, downgrade, upgrade and the Neon rehearsal.
 
 ### 2. The form follows the sale
 
 Files: `frontend/src/components/GarmentForm.jsx` and its test.
 
-- [ ] A status changed from outside reaches the form, and an unsaved name edit survives it.
-- [ ] An unsaved status choice survives when the garment's own status has not changed.
+- [x] A status changed from outside reaches the form, and an unsaved name edit survives it.
+- [x] An unsaved status choice survives when the garment's own status has not changed.
 
 ### 3. The price field on both pages
 
@@ -154,20 +154,20 @@ Files: a shared component with its test, `components/closetReviewClasses.js`,
 `frontend/e2e/closet-mocks.js`, `frontend/e2e/admin-closet.spec.js`, `docs/design-system.md`,
 `frontend/CLAUDE.md`, the changelog.
 
-- [ ] Mark sold opens an empty field on both pages; the suggested price never appears in it.
-- [ ] Empty saves; 0 is refused beside the field; a failed save keeps what was typed.
-- [ ] Both pages offer Undo, and after an undo the garment is `listed` again on both.
-- [ ] An answer without `sold_price`, when one was sent, shows call 1's words.
-- [ ] Marking sold on the garment page and then saving the form leaves the garment `gone`.
-- [ ] Keyboard and focus behave as the chosen mockup does.
-- [ ] The browser test covers both pages at the review widths and in both themes, with no sideways
+- [x] Mark sold opens an empty field on both pages; the suggested price never appears in it.
+- [x] Empty saves; 0 is refused beside the field; a failed save keeps what was typed.
+- [x] Both pages offer Undo, and after an undo the garment is `listed` again on both.
+- [x] An answer without `sold_price`, when one was sent, shows call 1's words.
+- [x] Marking sold on the garment page and then saving the form leaves the garment `gone`.
+- [x] Keyboard and focus behave as the chosen mockup does.
+- [x] The browser test covers both pages at the review widths and in both themes, with no sideways
       scroll and no axe violation, and covers sold, then undo.
-- [ ] After a sale on Review the toast is above the Listed list, also when no row is left.
-- [ ] Matches the chosen mockup at 400px and 1280px.
+- [x] After a sale on Review the toast is above the Listed list, also when no row is left.
+- [x] Matches the chosen mockup at 400px and 1280px.
 
 ### 4. Learning
 
-- [ ] `docs/learnings.md`: a test of a period rule uses fixed dates and covers the period's last day
+- [x] `docs/learnings.md`: a test of a period rule uses fixed dates and covers the period's last day
       (PR #1360).
 
 ## Ship notes
@@ -195,4 +195,21 @@ Files: a shared component with its test, `components/closetReviewClasses.js`,
 ## Second opinion
 
 Plan gate not run: no ADR. The storage decision was reviewed in the spike (findings 1, 4 and 9).
-The branch review runs before the PR.
+
+Final review (the branch has a migration), `gemini-4-neon-high`, conversation
+`4cbe93af-efa6-41a6-ab82-b3a99633c9cd`, 2027-01-01, on `c3fd7d77`. A first run,
+`c78ebed6-1dff-4ca2-8b78-04d1671dc874`, ended empty after a denied shell command. Verdict: fix first.
+Each claim was checked in the code.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Undoing a sale of a garment deleted elsewhere shows it as listed | Important | Accepted: an answer without the garment's id is "not undone" |
+| 2 | A page open since before tagging still sends `active` and can cancel a later sale | Important | Accepted: an untouched status is never sent |
+| 3 | No ref guard on the garment page's writes | Important | Rejected: the buttons are disabled before a second click can land |
+| 4 | The list's re-read after a sale is not awaited | Important | Rejected: both copies are patched at once and the re-read cancels an older one |
+| 5 | Sold, brought back and marked gone by hand, then an old tab's Undo deletes the sale row | Important | Lowered to minor and noted: three hand steps and a stale tab; the sale was already superseded |
+| 6 | An empty body with a JSON content type is untested | Minor | Accepted: test added; it works |
+| 7 | A thrown error could leave the form on "Saving…" | Minor | Noted: the handlers catch their own failures |
+| 8 | Focus after an undo whose re-read failed | Minor | Accepted, already in `1da57f5b`: Try again returns to the row |
+| 9 | Focus misses when several rows leave the list at once | Minor | Accepted: the last row left takes it |
+| 10 | Listed rows are read twice; a docstring names the wrong route | Minor | Docstring fixed. The second read is one small query and stays |
