@@ -182,7 +182,9 @@ function Color({ label, name, hex, onName, onHex }) {
  * The garment's edit form: everything the tagger fills, by hand. Saving an
  * untagged garment makes it active (the route does the same when no status
  * is sent). Delete asks once more before it removes the garment and its
- * photo.
+ * photo. When the garment's status changes outside the form (marked sold, or
+ * that undone), the form takes the new status and `back_on` and keeps its
+ * other unsaved edits.
  *
  * @param {object} props
  * @param {object} props.garment A `GarmentOut` row.
@@ -193,6 +195,14 @@ function Color({ label, name, hex, onName, onHex }) {
 export default function GarmentForm({ garment, onSave, onDelete, busy }) {
   const [form, setForm] = useState(() => formFrom(garment))
   const [confirming, setConfirming] = useState(false)
+  // Adjusted during render: a save sends every field, so a stale status here
+  // would overwrite the one just set outside the form.
+  const [seenStatus, setSeenStatus] = useState(garment.status)
+  if (garment.status !== seenStatus) {
+    const { status, back_on } = formFrom(garment)
+    setSeenStatus(garment.status)
+    setForm((current) => ({ ...current, status, back_on }))
+  }
   const set = (key) => (value) =>
     setForm((current) => ({ ...current, [key]: value }))
   const src = originalImageUrl(garment)

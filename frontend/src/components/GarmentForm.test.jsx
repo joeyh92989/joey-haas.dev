@@ -123,3 +123,67 @@ describe('GarmentForm price paid', () => {
     expect(onSave.mock.calls[1][0].paid).toBe('25.5')
   })
 })
+
+describe('GarmentForm status changed from outside', () => {
+  const listed = { ...garment, status: 'listed' }
+  const renderForm = (start = listed) => {
+    const onSave = vi.fn().mockResolvedValue()
+    const form = (next) => (
+      <GarmentForm
+        garment={next}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        busy={false}
+      />
+    )
+    const { rerender } = render(form(start))
+    const save = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      return onSave.mock.lastCall[0]
+    }
+    return { rerender: (next) => rerender(form(next)), save }
+  }
+
+  it('saves the new status', async () => {
+    const { rerender, save } = renderForm()
+    rerender({ ...listed, status: 'gone' })
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('gone')
+    expect((await save()).status).toBe('gone')
+  })
+
+  it('keeps an unsaved name through a status change', async () => {
+    const { rerender, save } = renderForm()
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Blue oxford')
+    rerender({ ...listed, status: 'gone' })
+    expect(await save()).toMatchObject({ name: 'Blue oxford', status: 'gone' })
+  })
+
+  it('keeps an unsaved status choice when another field changes', async () => {
+    const { rerender, save } = renderForm()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Status' }),
+      'active',
+    )
+    rerender({ ...listed, in_hamper: true })
+    expect((await save()).status).toBe('active')
+  })
+
+  it('follows a sale and then its undo back to listed', async () => {
+    const { rerender, save } = renderForm()
+    rerender({ ...listed, status: 'gone' })
+    expect((await save()).status).toBe('gone')
+    rerender({ ...listed })
+    expect((await save()).status).toBe('listed')
+  })
+
+  it('takes back_on from the garment along with the status', async () => {
+    const { rerender, save } = renderForm()
+    rerender({ ...listed, status: 'packed', back_on: '2027-05-01' })
+    expect(await save()).toMatchObject({
+      status: 'packed',
+      back_on: '2027-05-01',
+    })
+  })
+})
