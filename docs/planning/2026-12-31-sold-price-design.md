@@ -1,7 +1,8 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1343
+pr: 1366
 epic: 366
 kind: feature
 mode: gated
