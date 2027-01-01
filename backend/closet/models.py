@@ -565,6 +565,10 @@ class GarmentDecision(Base):
 
     __tablename__ = "garment_decisions"
     __table_args__ = (
+        CheckConstraint(
+            "sold_price IS NULL OR (outcome = 'sold' AND sold_price > 0)",
+            name="garment_decisions_sold_price",
+        ),
         Index("ix_garment_decisions_garment", "garment_id", "decided_on"),
     )
 
@@ -577,6 +581,8 @@ class GarmentDecision(Base):
     )
     decided_on: Mapped[date] = mapped_column(Date, nullable=False)
     back_on: Mapped[date | None] = mapped_column(Date)
+    # What a sale brought back, USD (migration 0053): only on a `sold` row.
+    sold_price: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now_column()
 

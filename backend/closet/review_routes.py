@@ -16,6 +16,10 @@
   away `packed` with its month, Sell `listed`, Donate `donated`, Mark sold
   `sold`) and moves the status (`packed`, `listed`, `gone`). Pack all
   writes one per garment; Unpack all only moves status (no outcome).
+- **Mark sold** may record what the piece sold for (`sold_price` on its
+  decision row, so Undo drops it with the row) and answers with it. The
+  listed garments are read on their own: one with no category is listed too,
+  though it is not in the deck, the tiles or due-back.
 - **Writes lock their rows** (`SELECT … FOR UPDATE`) and check the status
   again under the lock, so two tabs or a double tap cannot both decide the
   same piece. Pack all leaves out a piece kept since the turn, as the deck
@@ -47,10 +51,11 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -64,6 +69,7 @@ from closet.schemas import (
     MovedOut,
     OpinionJobOut,
     ReviewOut,
+    SoldOut,
     UndoOut,
 )
 from closet.wardrobe.garment_out import garment_out
@@ -119,6 +125,13 @@ OUTCOMES: dict[str, tuple[GarmentOutcome, GarmentStatus | None]] = {
 class DecisionIn(BaseModel):
     outcome: Outcome
     back_on: date | None = None  # Pack away's month; any day in it
+
+
+class SoldIn(BaseModel):
+    # What it sold for, USD: above 0, up to 999999.99, two decimals at most.
+    sold_price: Decimal | None = Field(
+        default=None, gt=0, lt=1_000_000, max_digits=8, decimal_places=2
+    )
 
 
 class UndoIn(BaseModel):
@@ -258,7 +271,7 @@ async def _deck(
     session: AsyncSession, day: date
 ) -> tuple[list[closet.Flagged], list[closet.Held], dict[str, Garment], dict]:
     profile = profile_out(await load_profile(session))
-    held, rows, _wears, _last = await _load(session, day)
+    held, rows, wears, last = await _load(session, day)
     turn, is_open = await _turn_state(session, day, profile)
     kept = await _kept_since(session, turn.on)
     cards = closet.deck(held, day, is_open, kept)
@@ -266,7 +279,14 @@ async def _deck(
         cards,
         held,
         rows,
-        {"profile": profile, "turn": turn, "open": is_open, "kept": kept},
+        {
+            "profile": profile,
+            "turn": turn,
+            "open": is_open,
+            "kept": kept,
+            "wears": wears,
+            "last": last,
+        },
     )
 
 
@@ -306,7 +326,16 @@ async def review(
     if _stale_batch(batch, day):
         batch = {}
     opinions = batch.get("opinions") or {}
-    by_id = {h.id: h for h in held}
+    # Read apart from the deck's garments: a listed piece with no category
+    # must still be here to be marked sold.
+    listed = (
+        await session.scalars(
+            select(Garment)
+            .where(Garment.status == GarmentStatus.LISTED)
+            .order_by(Garment.created_at, Garment.id)
+        )
+    ).all()
+    rows = rows | {str(row.id): row for row in listed}
 
     dirty = await derived_dirty(session, rows.values())
     prices = await product_prices(session, [row.id for row in rows.values()])
@@ -317,8 +346,8 @@ async def review(
             row,
             dirty=row.id in dirty,
             has_image=row.id in photos,
-            wears_12mo=by_id[garment_id].wears_12mo,
-            last_worn=by_id[garment_id].last_worn,
+            wears_12mo=state["wears"].get(garment_id, 0),
+            last_worn=state["last"].get(garment_id),
             product_price=prices.get(row.id),
         )
 
@@ -374,7 +403,7 @@ async def review(
             for card in cards
         ],
         "due_back": [out(h.id) for h in due],
-        "listed": [out(h.id) for h in held if h.status == "listed"],
+        "listed": [out(str(row.id)) for row in listed],
         "sizes": sizes,
         "opinion_batch_on": batch.get("batch_on"),
     }
@@ -487,23 +516,31 @@ async def decide(
     return {"undo": token, "id": str(row.id), "status": row.status.value}
 
 
-@router.post("/garments/{garment_id}/sold", response_model=DecisionOut)
+@router.post("/garments/{garment_id}/sold", response_model=SoldOut)
 async def mark_sold(
     garment_id: uuid.UUID,
+    body: SoldIn | None = None,
     session: AsyncSession = Depends(get_session),
     deps: ReviewDeps = Depends(get_deps),
 ) -> dict[str, Any]:
-    """A listed garment sold: gone, dated."""
+    """A listed garment sold: gone, dated, with its price when one is given."""
     row = await _found(session, garment_id)
     if row.status != GarmentStatus.LISTED:
         raise HTTPException(status_code=409, detail="Only a listed garment can be sold")
     decision = _decision(row, GarmentOutcome.SOLD, deps.today())
+    price = body.sold_price if body else None
+    decision.sold_price = price
     token = await _remember(session, [(row, GarmentStatus.GONE, None)], [decision])
     session.add(decision)
     row.status = GarmentStatus.GONE
     row.back_on = None
     await session.commit()
-    return {"undo": token, "id": str(row.id), "status": row.status.value}
+    return {
+        "undo": token,
+        "id": str(row.id),
+        "status": row.status.value,
+        "sold_price": None if price is None else f"{price:.2f}",
+    }
 
 
 @router.post("/pack-all", response_model=MovedOut)

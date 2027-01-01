@@ -5,9 +5,11 @@ reads it: enum values, the bytea image, the JSONB defaults and the cascades.
 """
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from models import (
     ClosetDayOverride,
@@ -129,3 +131,31 @@ async def test_day_override_round_trips_with_null_fields(sessionmaker_for_test):
         assert empty.updated_at is not None
         full = await session.get(ClosetDayOverride, date(2026, 11, 13))
         assert (full.occasion, full.bike) == ("casual", True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("outcome", "price"),
+    [
+        (GarmentOutcome.KEPT, "5.00"),
+        (GarmentOutcome.SOLD, "0"),
+        (GarmentOutcome.SOLD, "-1"),
+    ],
+)
+async def test_only_a_sale_takes_a_price_above_zero(
+    sessionmaker_for_test, outcome, price
+):
+    async with sessionmaker_for_test() as session:
+        garment = Garment()
+        session.add(garment)
+        await session.flush()
+        session.add(
+            GarmentDecision(
+                garment_id=garment.id,
+                outcome=outcome,
+                decided_on=date(2026, 11, 9),
+                sold_price=Decimal(price),
+            )
+        )
+        with pytest.raises(IntegrityError, match="garment_decisions_sold_price"):
+            await session.flush()

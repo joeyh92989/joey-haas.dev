@@ -169,6 +169,10 @@ only while its item is public, and a comic part, year or month page only when th
   "Opinion:". A failed Sunday run keeps last week's `opinion.batch` and
   writes the reason to `opinion.last_run` (the Jobs page's Closet opinions
   row reads it through `GET /api/closet/status`).
+- **Sale price (#1343, migration `0053`):** `POST /garments/{id}/sold` takes an optional
+  `sold_price`, kept on that sale's `garment_decisions` row (Undo drops both) and repeated in the
+  answer. `GET /review` lists every `listed` garment, categorised or not. A hand save that brings
+  a `gone` garment back writes a `kept` decision.
 - **Review writes go through `closet/review_routes.py`**: one
   `garment_decisions` row per outcome, and one level of undo under
   `closet_settings["review.undo"]` that puts back exactly what the last

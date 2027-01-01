@@ -538,6 +538,13 @@ class DecisionOut(BaseModel):
     status: str
 
 
+class SoldOut(DecisionOut):
+    """`POST /garments/{id}/sold`: the price repeated, "12.50" or null, so the
+    page can tell that it was saved."""
+
+    sold_price: str | None
+
+
 class MovedOut(BaseModel):
     """`POST /pack-all` and `/unpack-all`; `undo` is null when nothing moved."""
 

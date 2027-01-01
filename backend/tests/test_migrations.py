@@ -119,6 +119,7 @@ def _diff_against_models(connection) -> list:
     before_queue = version is not None and version < "0050"
     before_luma = version is not None and version < "0051"
     before_read_dates = version is not None and version < "0052"
+    before_sold_price = version is not None and version < "0053"
     return [
         entry
         for entry in diff
@@ -150,6 +151,7 @@ def _diff_against_models(connection) -> list:
         and not (before_queue and _is_queue_addition(entry))
         and not (before_luma and _is_luma_addition(entry))
         and not (before_read_dates and _is_read_date_addition(entry))
+        and not (before_sold_price and _is_sold_price_addition(entry))
     ]
 
 
@@ -174,6 +176,15 @@ def _is_read_date_addition(entry) -> bool:
         entry[0] == "add_column"
         and entry[2] in {"comic_issues", "comic_volumes"}
         and entry[3].name == "read_on"
+    )
+
+
+def _is_sold_price_addition(entry) -> bool:
+    """The autogenerate entry for 0053's garment_decisions.sold_price column."""
+    return (
+        entry[0] == "add_column"
+        and entry[2] == "garment_decisions"
+        and entry[3].name == "sold_price"
     )
 
 
@@ -4226,6 +4237,76 @@ async def test_0052_cycle_adds_read_dates_that_need_a_read_mark(clean_database):
                     "SELECT count(*) FROM information_schema.columns "
                     "WHERE column_name = 'read_on' "
                     "AND table_name IN ('comic_issues', 'comic_volumes')"
+                )
+            )
+            == 0
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0053: what a garment sold for (#1343). ---------------------------
+
+
+@pytest.mark.asyncio
+async def test_0053_cycle_adds_a_price_only_a_sale_can_carry(clean_database):
+    assert _alembic("upgrade", "0052").returncode == 0
+    async with clean_database.begin() as connection:
+        garment_id = await connection.scalar(
+            text(
+                "INSERT INTO garments (id, status, seasons, tag_attempts) VALUES "
+                "(gen_random_uuid(), 'gone', '[]', 0) RETURNING id"
+            )
+        )
+        for outcome in ("sold", "kept"):
+            await connection.execute(
+                text(
+                    "INSERT INTO garment_decisions "
+                    "(id, garment_id, outcome, decided_on) VALUES "
+                    "(gen_random_uuid(), :g, :o, :day)"
+                ),
+                {"g": garment_id, "o": outcome, "day": date(2026, 1, 2)},
+            )
+    up = _alembic("upgrade", "0053")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        # Additive: the existing rows stay, with no price made up for them.
+        rows = await connection.execute(
+            text("SELECT sold_price FROM garment_decisions")
+        )
+        assert rows.scalars().all() == [None, None]
+        await connection.execute(
+            text(
+                "UPDATE garment_decisions SET sold_price = 12.50 WHERE outcome = 'sold'"
+            )
+        )
+        for change in (
+            "SET sold_price = 0 WHERE outcome = 'sold'",
+            "SET sold_price = 5 WHERE outcome = 'kept'",
+        ):
+            with pytest.raises(IntegrityError, match="garment_decisions_sold_price"):
+                async with connection.begin_nested():
+                    await connection.execute(text(f"UPDATE garment_decisions {change}"))
+    down = _alembic("downgrade", "0052")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_name = 'garment_decisions' "
+                    "AND column_name = 'sold_price'"
+                )
+            )
+            == 0
+        )
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM pg_constraint "
+                    "WHERE conname = 'garment_decisions_sold_price'"
                 )
             )
             == 0

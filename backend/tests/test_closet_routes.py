@@ -1,5 +1,6 @@
 """The Closet's admin routes (closet/wardrobe/): garments, photos, profile."""
 
+import asyncio
 import io
 import uuid
 from contextlib import asynccontextmanager
@@ -13,15 +14,18 @@ from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 from closet.routes import install
+from closet.wardrobe import garments as garment_routes
 from closet.wardrobe.base import STATUS_KEYS
 from closet.wardrobe.deps import ClosetDeps
 from models import (
     ClosetProfile,
     ClosetSetting,
     Garment,
+    GarmentDecision,
     GarmentFeedback,
     GarmentFeedbackKind,
     GarmentImage,
+    GarmentOutcome,
     GarmentStatus,
     GarmentTagSource,
     Wear,
@@ -690,3 +694,78 @@ async def test_no_feedback_means_no_temperature_flags(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         body = (await client.get("/api/closet/garments")).json()
     assert body["temperature_flags"] == []
+
+
+# --- a gone garment brought back by hand (#1343) ----------------------------
+
+BACK_DAY = date(2026, 11, 20)
+
+
+async def _decided(factory) -> list[tuple[uuid.UUID, GarmentOutcome, date]]:
+    async with factory() as session:
+        rows = await session.scalars(select(GarmentDecision))
+        return [(r.garment_id, r.outcome, r.decided_on) for r in rows]
+
+
+@pytest.mark.parametrize("status", ["active", "packed", "listed"])
+async def test_bringing_a_gone_garment_back_writes_a_kept_row(
+    sessionmaker_for_test, monkeypatch, status
+):
+    monkeypatch.setattr(garment_routes, "owner_today", lambda: BACK_DAY)
+    row = await _garment(sessionmaker_for_test, status=GarmentStatus.GONE)
+    url = f"/api/closet/garments/{row.id}"
+    async with client_for(sessionmaker_for_test) as client:
+        back = await client.patch(url, json={"status": status})
+        again = await client.patch(url, json={"status": status, "notes": "again"})
+    assert back.status_code == again.status_code == 200
+    assert await _decided(sessionmaker_for_test) == [
+        (row.id, GarmentOutcome.KEPT, BACK_DAY)
+    ]
+
+
+@pytest.mark.parametrize("body", [{"notes": "n"}, {"status": "gone"}])
+async def test_a_save_that_leaves_a_garment_gone_writes_no_decision(
+    sessionmaker_for_test, body
+):
+    row = await _garment(sessionmaker_for_test, status=GarmentStatus.GONE)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.patch(f"/api/closet/garments/{row.id}", json=body)
+    assert response.json()["status"] == "gone"
+    assert await _decided(sessionmaker_for_test) == []
+
+
+async def test_a_refused_save_of_a_gone_garment_writes_nothing(sessionmaker_for_test):
+    row = await _garment(sessionmaker_for_test, status=GarmentStatus.GONE)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.patch(
+            f"/api/closet/garments/{row.id}",
+            json={"status": "active", "seasons": [13]},
+        )
+    assert response.status_code == 422
+    assert await _decided(sessionmaker_for_test) == []
+    async with sessionmaker_for_test() as session:
+        stored = await session.get(Garment, row.id)
+        assert stored.status is GarmentStatus.GONE
+
+
+async def test_a_hand_save_waits_for_the_row_and_reads_it_again(
+    sessionmaker_for_test,
+):
+    """The old status is read under the row lock: a save that arrives while
+    another write holds the row sees what that write committed."""
+    row = await _garment(sessionmaker_for_test, status=GarmentStatus.GONE)
+    async with client_for(sessionmaker_for_test) as client:
+        async with sessionmaker_for_test() as other:
+            held = await other.get(Garment, row.id, with_for_update=True)
+            save = asyncio.create_task(
+                client.patch(
+                    f"/api/closet/garments/{row.id}", json={"status": "active"}
+                )
+            )
+            await asyncio.sleep(0.5)
+            assert not save.done()
+            held.status = GarmentStatus.LISTED
+            await other.commit()
+        response = await save
+    assert response.status_code == 200
+    assert await _decided(sessionmaker_for_test) == []
