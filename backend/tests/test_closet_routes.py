@@ -734,6 +734,19 @@ async def test_a_save_that_leaves_a_garment_gone_writes_no_decision(
     assert await _decided(sessionmaker_for_test) == []
 
 
+async def test_a_month_without_a_status_is_kept_off_an_unpacked_garment(
+    sessionmaker_for_test,
+):
+    """A page left open while the piece was sold elsewhere may still send one."""
+    row = await _garment(sessionmaker_for_test, status=GarmentStatus.GONE)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.patch(
+            f"/api/closet/garments/{row.id}", json={"back_on": "2027-05-01"}
+        )
+    assert response.json()["back_on"] is None
+    assert response.json()["status"] == "gone"
+
+
 async def test_a_refused_save_of_a_gone_garment_writes_nothing(sessionmaker_for_test):
     row = await _garment(sessionmaker_for_test, status=GarmentStatus.GONE)
     async with client_for(sessionmaker_for_test) as client:

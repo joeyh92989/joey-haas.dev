@@ -561,7 +561,8 @@ class ClosetProfile(Base):
 
 
 class GarmentDecision(Base):
-    """A Review outcome for a garment (migration 0014; written from PR D)."""
+    """A Review outcome for a garment (migration 0014; written from PR D), plus
+    the `kept` a hand save writes when a `gone` garment comes back."""
 
     __tablename__ = "garment_decisions"
     __table_args__ = (
