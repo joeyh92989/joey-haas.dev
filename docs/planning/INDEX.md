@@ -51,6 +51,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-31 | [Closet: record what a garment sold for (#1343)](2026-12-31-sold-price-design.md) | design | done | #1343 | #366 |
 | 2026-12-30 | [Closet: draft a listing for a listed garment (#1341)](2026-12-30-listing-draft-design.md) | design | done | #1341 | #366 |
 | 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |
 | 2026-12-29 | [Closet listing draft and sold price: spike findings (#1296)](2026-12-29-closet-listing-draft-spike-findings.md) | spike-findings | done | #1296 | #366 |

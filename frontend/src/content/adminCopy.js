@@ -563,6 +563,24 @@ export const adminCopy = {
     undo: 'Undo',
     unpackAll: 'Unpack all',
   },
+  // Mark sold's price field and its toast (#1343), on Review and on a listed
+  // piece's page.
+  closetSold: {
+    form: (name) => `Mark sold: ${name}`,
+    label: 'Sold for',
+    optional: '(optional)',
+    cancel: 'Cancel',
+    saving: 'Saving…',
+    zero: 'Enter more than 0, or leave it empty.',
+    tooBig: 'Enter 999,999.99 or less.',
+    cents: 'Use two decimal places at most.',
+    notNumber: 'Enter a number, or leave it empty.',
+    sold: (name, price) =>
+      price ? `Sold: ${name}, ${price}` : `Sold: ${name}`,
+    priceLost:
+      'Marked sold, but the price wasn’t saved. Undo to try again later.',
+    notUndone: 'Couldn’t undo the sale: this piece changed since.',
+  },
   // The Draft listing sheet (#1341), from Review and a listed piece's page.
   closetListing: {
     heading: 'Draft listing',

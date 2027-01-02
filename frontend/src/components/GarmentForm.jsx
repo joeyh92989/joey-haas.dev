@@ -79,11 +79,22 @@ export function formFrom(garment) {
   }
 }
 
-/** The PATCH body: every field, blanks as null, back_on as its month's 1st. */
-export function bodyFrom(form) {
+/**
+ * The PATCH body: every field, blanks as null. `status` is sent only when it
+ * differs from the one the form was filled with (an untagged piece's is
+ * `active`), so a page left open while the piece was sold elsewhere can't
+ * undo the sale. `back_on`, as its month's 1st, goes with a sent status or a
+ * changed month.
+ */
+export function bodyFrom(form, garment) {
   const blank = (value) => (value === '' ? null : value)
+  const { status, back_on, ...fields } = form
+  const packed = status === 'packed'
+  const drawn = formFrom(garment)
+  const moved = status !== drawn.status
+  const newMonth = packed && back_on !== drawn.back_on
   return {
-    ...form,
+    ...fields,
     name: blank(form.name.trim()),
     subtype: blank(form.subtype.trim()),
     brand: blank(form.brand.trim()),
@@ -96,8 +107,10 @@ export function bodyFrom(form) {
     notes: blank(form.notes.trim()),
     acquired_on: blank(form.acquired_on),
     paid: blank(form.paid.trim()),
-    back_on:
-      form.status === 'packed' && form.back_on ? `${form.back_on}-01` : null,
+    ...(moved && { status }),
+    ...((moved || newMonth) && {
+      back_on: packed && back_on ? `${back_on}-01` : null,
+    }),
   }
 }
 
@@ -180,9 +193,11 @@ function Color({ label, name, hex, onName, onHex }) {
 
 /**
  * The garment's edit form: everything the tagger fills, by hand. Saving an
- * untagged garment makes it active (the route does the same when no status
- * is sent). Delete asks once more before it removes the garment and its
- * photo.
+ * untagged garment makes it active (the form sends no status it did not
+ * change, and the route does the rest). Delete asks once more before it removes the garment and its
+ * photo. When the garment's status or `back_on` changes outside the form
+ * (marked sold, or that undone), the form takes the new value and keeps its
+ * other unsaved edits.
  *
  * @param {object} props
  * @param {object} props.garment A `GarmentOut` row.
@@ -193,6 +208,19 @@ function Color({ label, name, hex, onName, onHex }) {
 export default function GarmentForm({ garment, onSave, onDelete, busy }) {
   const [form, setForm] = useState(() => formFrom(garment))
   const [confirming, setConfirming] = useState(false)
+  // Adjusted during render: a save sends what differs from the garment, so a
+  // stale status or month here would overwrite the one set outside the form.
+  const [seen, setSeen] = useState(garment)
+  if (garment.status !== seen.status || garment.back_on !== seen.back_on) {
+    const { status, back_on } = formFrom(garment)
+    const moved = garment.status !== seen.status
+    setSeen(garment)
+    setForm((current) => ({
+      ...current,
+      ...(moved && { status }),
+      back_on,
+    }))
+  }
   const set = (key) => (value) =>
     setForm((current) => ({ ...current, [key]: value }))
   const src = originalImageUrl(garment)
@@ -208,7 +236,7 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
 
   function submit(event) {
     event.preventDefault()
-    onSave(bodyFrom(form))
+    onSave(bodyFrom(form, garment))
   }
 
   return (
@@ -385,6 +413,8 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
           Status
         </span>
         <select
+          // The garment page sends focus here when a sale's controls go.
+          id="garment-status"
           className={field}
           value={form.status}
           onChange={(e) => set('status')(e.target.value)}

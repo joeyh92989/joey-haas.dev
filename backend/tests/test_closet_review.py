@@ -3,13 +3,14 @@
 import asyncio
 import uuid
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 from closet import review_routes as closet_review_routes
@@ -22,7 +23,9 @@ from models import (
     Garment,
     GarmentCategory,
     GarmentDecision,
+    GarmentImage,
     GarmentOutcome,
+    GarmentProduct,
     GarmentStatus,
     Wear,
 )
@@ -677,3 +680,185 @@ async def test_the_review_reads_the_kept_decisions_once(sessionmaker_for_test):
         event.remove(engine, "before_cursor_execute", record)
     assert response.status_code == 200
     assert len(seen) == 1
+
+
+# --- sale price and the Listed list (#1343) ---------------------------------
+
+LISTED = [("jacket", "outer", 0, {"status": GarmentStatus.LISTED})]
+
+
+async def sale_prices(factory) -> list[tuple[str, Decimal | None]]:
+    async with factory() as session:
+        rows = await session.execute(
+            select(GarmentDecision.outcome, GarmentDecision.sold_price)
+        )
+        return [(outcome.value, price) for outcome, price in rows]
+
+
+@pytest.mark.parametrize("body", [None, {}, {"sold_price": None}])
+async def test_mark_sold_without_a_price(sessionmaker_for_test, body):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    url = f"/api/closet/garments/{ids['jacket']}/sold"
+    async with client_for(sessionmaker_for_test) as client:
+        if body is None:
+            answer = await client.post(url)
+        else:
+            answer = await client.post(url, json=body)
+    assert answer.status_code == 200
+    assert answer.json()["sold_price"] is None
+    assert answer.json()["status"] == "gone"
+    assert await sale_prices(sessionmaker_for_test) == [("sold", None)]
+
+
+async def test_mark_sold_with_a_json_header_and_no_body(sessionmaker_for_test):
+    """What the page sends for an empty price."""
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        answer = await client.post(
+            f"/api/closet/garments/{ids['jacket']}/sold",
+            headers={"Content-Type": "application/json"},
+            content=b"",
+        )
+    assert answer.status_code == 200
+    assert answer.json()["sold_price"] is None
+
+
+@pytest.mark.parametrize(
+    ("sent", "answered"),
+    [("12.50", "12.50"), ("12.5", "12.50"), ("999999.99", "999999.99")],
+)
+async def test_mark_sold_records_and_repeats_the_price(
+    sessionmaker_for_test, sent, answered
+):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        answer = await client.post(
+            f"/api/closet/garments/{ids['jacket']}/sold", json={"sold_price": sent}
+        )
+    assert answer.status_code == 200
+    assert answer.json()["sold_price"] == answered
+    assert await sale_prices(sessionmaker_for_test) == [("sold", Decimal(answered))]
+
+
+@pytest.mark.parametrize("price", ["0", "-1", "1000000", "1.234", "lots", "NaN"])
+async def test_a_refused_price_writes_nothing(sessionmaker_for_test, price):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        answer = await client.post(
+            f"/api/closet/garments/{ids['jacket']}/sold", json={"sold_price": price}
+        )
+    assert answer.status_code == 422
+    assert (await statuses(sessionmaker_for_test))["jacket"] == ("listed", None)
+    assert await sale_prices(sessionmaker_for_test) == []
+
+
+async def test_a_price_on_a_garment_not_listed_is_409(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        answer = await client.post(
+            f"/api/closet/garments/{ids['tee']}/sold", json={"sold_price": "5"}
+        )
+    assert answer.status_code == 409
+    assert await sale_prices(sessionmaker_for_test) == []
+
+
+async def test_undo_removes_the_sale_and_its_price(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        sold = (
+            await client.post(
+                f"/api/closet/garments/{ids['jacket']}/sold",
+                json={"sold_price": "45"},
+            )
+        ).json()
+        undone = await client.post("/api/closet/undo", json={"token": sold["undo"]})
+    assert undone.status_code == 200
+    assert (await statuses(sessionmaker_for_test))["jacket"] == ("listed", None)
+    # No sale row, no price, and no `kept` row either: undo is not a hand save.
+    assert await sale_prices(sessionmaker_for_test) == []
+
+
+async def test_a_decision_answers_without_a_sale_price(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        answer = await client.post(
+            f"/api/closet/garments/{ids['tee']}/decision", json={"outcome": "keep"}
+        )
+    assert set(answer.json()) == {"undo", "id", "status"}
+
+
+def _listed(name, n, **extra) -> Garment:
+    return Garment(
+        name=name,
+        status=GarmentStatus.LISTED,
+        seasons=[],
+        tag_attempts=0,
+        created_at=datetime(2026, 1, n, 12, tzinfo=UTC),
+        **extra,
+    )
+
+
+async def test_a_listed_garment_without_a_category_is_on_review(
+    sessionmaker_for_test,
+):
+    await seed(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        late = _listed("late", 3, category=GarmentCategory.TOP)
+        bare = _listed("bare", 2, in_hamper_since=date(2026, 11, 1))
+        session.add_all([late, bare])
+        await session.flush()
+        session.add_all(
+            [
+                Wear(garment_id=bare.id, worn_on=date(2026, 10, 1)),
+                Wear(garment_id=bare.id, worn_on=date(2026, 9, 1)),
+                Wear(garment_id=bare.id, worn_on=date(2024, 1, 1)),
+                GarmentImage(garment_id=bare.id, webp=b"RIFF", width=4, height=5),
+                GarmentProduct(garment_id=bare.id, price=Decimal("30.00")),
+            ]
+        )
+        await session.commit()
+        bare_id = str(bare.id)
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.get("/api/closet/review")).json()
+        counted = (await client.get("/api/closet/counts")).json()
+        sold = await client.post(f"/api/closet/garments/{bare_id}/sold")
+    assert [g["name"] for g in body["listed"]] == ["bare", "late"]
+    shown = body["listed"][0]
+    assert shown["category"] is None
+    assert shown["wears_12mo"] == 2
+    assert shown["last_worn"] == "2026-10-01"
+    assert shown["product_price"] == "30.00"
+    assert shown["image"] is not None
+    assert shown["in_hamper"] is True
+    assert "bare" not in deck_names(body)
+    assert body["tiles"]["active"] == 6
+    # The three seeded cards, and no more.
+    assert body["tiles"]["flagged"] == counted["flagged"] == 3
+    assert sold.status_code == 200
+
+
+async def test_the_listed_list_costs_no_query_per_row(sessionmaker_for_test):
+    engine = sessionmaker_for_test.kw["bind"].sync_engine
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        seen.append(statement)
+
+    async def queries() -> int:
+        seen.clear()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            async with client_for(sessionmaker_for_test) as client:
+                assert (await client.get("/api/closet/review")).status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        return len(seen)
+
+    async with sessionmaker_for_test() as session:
+        session.add(_listed("one", 1))
+        await session.commit()
+    first = await queries()
+    async with sessionmaker_for_test() as session:
+        session.add_all([_listed("two", 2), _listed("three", 3)])
+        await session.commit()
+    assert await queries() == first

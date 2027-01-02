@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { CountsProbe, serveCounts } from '../testing/countsProbe.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
-import { LOAD_ERROR } from '../content/status.js'
+import { ACTION_ERROR, LOAD_ERROR, SESSION_ENDED } from '../content/status.js'
 import { deckStat } from '../components/ReviewDeck.jsx'
 import { btn } from '../components/closetClasses.js'
 import AdminClosetReview from './AdminClosetReview.jsx'
@@ -471,32 +471,507 @@ describe('AdminClosetReview', () => {
     })
   })
 
-  it('marks a listed garment sold', async () => {
-    const user = userEvent.setup()
-    const listed = garment('g9', 'wool coat', { status: 'listed' })
-    const calls = stub({
-      'GET /api/closet/review': reads(
-        review({ deck: [], listed: [listed] }),
-        review({ deck: [] }),
-      ),
-      'POST /api/closet/garments/g9/sold': {
-        undo: 'u9',
-        id: 'g9',
-        status: 'gone',
-      },
+  describe('Mark sold (#1343)', () => {
+    const coat = garment('g9', 'wool coat', { status: 'listed', paid: '40.00' })
+    const hat = garment('g8', 'felt hat', { status: 'listed' })
+    const boots = garment('g7', 'boots', { status: 'listed' })
+    const SOLD = 'POST /api/closet/garments/g9/sold'
+    const answer = (extra) => ({
+      undo: 'u9',
+      id: 'g9',
+      status: 'gone',
+      sold_price: null,
+      ...extra,
     })
-    renderPage()
-    await user.click(
-      await screen.findByRole('button', {
-        name: adminCopy.closetReview.markSold,
-      }),
+    const row = (name) => screen.getByText(name).closest('li')
+    const markSold = (name) =>
+      within(row(name)).getByRole('button', { name: 'Mark sold' })
+    const field = () =>
+      screen.getByRole('spinbutton', { name: 'Sold for (optional)' })
+    const toastWords = () => screen.getByRole('status')
+    const listedRegion = () =>
+      screen.getByRole('region', { name: 'Listed for sale' })
+    const isBefore = (first, second) =>
+      Boolean(
+        first.compareDocumentPosition(second) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+
+    async function open(user, routes) {
+      const calls = stub(routes)
+      renderPage()
+      await screen.findByText('wool coat')
+      await user.click(markSold('wool coat'))
+      return calls
+    }
+
+    it('opens an empty field in the row, one row at a time', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': review({ listed: [coat, hat] }),
+      })
+      expect(field()).toHaveValue(null)
+      expect(field()).toHaveFocus()
+      expect(
+        within(row('wool coat')).queryByRole('button', {
+          name: 'Draft listing',
+        }),
+      ).not.toBeInTheDocument()
+      await user.keyboard('12')
+      await user.click(markSold('felt hat'))
+      expect(field()).toHaveValue(null)
+      expect(row('felt hat')).toContainElement(field())
+    })
+
+    it.each(['{Escape}', 'Cancel'])(
+      'closes on %s and returns focus to Mark sold',
+      async (way) => {
+        const user = userEvent.setup()
+        const calls = await open(user, {
+          'GET /api/closet/review': review({ listed: [coat] }),
+        })
+        if (way === 'Cancel')
+          await user.click(screen.getByRole('button', { name: 'Cancel' }))
+        else await user.keyboard(way)
+        expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+        expect(markSold('wool coat')).toHaveFocus()
+        expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0)
+      },
     )
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Sold: wool coat'),
+
+    it('saves an empty field with no body, toast above the list', async () => {
+      const user = userEvent.setup()
+      const calls = await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat, boots] }),
+          review({ listed: [hat, boots] }),
+        ),
+        [SOLD]: answer(),
+      })
+      await user.keyboard('{Enter}')
+      await waitFor(() =>
+        expect(toastWords()).toHaveTextContent(/^Sold: wool coat$/),
+      )
+      expect(calls.find((c) => c.method === 'POST').body).toBeUndefined()
+      expect(isBefore(deck(), toastWords())).toBe(true)
+      expect(isBefore(toastWords(), listedRegion())).toBe(true)
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
+    it('shows the answered cents and focuses the row before', async () => {
+      const user = userEvent.setup()
+      const calls = stub({
+        'GET /api/closet/review': reads(
+          review({ listed: [hat, coat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer({ sold_price: '12.50' }),
+      })
+      renderPage()
+      await screen.findByText('wool coat')
+      await user.click(markSold('wool coat'))
+      await user.keyboard('12.5{Enter}')
+      await waitFor(() =>
+        expect(toastWords()).toHaveTextContent('Sold: wool coat, $12.50'),
+      )
+      expect(calls.find((c) => c.method === 'POST').body).toEqual({
+        sold_price: '12.50',
+      })
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
+    it('keeps the toast there when no row is left, and focuses the deck', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat] }),
+          review({ listed: [] }),
+        ),
+        [SOLD]: answer(),
+      })
+      await user.keyboard('{Enter}')
+      await waitFor(() =>
+        expect(toastWords()).toHaveTextContent('Sold: wool coat'),
+      )
+      expect(
+        screen.queryByRole('region', { name: 'Listed for sale' }),
+      ).not.toBeInTheDocument()
+      expect(isBefore(deck(), toastWords())).toBe(true)
+      expect(screen.getByRole('heading', { name: 'never worn' })).toHaveFocus()
+    })
+
+    it('says so when the price was sent and not saved, with Undo', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat] }),
+          review({ listed: [] }),
+        ),
+        [SOLD]: { undo: 'u9', id: 'g9', status: 'gone' },
+      })
+      await user.keyboard('45{Enter}')
+      await waitFor(() =>
+        expect(toastWords()).toHaveTextContent(adminCopy.closetSold.priceLost),
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    })
+
+    it('undoes back onto the list and focuses that Mark sold', async () => {
+      const user = userEvent.setup()
+      const calls = await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+          review({ listed: [coat, hat] }),
+        ),
+        [SOLD]: answer(),
+        'POST /api/closet/undo': { ids: ['g9'], skipped: 0 },
+      })
+      await user.keyboard('{Enter}')
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(markSold('wool coat')).toHaveFocus())
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      expect(calls.findLast((c) => c.method === 'POST').body).toEqual({
+        token: 'u9',
+      })
+    })
+
+    it('keeps a failed save’s words beside the field, with the price', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': review({ listed: [coat] }),
+        [SOLD]: () => Promise.reject(new TypeError('offline')),
+      })
+      await user.keyboard('45{Enter}')
+      const alert = await screen.findByText(ACTION_ERROR)
+      expect(row('wool coat')).toContainElement(alert)
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      expect(field()).toHaveValue(45)
+    })
+
+    it('shows an ended session beside the field', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': review({ listed: [coat] }),
+        [SOLD]: json({}, 401),
+      })
+      await user.keyboard('{Enter}')
+      expect(row('wool coat')).toContainElement(
+        await screen.findByText(SESSION_ENDED),
+      )
+    })
+
+    it('keeps a 409’s words in view when the row has gone', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: json({ detail: 'This piece is not listed' }, 409),
+      })
+      await user.keyboard('45{Enter}')
+      const alert = await screen.findByText('This piece is not listed')
+      expect(alert).toHaveAttribute('role', 'alert')
+      expect(isBefore(deck(), alert)).toBe(true)
+      expect(isBefore(alert, listedRegion())).toBe(true)
+      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
+    const KEEP = 'POST /api/closet/garments/g1/decision'
+    const kept = { undo: 'u1', id: 'g1', status: 'active' }
+    const UNDO = 'POST /api/closet/undo'
+    const undoButton = () => screen.getByRole('button', { name: 'Undo' })
+    /** A browser drops focus from a button that is disabled; jsdom keeps it. */
+    const dropFocus = (response) => () => {
+      document.activeElement.blur()
+      return response
+    }
+    const isAbove = (element) => {
+      expect(isBefore(deck(), element)).toBe(true)
+      expect(isBefore(element, listedRegion())).toBe(true)
+    }
+
+    async function sell(user, routes) {
+      await open(user, routes)
+      await user.keyboard('{Enter}')
+      await screen.findByText(/^Sold: wool coat$/)
+    }
+
+    it('closes the price field for good when a fresh review drops the row', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat] }),
+          review({ listed: [] }),
+          review({ listed: [coat] }),
+        ),
+        [KEEP]: kept,
+        [UNDO]: { ids: ['g1'], skipped: 0 },
+      })
+      await user.click(outcome('Keep'))
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      await screen.findByText('wool coat')
+      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    })
+
+    it('keeps focus on Escape while another write is running', async () => {
+      const user = userEvent.setup()
+      let finish
+      await open(user, {
+        'GET /api/closet/review': review({ listed: [coat] }),
+        [KEEP]: () => new Promise((resolve) => (finish = resolve)),
+      })
+      await user.click(outcome('Keep'))
+      field().focus()
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      expect(field()).toHaveFocus()
+      finish(json(kept))
+      await screen.findByText('Kept: never worn')
+    })
+
+    it('says above Listed when a sale saved but the list did not refresh', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          json({}, 500),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+      })
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent('Saved, but the list couldn’t refresh.')
+      isAbove(alert)
+      expect(screen.queryByText('wool coat')).not.toBeInTheDocument()
+      expect(markSold('felt hat')).toHaveFocus()
+      await user.click(
+        screen.getByRole('button', { name: adminCopy.closetReview.tryAgain }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+      )
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
+    it.each([
+      ['a server error', () => json({}, 500)],
+      ['401', () => json({}, 401)],
+      ['no network', () => Promise.reject(new TypeError('offline'))],
+    ])(
+      'keeps the toast, with the words above Listed, when undo meets %s',
+      async (_, reply) => {
+        const user = userEvent.setup()
+        await sell(user, {
+          'GET /api/closet/review': reads(
+            review({ listed: [coat, hat] }),
+            review({ listed: [hat] }),
+          ),
+          [SOLD]: answer(),
+          [UNDO]: () => {
+            document.activeElement.blur()
+            return reply()
+          },
+        })
+        await user.click(undoButton())
+        isAbove(await screen.findByRole('alert'))
+        expect(screen.getByRole('status')).toHaveTextContent('Sold: wool coat')
+        await waitFor(() => expect(undoButton()).toHaveFocus())
+      },
     )
-    expect(calls.some((c) => c.path === '/api/closet/garments/g9/sold')).toBe(
-      true,
+
+    it('says the session ended on an undo answering 401', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: dropFocus(json({}, 401)),
+      })
+      await user.click(undoButton())
+      expect(await screen.findByRole('alert')).toHaveTextContent(SESSION_ENDED)
+    })
+
+    it.each([
+      ['its Mark sold', [coat, hat], () => markSold('wool coat')],
+      [
+        'the deck',
+        [hat],
+        () => screen.getByRole('heading', { name: 'never worn' }),
+      ],
+    ])(
+      'drops the toast on an undo answering 409 and focuses %s',
+      async (_, after, target) => {
+        const user = userEvent.setup()
+        await sell(user, {
+          'GET /api/closet/review': reads(
+            review({ listed: [coat, hat] }),
+            review({ listed: [hat] }),
+            review({ listed: after }),
+          ),
+          [SOLD]: answer(),
+          [UNDO]: json({ detail: 'Nothing to undo' }, 409),
+        })
+        await user.click(undoButton())
+        isAbove(await screen.findByText('Nothing to undo'))
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
+        await waitFor(() => expect(target()).toHaveFocus())
+      },
     )
+
+    it('says above Listed when the undo was skipped', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: { ids: [], skipped: 1 },
+      })
+      await user.click(undoButton())
+      isAbove(await screen.findByText(adminCopy.closetSold.notUndone))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('says so, without the row, when the sold piece was deleted', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: { ids: [], skipped: 0 },
+      })
+      await user.click(undoButton())
+      isAbove(await screen.findByText(adminCopy.closetSold.notUndone))
+      expect(screen.queryByText('wool coat')).not.toBeInTheDocument()
+    })
+
+    it('focuses the last row when several left and the place is past it', async () => {
+      const user = userEvent.setup()
+      stub({
+        'GET /api/closet/review': reads(
+          review({ listed: [hat, boots, coat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+      })
+      renderPage()
+      await screen.findByText('wool coat')
+      await user.click(markSold('wool coat'))
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(markSold('felt hat')).toHaveFocus())
+    })
+
+    it('goes to the row in the sold one’s place on Dismiss', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+      })
+      const toast = screen.getByRole('status').parentElement
+      await user.click(within(toast).getByRole('button', { name: 'Dismiss' }))
+      expect(markSold('felt hat')).toHaveFocus()
+    })
+
+    it('focuses the deck on Dismiss while another write is running', async () => {
+      const user = userEvent.setup()
+      let finish
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+        ),
+        [SOLD]: answer(),
+        [KEEP]: () => new Promise((resolve) => (finish = resolve)),
+      })
+      await user.click(outcome('Keep'))
+      const toast = screen.getByRole('status').parentElement
+      await user.click(within(toast).getByRole('button', { name: 'Dismiss' }))
+      expect(screen.getByRole('heading', { name: 'never worn' })).toHaveFocus()
+      finish(json(kept))
+      await screen.findByText('Kept: never worn')
+    })
+
+    const tryAgain = () =>
+      screen.getByRole('button', { name: adminCopy.closetReview.tryAgain })
+
+    it('goes to the returned Mark sold on Try again after a sale’s undo', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+          json({}, 500),
+          review({ listed: [coat, hat] }),
+        ),
+        [SOLD]: answer(),
+        [UNDO]: { ids: ['g9'], skipped: 0 },
+      })
+      await user.click(undoButton())
+      await screen.findByRole('alert')
+      await user.click(tryAgain())
+      await waitFor(() => expect(markSold('wool coat')).toHaveFocus())
+    })
+
+    it('goes to the deck on Try again when a later write went stale', async () => {
+      const user = userEvent.setup()
+      await sell(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat, hat] }),
+          review({ listed: [hat] }),
+          json({}, 500),
+          review({ listed: [hat], banner: null }),
+        ),
+        [SOLD]: answer(),
+        'POST /api/closet/review/dismiss': { turn_on: '2026-10-25' },
+      })
+      const banner = screen.getByRole('region', { name: 'Season turn' })
+      await user.click(within(banner).getByRole('button', { name: 'Dismiss' }))
+      await screen.findByRole('alert')
+      await user.click(tryAgain())
+      await waitFor(() =>
+        expect(
+          screen.getByRole('heading', { name: 'never worn' }),
+        ).toHaveFocus(),
+      )
+    })
+
+    it('puts the next deck outcome’s toast back at the top', async () => {
+      const user = userEvent.setup()
+      await open(user, {
+        'GET /api/closet/review': reads(
+          review({ listed: [coat] }),
+          review({ listed: [] }),
+          review({ deck: [LINEN] }),
+        ),
+        [SOLD]: answer(),
+        'POST /api/closet/garments/g1/decision': {
+          undo: 'u1',
+          id: 'g1',
+          status: 'active',
+        },
+      })
+      await user.keyboard('{Enter}')
+      await waitFor(() =>
+        expect(toastWords()).toHaveTextContent('Sold: wool coat'),
+      )
+      await user.click(outcome('Keep'))
+      await waitFor(() =>
+        expect(toastWords()).toHaveTextContent('Kept: never worn'),
+      )
+      expect(screen.getAllByRole('status')).toHaveLength(1)
+      expect(isBefore(toastWords(), deck())).toBe(true)
+    })
   })
 
   it('packs all from the banner and undoes it from the toast', async () => {

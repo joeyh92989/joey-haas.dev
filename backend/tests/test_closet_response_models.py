@@ -318,3 +318,13 @@ async def test_whatif_body_keeps_its_exact_keys(sessionmaker_for_test):
     }  # fmt: skip
     # the picks carry the keys a stored plan does (no `short` on a full pool)
     assert set(body["plan"]) >= PLAN_KEYS - {"short"}
+
+
+async def test_the_sold_body_adds_only_the_price(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    ids = await review.seed(
+        factory, [("jacket", "outer", 0, {"status": review.GarmentStatus.LISTED})]
+    )
+    async with review.client_for(factory) as client:
+        sold = (await client.post(f"/api/closet/garments/{ids['jacket']}/sold")).json()
+    assert set(sold) == {"undo", "id", "status", "sold_price"}

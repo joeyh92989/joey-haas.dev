@@ -19,17 +19,19 @@ import { refreshGarments } from '../lib/closetLaundry.js'
 import { garmentTitle } from '../lib/closet.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ListingDraftSheet from '../components/ListingDraftSheet.jsx'
+import MarkSoldForm from '../components/MarkSoldForm.jsx'
+import UndoToast from '../components/UndoToast.jsx'
+import { soldWords } from '../lib/closetSold.js'
 import { EMPTY } from '../content/emptyStates.js'
 import { btn, closetCard } from '../components/closetClasses.js'
 import {
-  CLOSET_TOAST,
-  CLOSET_TOAST_ACTS,
   REVIEW_BANNER,
   REVIEW_BANNER_ACTS,
   REVIEW_LISTED,
   REVIEW_LISTED_ACTS,
   REVIEW_LISTED_LIST,
   REVIEW_LISTED_ROW,
+  REVIEW_SALE,
 } from '../components/closetReviewClasses.js'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
@@ -83,8 +85,17 @@ function DueBack({ garments, busy, onUnpackAll }) {
   )
 }
 
-/** Listed garments, each with Draft listing and Mark sold. */
-function Listed({ garments, busy, onDraft, onSold }) {
+/** Listed garments, each with Draft listing and Mark sold, which opens the
+ *  price field in the row. */
+function Listed({
+  garments,
+  busy,
+  pricing,
+  onDraft,
+  onPrice,
+  onCancel,
+  onSold,
+}) {
   return (
     <section
       className={`${closetCard} review-listed ${REVIEW_LISTED}`}
@@ -97,55 +108,38 @@ function Listed({ garments, busy, onDraft, onSold }) {
         {garments.map((garment) => (
           <li key={garment.id} className={REVIEW_LISTED_ROW}>
             <span>{garmentTitle(garment)}</span>
-            <span className={REVIEW_LISTED_ACTS}>
-              <button
-                type="button"
-                className={btn('plain', 'sm')}
-                onClick={() => onDraft(garment)}
-              >
-                {adminCopy.closetListing.open}
-              </button>
-              <button
-                type="button"
-                className={btn('plain', 'sm')}
-                disabled={busy}
-                onClick={() => onSold(garment)}
-              >
-                {adminCopy.closetReview.markSold}
-              </button>
-            </span>
+            {pricing === garment.id ? (
+              <MarkSoldForm
+                className="ml-auto"
+                name={garmentTitle(garment)}
+                busy={busy}
+                onSubmit={(price) => onSold(garment, price)}
+                onCancel={() => onCancel(garment.id)}
+              />
+            ) : (
+              <span className={REVIEW_LISTED_ACTS}>
+                <button
+                  type="button"
+                  className={btn('plain', 'sm')}
+                  onClick={() => onDraft(garment)}
+                >
+                  {adminCopy.closetListing.open}
+                </button>
+                <button
+                  type="button"
+                  className={btn('plain', 'sm')}
+                  data-sold-open={garment.id}
+                  disabled={busy}
+                  onClick={() => onPrice(garment.id)}
+                >
+                  {adminCopy.closetReview.markSold}
+                </button>
+              </span>
+            )}
           </li>
         ))}
       </ul>
     </section>
-  )
-}
-
-/** The undo toast after an outcome, Pack all, Unpack all or Mark sold. */
-function UndoToast({ toast, busy, onUndo, onDismiss }) {
-  // Only the words are announced: a status region around the buttons would
-  // read "Undo Dismiss" out with every change.
-  return (
-    <div className={`closet-toast ${CLOSET_TOAST}`}>
-      <span role="status">{toast.words}</span>
-      <span className={`closet-toast-acts ${CLOSET_TOAST_ACTS}`}>
-        <button
-          type="button"
-          className={btn('plain', 'sm')}
-          disabled={busy}
-          onClick={onUndo}
-        >
-          {adminCopy.closetReview.undo}
-        </button>
-        <button
-          type="button"
-          className={btn('ghost', 'sm')}
-          onClick={onDismiss}
-        >
-          {adminCopy.closetReview.dismiss}
-        </button>
-      </span>
-    </div>
   )
 }
 
@@ -180,7 +174,9 @@ export default function AdminClosetReview() {
   const [review, setReview] = useState(null)
   const [error, setError] = useState(null)
   // A write that landed but whose fresh read failed: the page is behind.
-  const [stale, setStale] = useState(false)
+  // `where` is 'sale' for a sale or its undo, said above the list; else
+  // 'page'. `row` is the sale's listed row, for focus after a retry.
+  const [stale, setStale] = useState(null)
   const [slow, setSlow] = useState(false)
   const [busy, setBusy] = useState(false)
   // Ids skipped and decided this visit. Each counts toward the deck's
@@ -188,20 +184,32 @@ export default function AdminClosetReview() {
   // in the deck, a decided one once it has left it (an undo brings it back).
   const [skipped, setSkipped] = useState([])
   const [decided, setDecided] = useState([])
+  // `sale` on a toast: {id, index} of the row Mark sold took off the list.
+  // That toast is drawn above the list, not at the top.
   const [toast, setToast] = useState(null)
+  // A sale's or its undo's words, drawn where its toast goes.
+  const [saleError, setSaleError] = useState(null)
+  // The listed garment whose price is being asked.
+  const [pricing, setPricing] = useState(null)
   const [selling, setSelling] = useState(null)
   // The listed garment whose draft is open.
   const [drafting, setDrafting] = useState(null)
   const [bannerHidden, setBannerHidden] = useState(false)
   // Where focus goes after the next render: bumped, never set back, so the
   // effect runs after the render that carries the new review.
-  const [focusAsk, setFocusAsk] = useState(0)
+  // `row` names a listed row's Mark sold, or `{undo: true}` the sale toast's
+  // Undo; without one, the deck.
+  const [focusAsk, setFocusAsk] = useState({ count: 0, row: null })
+  const pageRef = useRef(null)
   const busyRef = useRef(false)
   const headingRef = useRef(null)
   const emptyRef = useRef(null)
+  const undoRef = useRef(null)
 
   function take(body) {
     setReview(body)
+    // A row that has left takes its open price field with it, for good.
+    setPricing((id) => (body.listed.some((g) => g.id === id) ? id : null))
     // Only a figure the badge does not already show is worth a re-read.
     const cached = queryClient.getQueryData(ADMIN_KEYS.closetCounts)
     if (cached && cached.flagged !== body.tiles.flagged)
@@ -242,61 +250,86 @@ export default function AdminClosetReview() {
   const card = deck[0] ?? null
 
   useEffect(() => {
-    if (!focusAsk) return
-    ;(headingRef.current ?? emptyRef.current)?.focus()
+    const { count, row } = focusAsk
+    if (!count) return
+    let button = null
+    if (row?.undo) {
+      button = undoRef.current
+    } else if (row) {
+      const all = [...pageRef.current.querySelectorAll('[data-sold-open]')]
+      if (row.sold) {
+        // The row now in the sold one's place, else the last one left.
+        const rest = all.filter((el) => el.dataset.soldOpen !== row.id)
+        button = rest[row.index] ?? rest.at(-1)
+      } else {
+        button = all.find((el) => el.dataset.soldOpen === row.id)
+      }
+    }
+    ;(button ?? headingRef.current ?? emptyRef.current)?.focus()
   }, [focusAsk])
 
-  /** Moves focus to the deck's card, or its end, once this render lands. */
-  function focusDeck() {
-    setFocusAsk((count) => count + 1)
+  /** Moves focus once this render lands. */
+  function focusAfter(row) {
+    setFocusAsk(({ count }) => ({ count: count + 1, row }))
   }
 
-  /** A fresh read of the review; true when it landed. */
+  /** To the deck's card, or its end. */
+  function focusDeck() {
+    focusAfter(null)
+  }
+
+  /** A fresh read of the review; the body when it landed, else null. */
   async function refresh() {
     try {
       const fresh = await apiFetch('/api/closet/review')
-      if (!fresh.ok) return false
-      take(await fresh.json())
-      return true
+      if (!fresh.ok) return null
+      const body = await fresh.json()
+      take(body)
+      return body
     } catch {
-      return false
+      return null
     }
   }
 
   /**
    * One write, then a fresh read of the review: `{ok: true, answer}`, or
-   * `{ok: false, status}` with the error set. A 409 reads the review again
-   * too, since it means the page is behind what the server holds.
+   * `{ok: false, status, message}`. The error is set for the page unless
+   * `quiet`, where the caller shows the message. A 409 reads the review again
+   * too (`fresh`), since it means the page is behind what the server holds.
+   * `row` is kept if the write lands and the fresh read does not.
    */
-  async function write(path, body) {
-    if (busyRef.current) return { ok: false, status: null }
+  async function write(path, body, { quiet = false, row = null } = {}) {
+    if (busyRef.current) return { ok: false, status: null, message: null }
     busyRef.current = true
     setBusy(true)
     setError(null)
-    setStale(false)
+    setSaleError(null)
+    setStale(null)
+    const failed = (status, message) => {
+      if (!quiet) setError(message)
+      return { ok: false, status, message }
+    }
     try {
       const response = await apiFetch(path, {
         method: 'POST',
         headers: JSON_HEADERS,
         body: body ? JSON.stringify(body) : undefined,
       })
-      if (response.status === 401 || response.status === 403) {
-        setError(SESSION_ENDED)
-        return { ok: false, status: response.status }
-      }
+      if (response.status === 401 || response.status === 403)
+        return failed(response.status, SESSION_ENDED)
       if (!response.ok) {
-        setError(await refusal(response))
-        if (response.status === 409) await refresh()
-        return { ok: false, status: response.status }
+        const result = failed(response.status, await refusal(response))
+        if (response.status === 409) result.fresh = await refresh()
+        return result
       }
       const answer = await response.json()
       // Pack, sell, donate, unpack and undo all change garments.
       await refreshGarments(queryClient)
-      if (!(await refresh())) setStale(true)
-      return { ok: true, answer }
+      const behind = !(await refresh())
+      if (behind) setStale({ where: quiet ? 'sale' : 'page', row })
+      return { ok: true, answer, behind }
     } catch {
-      setError(ACTION_ERROR)
-      return { ok: false, status: null }
+      return failed(null, ACTION_ERROR)
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -309,8 +342,8 @@ export default function AdminClosetReview() {
     setBusy(true)
     try {
       if (await refresh()) {
-        setStale(false)
-        focusDeck()
+        setStale(null)
+        focusAfter(stale.row)
       }
     } finally {
       busyRef.current = false
@@ -359,13 +392,49 @@ export default function AdminClosetReview() {
     focusDeck()
   }
 
-  async function sold(garment) {
-    const result = await write(`/api/closet/garments/${garment.id}/sold`)
-    if (!result.ok) return
+  function openPrice(id) {
+    if (busyRef.current) return
+    setSaleError(null)
+    setPricing(id)
+  }
+
+  function cancelPrice(id) {
+    setPricing(null)
+    focusAfter({ id })
+  }
+
+  /** Marks `garment` sold; resolves to the words the price field shows. */
+  async function sold(garment, price) {
+    const { id } = garment
+    const index = review.listed.findIndex((g) => g.id === id)
+    const result = await write(
+      `/api/closet/garments/${id}/sold`,
+      price === null ? undefined : { sold_price: price },
+      { quiet: true, row: { id, index, sold: true } },
+    )
+    if (!result.ok) {
+      // A 409 took the row, and the field with it: the words move above.
+      if (result.fresh && !result.fresh.listed.some((g) => g.id === id)) {
+        setPricing(null)
+        setSaleError(result.message)
+        focusAfter({ id, index, sold: true })
+      }
+      return result.message
+    }
+    setPricing(null)
+    // The list couldn't be read again: the sold row must not stay live.
+    if (result.behind)
+      setReview((was) => ({
+        ...was,
+        listed: was.listed.filter((g) => g.id !== id),
+      }))
     setToast({
-      words: `Sold: ${garmentTitle(garment)}`,
+      words: soldWords(garmentTitle(garment), price, result.answer),
       token: result.answer.undo,
+      sale: { id, index },
     })
+    focusAfter({ id, index, sold: true })
+    return null
   }
 
   async function dismissBanner() {
@@ -374,15 +443,29 @@ export default function AdminClosetReview() {
   }
 
   async function undo() {
-    const result = await write('/api/closet/undo', { token: toast.token })
+    const { token, sale } = toast
+    const result = await write(
+      '/api/closet/undo',
+      { token },
+      { quiet: Boolean(sale), row: sale ? { id: sale.id } : null },
+    )
     // A 409 means the undo is gone (spent, replaced or stale): the toast
     // offering it goes too, and the route's words stay in the error.
     if (!result.ok) {
       if (result.status === 409) setToast(null)
+      if (sale) {
+        setSaleError(result.message)
+        focusAfter(result.status === 409 ? { id: sale.id } : { undo: true })
+      }
       return
     }
     setToast(null)
-    focusDeck()
+    if (!sale) return focusDeck()
+    // A piece deleted elsewhere is in neither `ids` nor `skipped`.
+    const { ids, skipped } = result.answer
+    if (skipped > 0 || !ids.includes(sale.id))
+      setSaleError(adminCopy.closetSold.notUndone)
+    focusAfter({ id: sale.id })
   }
 
   function skip() {
@@ -408,9 +491,35 @@ export default function AdminClosetReview() {
   const position = decidedHere + skippedHere + 1
   const total = decidedHere + skippedHere + deck.length
   const tiles = review?.tiles
+  const undoToast = toast && (
+    <UndoToast
+      words={toast.words}
+      busy={busy}
+      undoRef={undoRef}
+      onUndo={undo}
+      onDismiss={() => {
+        setToast(null)
+        // Every Mark sold is disabled while a write runs: the deck then.
+        if (toast.sale) focusAfter(busy ? null : { ...toast.sale, sold: true })
+      }}
+    />
+  )
+  const staleLine = stale && (
+    <p className="admin-error" role="alert">
+      Saved, but the list couldn’t refresh.{' '}
+      <button
+        type="button"
+        className="link-button"
+        disabled={busy}
+        onClick={retryRefresh}
+      >
+        {adminCopy.closetReview.tryAgain}
+      </button>
+    </p>
+  )
 
   return (
-    <section className="review">
+    <section className="review" ref={pageRef}>
       <AdminPageHeader
         title={adminCopy.closetReview.title}
         description={description}
@@ -423,27 +532,8 @@ export default function AdminClosetReview() {
           {error}
         </p>
       )}
-      {stale && (
-        <p className="admin-error" role="alert">
-          Saved, but the list couldn’t refresh.{' '}
-          <button
-            type="button"
-            className="link-button"
-            disabled={busy}
-            onClick={retryRefresh}
-          >
-            {adminCopy.closetReview.tryAgain}
-          </button>
-        </p>
-      )}
-      {toast && (
-        <UndoToast
-          toast={toast}
-          busy={busy}
-          onUndo={undo}
-          onDismiss={() => setToast(null)}
-        />
-      )}
+      {stale?.where !== 'sale' && staleLine}
+      {!toast?.sale && undoToast}
       {!review && !error && (
         <p className="muted" role="status">
           {slow ? WAKING : 'Loading…'}
@@ -507,11 +597,26 @@ export default function AdminClosetReview() {
             />
           )}
 
+          {(saleError || toast?.sale || stale?.where === 'sale') && (
+            <div className={REVIEW_SALE}>
+              {saleError && (
+                <p className="admin-error" role="alert">
+                  {saleError}
+                </p>
+              )}
+              {stale?.where === 'sale' && staleLine}
+              {toast?.sale && undoToast}
+            </div>
+          )}
+
           {review.listed.length > 0 && (
             <Listed
               garments={review.listed}
               busy={busy}
+              pricing={pricing}
               onDraft={setDrafting}
+              onPrice={openPrice}
+              onCancel={cancelPrice}
               onSold={sold}
             />
           )}

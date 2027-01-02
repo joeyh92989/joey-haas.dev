@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-31 · lesson · A test that reads today's date fails on the last day of a period
+`test_an_undated_windowless_preorder_is_judged_by_the_games_date` used `date.today()` and a quarter release, which counts as out on the quarter's last day. GitHub's UTC clock reached 31 December first, so `main` went red and held an unrelated deploy for a day. Give a test of a period rule (month, quarter, year, season) a fixed date, and add a second case for the period's last day.
+PR #1360
+
 ### 2026-12-29 · lesson · A browser test run on another port can skip everything and still exit 0
 With 4173 held by another worktree's preview, `E2E_BASE_URL=http://localhost:4199` ran 304 tests and skipped all of them: the fixture and mock specs skip on any outside address. Read the passed count, not the exit code. To run them beside another preview, copy `e2e/fixtures/snapshot/*.json` into `public/snapshot/` and build, as CI does, then use an uncommitted copy of `playwright.config.js` with the port changed.
 PR #1354

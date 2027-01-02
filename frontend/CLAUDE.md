@@ -104,6 +104,9 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   look gets an area-named constant (`DETAIL_PANEL`, `HOME_PANEL`, `JOBS_TABLE`, `DATA_TABLE`);
   say which in its doc line. The paper palette in `styles/print.css` is
   generated from `tokens.css` (`node scripts/sync-print-tokens.mjs`).
+- `MarkSoldForm` is Mark sold's price field, shared by Closet Review and the
+  garment page, and `UndoToast` their undo toast (`docs/design-system.md`);
+  the price text and the toast's words are `lib/closetSold.js`.
 - `Sheet` is the one modal dialog shell: a native `<dialog>` opened with
   `showModal()`, focus moved in and back out, Escape and a backdrop press
   routed through `onClose`, and `canClose` to refuse a close (sync only). It

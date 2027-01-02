@@ -80,5 +80,6 @@ def apply_garment_fields(row: Garment, fields: GarmentFields) -> None:
         row.status = fields.status
     elif row.status == GarmentStatus.UNTAGGED:
         row.status = GarmentStatus.ACTIVE
-    if row.status != GarmentStatus.PACKED and "back_on" not in given:
+    # Only a packed piece has a month, whatever the request named.
+    if row.status != GarmentStatus.PACKED:
         row.back_on = None

@@ -483,7 +483,9 @@ Sunday opinion's prompt and checks are `closet/opinion.py`.
   the model cannot read drops out after three. A quota or overload error
   counts no strike. A hand save (`PATCH`) sets `tag_source = manual`, which
   takes a garment out of the queue for good, and wins over a tag answer
-  that arrives after it.
+  that arrives after it. A hand save that brings a `gone` garment back
+  writes a `kept` decision, so the old sale is no longer its latest
+  outcome.
 - **The tag budget** is the Profile's `tag_budget`: the most model calls
   the nightly step (`POST /api/closet/jobs/tag`) spends, default 5, at most
   50, and 0 turns the step off. The free tier's ~20 requests a day per model
@@ -542,8 +544,10 @@ with Keep, Pack away, Sell or Donate. The flags are data, never the model.
   `packed` with a `back_on` month (prefilled with when its season comes
   back), Sell sets `listed` after the listing checklist (Copy listing puts
   brand, size from the Profile, condition from the notes and material on
-  the clipboard), and Donate sets `gone`. Listed pieces wait under Listed
-  for sale for Mark sold (`/sold`). Packed pieces whose month has come show
+  the clipboard), and Donate sets `gone`. Every listed garment, with or
+  without a category, waits under Listed for sale for Mark sold (`/sold`),
+  which takes an optional price (`sold_price`) and is also on a listed
+  garment's page. Packed pieces whose month has come show
   as Due back with Unpack all (`/unpack-all`). Skip is the page's alone and
   writes nothing.
 - **History.** `GET /api/closet/history?limit=&offset=` lists worn days

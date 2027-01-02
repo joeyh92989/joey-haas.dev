@@ -531,11 +531,18 @@ class ReviewOut(BaseModel):
 
 
 class DecisionOut(BaseModel):
-    """`POST /garments/{id}/decision` and `/sold`."""
+    """`POST /garments/{id}/decision`."""
 
     undo: str
     id: str
     status: str
+
+
+class SoldOut(DecisionOut):
+    """`POST /garments/{id}/sold`: the price repeated, "12.50" or null, so the
+    page can tell that it was saved."""
+
+    sold_price: str | None
 
 
 class MovedOut(BaseModel):

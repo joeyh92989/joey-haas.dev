@@ -6,6 +6,7 @@ import uuid
 
 from fastapi import (
     Depends,
+    HTTPException,
     Response,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,8 +18,11 @@ from closet.wardrobe.deps import get_session, new_router
 from closet.wardrobe.garment_fields import apply_garment_fields
 from closet.wardrobe.garment_out import found_garment, garment_out, one_out
 from closet.wardrobe.schemas import GarmentFields
+from core.clocks import owner_today
 from models import (
     Garment,
+    GarmentDecision,
+    GarmentOutcome,
     GarmentStatus,
     GarmentTagSource,
 )
@@ -58,10 +62,24 @@ async def patch_garment(
     session: AsyncSession = Depends(get_session),
 ) -> GarmentOut:
     """A hand save: the fields given, and the garment is manual from now
-    on, so the tag queue never takes it again."""
-    row = await found_garment(session, garment_id)
+    on, so the tag queue never takes it again. A `gone` garment brought
+    back gets a `kept` decision, so its old sale or donation is over."""
+    # Locked, as Review's writes are: the old status read here is the
+    # committed one, so two saves cannot both write the `kept` row.
+    row = await session.get(Garment, garment_id, with_for_update=True)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such garment")
+    was_gone = row.status == GarmentStatus.GONE
     apply_garment_fields(row, fields)
     row.tag_source = GarmentTagSource.MANUAL
+    if was_gone and row.status != GarmentStatus.GONE:
+        session.add(
+            GarmentDecision(
+                garment_id=row.id,
+                outcome=GarmentOutcome.KEPT,
+                decided_on=owner_today(),
+            )
+        )
     await session.commit()
     await session.refresh(row)
     return await one_out(session, row)

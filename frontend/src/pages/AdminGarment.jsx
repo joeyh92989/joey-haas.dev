@@ -6,7 +6,15 @@ import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import GarmentForm from '../components/GarmentForm.jsx'
 import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import ListingDraftSheet from '../components/ListingDraftSheet.jsx'
-import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
+import MarkSoldForm from '../components/MarkSoldForm.jsx'
+import UndoToast from '../components/UndoToast.jsx'
+import {
+  ACTION_ERROR,
+  LOAD_ERROR,
+  SESSION_ENDED,
+  WAKING,
+} from '../content/status.js'
+import { soldWords } from '../lib/closetSold.js'
 import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import {
@@ -32,6 +40,13 @@ import {
   refreshGarments,
   setHamper,
 } from '../lib/closetLaundry.js'
+
+/** A refused sale or undo in the route's words, as Review words them. */
+function refusal(response) {
+  return errorMessage(response, {
+    conflictFallback: 'That changed elsewhere. Reload the page.',
+  })
+}
 
 /**
  * One garment, at /admin/closet/:id: the photo and every field the tagger
@@ -79,6 +94,16 @@ export default function AdminGarment() {
   const [profile, setProfile] = useState({ status: 'loading', body: null })
   const thresholds = profile.body?.wears_before_wash ?? null
   const [drafting, setDrafting] = useState(false)
+  // Mark sold (#1343): the price field is open, then the toast with its undo,
+  // and the words of either that the field can't hold.
+  const [pricing, setPricing] = useState(false)
+  const [sale, setSale] = useState(null)
+  const [saleError, setSaleError] = useState(null)
+  // 'open' is Mark sold, 'undo' the toast's button, 'status' the form's
+  // select, which is also where focus goes when the other two have gone.
+  const [focusAsk, setFocusAsk] = useState({ count: 0, target: null })
+  const openRef = useRef(null)
+  const undoRef = useRef(null)
   // Where focus goes when the draft closes; empty is its opening button.
   const draftReturn = useRef(null)
   const { hash } = useLocation()
@@ -119,6 +144,12 @@ export default function AdminGarment() {
     field?.focus({ preventScroll: true })
   }, [loaded])
 
+  useEffect(() => {
+    if (!focusAsk.count) return
+    const button = { open: openRef, undo: undoRef }[focusAsk.target]?.current
+    ;(button ?? document.getElementById('garment-status'))?.focus()
+  }, [focusAsk])
+
   // A failed read, or a list without this id, in the page's words.
   let loadError = null
   if (ended) {
@@ -139,6 +170,7 @@ export default function AdminGarment() {
     setBusy(true)
     setError(null)
     setSaved(false)
+    setSaleError(null)
     try {
       const response = await apiFetch(`/api/closet/garments/${id}`, {
         method: 'PATCH',
@@ -149,7 +181,13 @@ export default function AdminGarment() {
         setError(await errorMessage(response))
         return
       }
-      setGarment(await response.json())
+      const next = await response.json()
+      // A new status makes the sale's toast and an open price field wrong.
+      if (next.status !== garment.status) {
+        setSale(null)
+        setPricing(false)
+      }
+      setGarment(next)
       setVersion((v) => v + 1)
       setSaved(true)
       await refreshGarments(queryClient)
@@ -158,6 +196,129 @@ export default function AdminGarment() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function focusOn(target) {
+    setFocusAsk(({ count }) => ({ count: count + 1, target }))
+  }
+
+  /** What a sale or its undo moved, in the shared list and in this page's own
+   *  copy, so neither shows the old status while the list is read again. */
+  function moveTo(status) {
+    const patch = (g) => ({ ...g, status, back_on: null })
+    queryClient.setQueryData(ADMIN_KEYS.closetGarments, (body) =>
+      body?.garments
+        ? {
+            ...body,
+            garments: body.garments.map((g) => (g.id === id ? patch(g) : g)),
+          }
+        : body,
+    )
+    setOverride((was) => was && patch(was))
+    refreshGarments(queryClient)
+  }
+
+  /** The piece as the server now holds it, or null when that read failed. */
+  async function reread() {
+    const result = await listed.refetch()
+    if (result.isError) return null
+    setOverride(null)
+    return result.data
+  }
+
+  /** Marks the piece sold; resolves to the words the price field shows. */
+  async function markSold(price) {
+    setBusy(true)
+    setError(null)
+    setSaved(false)
+    setSaleError(null)
+    try {
+      const response = await apiFetch(`/api/closet/garments/${id}/sold`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:
+          price === null ? undefined : JSON.stringify({ sold_price: price }),
+      })
+      if (response.status === 401 || response.status === 403)
+        return SESSION_ENDED
+      if (!response.ok) {
+        const message = await refusal(response)
+        if (response.status === 409) {
+          const now = await reread()
+          // The line has gone, and the field with it: the words stay.
+          if (now && now.status !== 'listed') {
+            setPricing(false)
+            setSaleError(message)
+            focusOn('status')
+          }
+        }
+        return message
+      }
+      const answer = await response.json()
+      setPricing(false)
+      setSale({
+        words: soldWords(garmentTitle(garment), price, answer),
+        token: answer.undo,
+      })
+      moveTo('gone')
+      focusOn('undo')
+      return null
+    } catch {
+      return ACTION_ERROR
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function undoSale() {
+    setBusy(true)
+    setError(null)
+    setSaved(false)
+    setSaleError(null)
+    try {
+      const response = await apiFetch('/api/closet/undo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: sale.token }),
+      })
+      if (response.status === 401 || response.status === 403) {
+        setSaleError(SESSION_ENDED)
+        focusOn('undo')
+        return
+      }
+      if (!response.ok) {
+        const message = await refusal(response)
+        if (response.status === 409) {
+          setSale(null)
+          await reread()
+          focusOn('open')
+        } else {
+          focusOn('undo')
+        }
+        setSaleError(message)
+        return
+      }
+      const { ids, skipped } = await response.json()
+      setSale(null)
+      // A piece deleted elsewhere is in neither `ids` nor `skipped`.
+      if (skipped > 0 || !ids.includes(id)) {
+        await reread()
+        setSaleError(adminCopy.closetSold.notUndone)
+      } else {
+        moveTo('listed')
+      }
+      focusOn('open')
+    } catch {
+      setSaleError(ACTION_ERROR)
+      focusOn('undo')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function cancelPrice() {
+    setPricing(false)
+    focusOn('open')
   }
 
   /** Needs wash: POST puts the piece in the hamper, DELETE takes it out. */
@@ -283,17 +444,58 @@ export default function AdminGarment() {
           Saved · {statLine(garment)}
         </p>
       )}
-      {garment?.status === 'listed' && (
-        <p className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="kicker">{adminCopy.closetReview.listedForSale}</span>
-          <button
-            type="button"
-            className={btn('plain', 'sm')}
-            onClick={openDraft}
-          >
-            {adminCopy.closetListing.open}
-          </button>
+      {saleError && (
+        <p className="admin-error" role="alert">
+          {saleError}
         </p>
+      )}
+      {/* Only while it is true: a re-read can bring another status. */}
+      {sale && garment?.status === 'gone' && (
+        <UndoToast
+          words={sale.words}
+          busy={busy}
+          undoRef={undoRef}
+          onUndo={undoSale}
+          onDismiss={() => {
+            setSale(null)
+            focusOn('status')
+          }}
+        />
+      )}
+      {garment?.status === 'listed' && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="kicker">{adminCopy.closetReview.listedForSale}</span>
+          {pricing ? (
+            <MarkSoldForm
+              name={garmentTitle(garment)}
+              busy={busy}
+              onSubmit={markSold}
+              onCancel={cancelPrice}
+            />
+          ) : (
+            <>
+              <button
+                type="button"
+                className={btn('plain', 'sm')}
+                onClick={openDraft}
+              >
+                {adminCopy.closetListing.open}
+              </button>
+              <button
+                ref={openRef}
+                type="button"
+                className={btn('plain', 'sm')}
+                disabled={busy}
+                onClick={() => {
+                  setSaleError(null)
+                  setPricing(true)
+                }}
+              >
+                {adminCopy.closetReview.markSold}
+              </button>
+            </>
+          )}
+        </div>
       )}
       {garment && (
         <GarmentProductPanel
