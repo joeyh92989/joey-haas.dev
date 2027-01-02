@@ -862,3 +862,209 @@ async def test_the_listed_list_costs_no_query_per_row(sessionmaker_for_test):
         session.add_all([_listed("two", 2), _listed("three", 3)])
         await session.commit()
     assert await queries() == first
+
+
+# --- the current sale (#1344) ----------------------------------------------
+
+
+def sale_url(garment_id) -> str:
+    return f"/api/closet/garments/{garment_id}/sale"
+
+
+async def sell(client, garment_id, price=None) -> dict:
+    answer = await client.post(
+        f"/api/closet/garments/{garment_id}/sold", json={"sold_price": price}
+    )
+    assert answer.status_code == 200
+    return answer.json()
+
+
+async def test_the_sale_routes_are_401_signed_out(sessionmaker_for_test):
+    url = sale_url(uuid.uuid4())
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        assert (await client.get(url)).status_code == 401
+        answer = await client.patch(url, json={"sold_price": "5"})
+    assert answer.status_code == 401
+
+
+@pytest.mark.parametrize(("price", "shown"), [("45", "45.00"), (None, None)])
+async def test_the_sale_is_read(sessionmaker_for_test, price, shown):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        await sell(client, ids["jacket"], price)
+        answer = await client.get(sale_url(ids["jacket"]))
+    assert answer.status_code == 200
+    assert answer.json() == {"decided_on": "2026-11-10", "sold_price": shown}
+
+
+@pytest.mark.parametrize(
+    ("sent", "answered"),
+    [("12.5", "12.50"), ("999999.99", "999999.99"), (None, None)],
+)
+async def test_the_sale_price_is_changed_and_cleared(
+    sessionmaker_for_test, sent, answered
+):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        await sell(client, ids["jacket"], "45")
+        answer = await client.patch(sale_url(ids["jacket"]), json={"sold_price": sent})
+        read = await client.get(sale_url(ids["jacket"]))
+    body = {"decided_on": "2026-11-10", "sold_price": answered}
+    assert answer.status_code == 200
+    assert answer.json() == body
+    assert read.json() == body
+    stored = None if answered is None else Decimal(answered)
+    assert await sale_prices(sessionmaker_for_test) == [("sold", stored)]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}]
+    + [
+        {"sold_price": price}
+        for price in ["0", "-1", "1000000", "1.234", "lots", "NaN"]
+    ],
+)
+async def test_a_refused_correction_changes_nothing(sessionmaker_for_test, body):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        await sell(client, ids["jacket"], "45")
+        answer = await client.patch(sale_url(ids["jacket"]), json=body)
+    assert answer.status_code == 422
+    assert await sale_prices(sessionmaker_for_test) == [("sold", Decimal("45.00"))]
+
+
+async def no_sale(client, garment_id) -> None:
+    url = sale_url(garment_id)
+    assert (await client.get(url)).status_code == 404
+    answer = await client.patch(url, json={"sold_price": "5"})
+    assert answer.status_code == 404
+
+
+async def test_there_is_no_sale_without_a_current_one(sessionmaker_for_test):
+    ids = await seed(
+        sessionmaker_for_test,
+        [
+            ("donated", "top", 0, {}),
+            ("by hand", "top", 0, {"status": GarmentStatus.GONE}),
+            ("returned", "outer", 0, {"status": GarmentStatus.LISTED}),
+        ],
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        await client.post(
+            f"/api/closet/garments/{ids['donated']}/decision",
+            json={"outcome": "donate"},
+        )
+        await sell(client, ids["returned"], "45")
+        assert (await client.get(sale_url(ids["returned"]))).status_code == 200
+        async with sessionmaker_for_test() as session:
+            row = await session.get(Garment, uuid.UUID(ids["returned"]))
+            row.status = GarmentStatus.ACTIVE
+            await session.commit()
+        for garment_id in [*ids.values(), uuid.uuid4()]:
+            await no_sale(client, garment_id)
+    assert sorted(await sale_prices(sessionmaker_for_test)) == [
+        ("donated", None),
+        ("sold", Decimal("45.00")),
+    ]
+
+
+async def test_undo_after_a_correction_removes_the_row_and_its_price(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    async with client_for(sessionmaker_for_test) as client:
+        made = await sell(client, ids["jacket"], "45")
+        fixed = await client.patch(sale_url(ids["jacket"]), json={"sold_price": "50"})
+        assert fixed.status_code == 200
+        undone = await client.post("/api/closet/undo", json={"token": made["undo"]})
+        await no_sale(client, ids["jacket"])
+    assert undone.status_code == 200
+    assert await sale_prices(sessionmaker_for_test) == []
+
+
+async def test_a_correction_locks_the_garment_before_it_reads_the_sale(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test, LISTED)
+    engine = sessionmaker_for_test.kw["bind"].sync_engine
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        seen.append(statement)
+
+    async with client_for(sessionmaker_for_test) as client:
+        await sell(client, ids["jacket"], "45")
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            await client.patch(sale_url(ids["jacket"]), json={"sold_price": "50"})
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+    lock = next(i for i, sql in enumerate(seen) if "FOR UPDATE" in sql)
+    read = next(i for i, sql in enumerate(seen) if "garment_decisions" in sql)
+    assert lock < read
+
+
+# --- the "Sold or donated" tile (#1345) ------------------------------------
+
+
+async def gone_tile(factory, day) -> int:
+    async with client_for(factory, day=day) as client:
+        return (await client.get("/api/closet/review")).json()["tiles"][
+            "gone_this_year"
+        ]
+
+
+async def add_decisions(factory, garment_id, *rows) -> None:
+    async with factory() as session:
+        for hour, (outcome, on) in enumerate(rows):
+            session.add(
+                GarmentDecision(
+                    garment_id=uuid.UUID(garment_id),
+                    outcome=outcome,
+                    decided_on=on,
+                    created_at=datetime(2026, 1, 1, hour, tzinfo=UTC),
+                )
+            )
+        await session.commit()
+
+
+GONE = {"status": GarmentStatus.GONE}
+
+
+async def test_the_tile_counts_garments_not_rows(sessionmaker_for_test):
+    ids = await seed(
+        sessionmaker_for_test,
+        [
+            ("sold twice", "top", 0, GONE),
+            ("donated", "top", 0, GONE),
+            ("brought back", "top", 0, {}),
+            ("returned then by hand", "top", 0, GONE),
+            ("by hand", "top", 0, GONE),
+        ],
+    )
+    sold, kept = GarmentOutcome.SOLD, GarmentOutcome.KEPT
+    march, april = date(2026, 3, 1), date(2026, 4, 1)
+    factory = sessionmaker_for_test
+    await add_decisions(factory, ids["sold twice"], (sold, march), (sold, april))
+    await add_decisions(factory, ids["donated"], (GarmentOutcome.DONATED, march))
+    await add_decisions(factory, ids["brought back"], (sold, march))
+    await add_decisions(
+        factory, ids["returned then by hand"], (sold, march), (kept, april)
+    )
+    assert await gone_tile(factory, date(2026, 11, 10)) == 2
+
+
+async def test_the_tile_turns_over_with_the_year(sessionmaker_for_test):
+    ids = await seed(
+        sessionmaker_for_test,
+        [("old year", "top", 0, GONE), ("new year", "top", 0, GONE)],
+    )
+    factory = sessionmaker_for_test
+    sold = GarmentOutcome.SOLD
+    eve = date(2026, 12, 31)
+    await add_decisions(factory, ids["old year"], (sold, eve), (sold, eve))
+    assert await gone_tile(factory, date(2026, 12, 31)) == 1
+    assert await gone_tile(factory, date(2027, 1, 1)) == 0
+    await add_decisions(factory, ids["new year"], (sold, date(2027, 1, 1)))
+    assert await gone_tile(factory, date(2027, 1, 1)) == 1

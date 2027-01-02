@@ -52,7 +52,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -61,6 +61,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from closet import domain as closet
 from closet import opinion as closet_opinion
+from closet import sales
 from closet.schemas import (
     ClosetCountsOut,
     DecisionOut,
@@ -69,6 +70,7 @@ from closet.schemas import (
     MovedOut,
     OpinionJobOut,
     ReviewOut,
+    SaleOut,
     SoldOut,
     UndoOut,
 )
@@ -127,11 +129,19 @@ class DecisionIn(BaseModel):
     back_on: date | None = None  # Pack away's month; any day in it
 
 
+# What it sold for, USD: above 0, up to 999999.99, two decimals at most.
+SalePrice = Annotated[
+    Decimal, Field(gt=0, lt=1_000_000, max_digits=8, decimal_places=2)
+]
+
+
 class SoldIn(BaseModel):
-    # What it sold for, USD: above 0, up to 999999.99, two decimals at most.
-    sold_price: Decimal | None = Field(
-        default=None, gt=0, lt=1_000_000, max_digits=8, decimal_places=2
-    )
+    sold_price: SalePrice | None = None
+
+
+class SalePriceIn(BaseModel):
+    # No default: a body that lost its price must not clear one.
+    sold_price: SalePrice | None
 
 
 class UndoIn(BaseModel):
@@ -165,6 +175,10 @@ def _month_name(on: date) -> str:
 
 def _iso(on: date | None) -> str | None:
     return on.isoformat() if on else None
+
+
+def _money(value: Decimal | None) -> str | None:
+    return None if value is None else f"{value:.2f}"
 
 
 def _stale_batch(batch: dict[str, Any], day: date) -> bool:
@@ -370,11 +384,11 @@ async def review(
             Wear.worn_on > since, Wear.worn_on <= day
         )
     )
+    left = sales.standing(GarmentOutcome.SOLD, GarmentOutcome.DONATED)
     gone = await session.scalar(
-        select(func.count(GarmentDecision.id)).where(
-            GarmentDecision.outcome.in_([GarmentOutcome.SOLD, GarmentOutcome.DONATED]),
-            GarmentDecision.decided_on >= date(day.year, 1, 1),
-        )
+        select(func.count())
+        .select_from(left)
+        .where(left.c.decided_on >= date(day.year, 1, 1))
     )
     upcoming = closet.next_turn(day, profile["spring_turn"], profile["autumn_turn"])
     sizes = profile.get("sizes") or {}
@@ -539,8 +553,50 @@ async def mark_sold(
         "undo": token,
         "id": str(row.id),
         "status": row.status.value,
-        "sold_price": None if price is None else f"{price:.2f}",
+        "sold_price": _money(price),
     }
+
+
+async def _current_sale(
+    session: AsyncSession, garment_id: uuid.UUID
+) -> GarmentDecision:
+    sale = sales.standing(GarmentOutcome.SOLD)
+    decision = await session.scalar(
+        select(GarmentDecision)
+        .join(sale, sale.c.id == GarmentDecision.id)
+        .where(sale.c.garment_id == garment_id)
+    )
+    if decision is None:
+        raise HTTPException(status_code=404, detail="No sale recorded")
+    return decision
+
+
+def _sale_out(sale: GarmentDecision) -> dict[str, Any]:
+    return {"decided_on": sale.decided_on, "sold_price": _money(sale.sold_price)}
+
+
+@router.get("/garments/{garment_id}/sale", response_model=SaleOut)
+async def read_sale(
+    garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    """The date and price of a sold garment's current sale."""
+    return _sale_out(await _current_sale(session, garment_id))
+
+
+@router.patch("/garments/{garment_id}/sale", response_model=SaleOut)
+async def correct_sale(
+    garment_id: uuid.UUID,
+    body: SalePriceIn,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Change or clear the price of the current sale."""
+    # Locked first, so the sale read next is the committed one.
+    await _found(session, garment_id)
+    sale = await _current_sale(session, garment_id)
+    sale.sold_price = body.sold_price
+    answer = _sale_out(sale)
+    await session.commit()
+    return answer
 
 
 @router.post("/pack-all", response_model=MovedOut)

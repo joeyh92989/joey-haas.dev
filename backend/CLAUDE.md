@@ -173,6 +173,13 @@ only while its item is public, and a comic part, year or month page only when th
   `sold_price`, kept on that sale's `garment_decisions` row (Undo drops both) and repeated in the
   answer. `GET /review` lists every `listed` garment, categorised or not. A hand save that brings
   a `gone` garment back writes a `kept` decision.
+- **Current sale (#1344, #1345, `closet/sales.py`):** a `gone` garment's latest decision
+  (`decided_on`, `created_at`, `id`, all descending) when it is `sold`. Every reader takes the
+  rule from `sales.standing`. `GET` and `PATCH /garments/{id}/sale` read and correct its price
+  (`{decided_on, sold_price}`; 404 with no current sale). `PATCH` requires the `sold_price` key
+  (`null` clears it), shares Mark sold's limits and locks the garment row first. The "Sold or
+  donated" tile counts garments, not rows: `gone`, latest decision `sold` or `donated`, dated
+  this year.
 - **Review writes go through `closet/review_routes.py`**: one
   `garment_decisions` row per outcome, and one level of undo under
   `closet_settings["review.undo"]` that puts back exactly what the last
@@ -406,6 +413,9 @@ only while its item is public, and a comic part, year or month page only when th
   the rule earlier in `closet.domain.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
   morning the picker used. A body that is not shaped as `funnel_out` writes it (`parse_plan`)
   counts in `plans_skipped`, never a 500. Least worn ties go to the piece owned longest.
+  `recovered` (#1344) is all time and reads current sales, active pieces or not: `sales`,
+  `unpriced`, `recovered` (the sum of sale prices), and over the `paired` sales (a sale price
+  and a price paid) `sold_for` and `paid_for`, both null when none.
   Tests freeze `owner_today` (defined in `core/clocks.py`) on each module that reads it (`closet.wardrobe.garment_out`, `listing`, `laundry`, `closet.insights_routes`, ...), which the route reads at call time.
 - **Funnel** (#553): `closet.domain.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
