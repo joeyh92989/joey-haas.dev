@@ -131,7 +131,7 @@ Files: `backend/closet/sales.py` (new), `insights_routes.py`, `insights_schemas.
 `test_closet_insights.py`, `test_closet_review.py`, `test_closet_response_models.py` (route count).
 
 - [ ] `recovered` follows its table, with and without active pieces.
-- [ ] Not counted: donated, discarded, `gone` by hand, and sold, returned, then `gone` by hand.
+- [ ] Not counted: donated, `gone` by hand, and sold, returned, then `gone` by hand.
       Sold twice counts once, with the second price. Decisions on one day are ordered by
       `created_at`, then `id`.
 - [ ] Every row of the sale table has a test, and a refused price changes nothing.
