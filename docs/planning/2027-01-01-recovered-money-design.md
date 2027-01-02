@@ -1,7 +1,8 @@
 ---
 type: design
-status: planned
+status: done
 issue: [1344, 1345]
+pr: 1367
 epic: 366
 kind: feature
 mode: gated
@@ -130,20 +131,20 @@ Files: `backend/closet/sales.py` (new), `insights_routes.py`, `insights_schemas.
 `review_routes.py`, `schemas.py`, `backend/closet/README.md`, `backend/CLAUDE.md`, and the tests
 `test_closet_insights.py`, `test_closet_review.py`, `test_closet_response_models.py` (route count).
 
-- [ ] `recovered` follows its table, with and without active pieces.
-- [ ] Not counted: donated, `gone` by hand, and sold, returned, then `gone` by hand.
+- [x] `recovered` follows its table, with and without active pieces.
+- [x] Not counted: donated, `gone` by hand, and sold, returned, then `gone` by hand.
       Sold twice counts once, with the second price. Decisions on one day are ordered by
       `created_at`, then `id`.
-- [ ] Every row of the sale table has a test, and a refused price changes nothing.
-- [ ] The tile counts a garment sold twice this year once, and leaves out one that was brought back.
+- [x] Every row of the sale table has a test, and a refused price changes nothing.
+- [x] The tile counts a garment sold twice this year once, and leaves out one that was brought back.
       Its tests use fixed dates and cover December 31 and January 1.
 
 ### 2. The Recovered card
 
 Files: `pages/AdminClosetInsights.jsx`, `content/closetInsights.js`, their tests.
 
-- [ ] Each row of the state table, singular and plural.
-- [ ] A body without `recovered` (the older API, during a deploy) draws the page with no card.
+- [x] Each row of the state table, singular and plural.
+- [x] A body without `recovered` (the older API, during a deploy) draws the page with no card.
 
 ### 3. The sale card, and both pages in the browser
 
@@ -152,14 +153,14 @@ Files: a sale card component with its test, what it can share with `components/M
 `frontend/e2e/closet-mocks.js`, `frontend/e2e/admin-closet.spec.js`, `docs/design-system.md`,
 `frontend/CLAUDE.md`, `frontend/changelog.md`.
 
-- [ ] A price can be added, changed and cleared, and Mark sold behaves as before.
-- [ ] Clearing is announced before it is saved, and Save price shows only while the field differs.
-- [ ] Saving the garment form with an unsaved price in the card keeps that price and sends none of it.
-- [ ] Mark sold, a price change, a save of the garment form and Undo work in any order, with no stale
+- [x] A price can be added, changed and cleared, and Mark sold behaves as before.
+- [x] Clearing is announced before it is saved, and Save price shows only while the field differs.
+- [x] Saving the garment form with an unsaved price in the card keeps that price and sends none of it.
+- [x] Mark sold, a price change, a save of the garment form and Undo work in any order, with no stale
       price shown.
-- [ ] Keyboard and focus as the mockup. No sideways scroll and no axe violation at the review widths
+- [x] Keyboard and focus as the mockup. No sideways scroll and no axe violation at the review widths
       in both themes.
-- [ ] Matches the mockup at 400px and 1280px, apart from the calls above.
+- [x] Matches the mockup at 400px and 1280px, apart from the calls above.
 
 ## Ship notes
 
