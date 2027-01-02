@@ -51,6 +51,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2027-01-01 | [Closet: recovered money, and a sale price that can be corrected (#1344, #1345)](2027-01-01-recovered-money-design.md) | design | done | #1344, #1345 | #366 |
 | 2026-12-31 | [Closet: record what a garment sold for (#1343)](2026-12-31-sold-price-design.md) | design | done | #1343 | #366 |
 | 2026-12-30 | [Closet: draft a listing for a listed garment (#1341)](2026-12-30-listing-draft-design.md) | design | done | #1341 | #366 |
 | 2026-12-29 | [Spike card: closet listing draft and sold price (#1296)](2026-12-29-closet-listing-draft-spike-card.md) | spike-card | done | #1296 | #366 |

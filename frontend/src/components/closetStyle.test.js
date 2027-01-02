@@ -39,6 +39,8 @@ const FILES = [
   'components/ClosetTripDays.jsx',
   'pages/AdminGarment.jsx',
   'components/GarmentForm.jsx',
+  'components/SaleCard.jsx',
+  'components/PriceField.jsx',
   'components/GarmentProductPanel.jsx',
   'components/GarmentTable.jsx',
   'components/OutfitBoard.jsx',

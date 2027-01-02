@@ -91,7 +91,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # + cutout switch (#850): PUT /garments/{id}/cutout.
     # + cutout job (#851): GET /jobs/cutouts/pending, POST /jobs/cutouts/summary,
     # POST /jobs/cutouts/{id}, and the photo bytes (in NO_MODEL).
-    assert seen == 70
+    # + the current sale (#1344): GET and PATCH /garments/{id}/sale.
+    assert seen == 72
     assert unpinned == []
 
 

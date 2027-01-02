@@ -545,6 +545,14 @@ class SoldOut(DecisionOut):
     sold_price: str | None
 
 
+class SaleOut(BaseModel):
+    """`GET` and `PATCH /garments/{id}/sale`: the current sale, its price as
+    `SoldOut` carries it."""
+
+    decided_on: date
+    sold_price: str | None
+
+
 class MovedOut(BaseModel):
     """`POST /pack-all` and `/unpack-all`; `undo` is null when nothing moved."""
 

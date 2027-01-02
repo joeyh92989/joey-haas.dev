@@ -1,7 +1,9 @@
 """Closet insights (#839): the admin read route over wears, prices and stored plans."""
 
+import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from fastapi import FastAPI
@@ -16,6 +18,8 @@ from models import (
     ClosetDayOverride,
     Garment,
     GarmentCategory,
+    GarmentDecision,
+    GarmentOutcome,
     GarmentProduct,
     GarmentProductSource,
     GarmentStatus,
@@ -28,6 +32,14 @@ pytestmark = pytest.mark.asyncio
 
 DAY = date(2026, 12, 11)
 URL = "/api/closet/insights"
+NO_SALES = {
+    "sales": 0,
+    "unpriced": 0,
+    "recovered": "0.00",
+    "paired": 0,
+    "sold_for": None,
+    "paid_for": None,
+}
 
 
 @pytest.fixture(autouse=True)
@@ -175,6 +187,7 @@ async def test_an_empty_closet_answers_zeros_and_empty_lists(sessionmaker_for_te
         "distribution": {"by_category": [], "by_color": []},
         "worn": {"most": [], "least": []},
         "unworn": {"value": "0.00", "priced": 0, "unpriced": 0},
+        "recovered": NO_SALES,
         "gaps": {"plans_read": 0, "plans_skipped": 0, "rows": []},
     }
 
@@ -795,3 +808,124 @@ async def test_a_given_profile_skips_the_profile_read(
             session, DAY, limit=None, profile=profile_rules.profile_out(None)
         )
     assert gaps["rows"] == []
+
+
+# --- recovered money -------------------------------------------------------------
+
+
+async def decided(
+    factory,
+    garment,
+    outcome,
+    *,
+    on=DAY,
+    price=None,
+    at_hour=12,
+    decision_id=None,
+):
+    """One decision row on a piece, with a fixed `created_at`."""
+    async with factory() as session:
+        session.add(
+            GarmentDecision(
+                **({"id": decision_id} if decision_id else {}),
+                garment_id=garment.id,
+                outcome=outcome,
+                decided_on=on,
+                sold_price=None if price is None else Decimal(price),
+                created_at=datetime(2026, 12, 1, at_hour, tzinfo=UTC),
+            )
+        )
+        await session.commit()
+
+
+async def sold(factory, name, price=None, **piece_args):
+    row = await piece(factory, name, status=GarmentStatus.GONE, **piece_args)
+    await decided(factory, row, GarmentOutcome.SOLD, price=price)
+    return row
+
+
+async def recovered(factory):
+    return (await get(factory)).json()["recovered"]
+
+
+async def test_recovered_sums_current_sales_and_pairs_them_with_what_was_paid(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    # Paid beats the product price; the second has only the product's.
+    await sold(factory, "Test tee", "12.50", paid="30.00", product="50.00")
+    await sold(factory, "Test jeans", "20.25", product="60.00")
+    await sold(factory, "Test cap", "5.00")  # no price paid: not paired
+    await sold(factory, "Test hat", paid="8.00")  # no sale price
+    answer = await get(factory)
+    assert answer.json()["rotation"]["active"] == 0
+    assert answer.json()["recovered"] == {
+        "sales": 4,
+        "unpriced": 1,
+        "recovered": "37.75",
+        "paired": 2,
+        "sold_for": "32.75",
+        "paid_for": "90.00",
+    }
+
+
+async def test_recovered_with_active_pieces_and_no_pair(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    assert await recovered(sessionmaker_for_test) == NO_SALES
+    await sold(sessionmaker_for_test, "Test belt", "7")
+    assert await recovered(sessionmaker_for_test) == {
+        **NO_SALES,
+        "sales": 1,
+        "recovered": "7.00",
+    }
+
+
+async def test_recovered_counts_only_a_sale_that_still_stands(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    donated = await piece(factory, "donated", status=GarmentStatus.GONE)
+    await decided(factory, donated, GarmentOutcome.DONATED)
+    await piece(factory, "gone by hand", status=GarmentStatus.GONE)
+    # Sold, returned (the hand save writes `kept`), then set to gone by hand.
+    returned = await sold(factory, "returned", "40.00")
+    await decided(factory, returned, GarmentOutcome.KEPT, at_hour=13)
+    # Brought back and not gone, with no `kept` row: still not a sale.
+    active = await piece(factory, "active again")
+    await decided(factory, active, GarmentOutcome.SOLD, price="9.00")
+    assert await recovered(factory) == NO_SALES
+
+
+async def test_a_garment_sold_twice_counts_once_with_the_second_price(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    row = await piece(factory, "Test coat", status=GarmentStatus.GONE)
+    sale = GarmentOutcome.SOLD
+    # The later day wins although its row was created earlier.
+    await decided(factory, row, sale, on=ago(1), price="15.00", at_hour=8)
+    await decided(factory, row, sale, on=ago(30), price="40.00", at_hour=20)
+    block = await recovered(factory)
+    assert (block["sales"], block["recovered"]) == (1, "15.00")
+
+
+async def test_decisions_on_one_day_are_ordered_by_created_at_then_id(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    low, high = uuid.UUID(int=1), uuid.UUID(int=2)
+    first = await piece(factory, "by time", status=GarmentStatus.GONE)
+    sale = GarmentOutcome.SOLD
+    await decided(
+        factory, first, sale, price="2.00", at_hour=13, decision_id=uuid.UUID(int=3)
+    )
+    await decided(
+        factory, first, sale, price="1.00", at_hour=12, decision_id=uuid.UUID(int=4)
+    )
+    second = await piece(factory, "by id", status=GarmentStatus.GONE)
+    await decided(factory, second, sale, price="10.00", decision_id=low)
+    await decided(factory, second, sale, price="30.00", decision_id=high)
+    third = await piece(factory, "by id, winner first", status=GarmentStatus.GONE)
+    top, bottom = uuid.UUID(int=6), uuid.UUID(int=5)
+    await decided(factory, third, sale, price="500.00", decision_id=top)
+    await decided(factory, third, sale, price="100.00", decision_id=bottom)
+    block = await recovered(factory)
+    assert (block["sales"], block["recovered"]) == (3, "532.00")

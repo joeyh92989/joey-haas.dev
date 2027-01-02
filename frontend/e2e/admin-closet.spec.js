@@ -1778,3 +1778,166 @@ for (const { name, route } of SOLD_PAGES) {
     }
   }
 }
+
+// Recovered and the sale's price (#1344, #1345). Set E2E_SHOT_DIR to save
+// each state at 400px and 1280px in both themes.
+const SHOT_WIDTHS = [
+  { width: 400, height: 800 },
+  { width: 1280, height: 800 },
+]
+const BOTH_WIDTHS = [...WIDTHS, SHOT_WIDTHS[0]]
+
+async function shot(page, size, theme, name) {
+  const dir = process.env.E2E_SHOT_DIR
+  if (!dir || !SHOT_WIDTHS.some((s) => s.width === size.width)) return
+  // The theme change and a button's colors fade: let them finish.
+  await page.waitForTimeout(300)
+  await page.screenshot({
+    path: `${dir}/${name}-${size.width}-${theme}.png`,
+    fullPage: true,
+  })
+}
+
+async function fitsAndPasses(page) {
+  expect(await sideways(page)).toBeLessThanOrEqual(0)
+  expect(await axeFresh(page)).toEqual([])
+}
+
+const RECOVERED_STATES = {
+  some: {},
+  unpriced: {
+    sales: 4,
+    unpriced: 4,
+    recovered: '0.00',
+    paired: 0,
+    sold_for: null,
+    paid_for: null,
+  },
+  big: {
+    sales: 214,
+    unpriced: 37,
+    recovered: '18460.50',
+    paired: 131,
+    sold_for: '12905.00',
+    paid_for: '31240.75',
+  },
+}
+for (const size of BOTH_WIDTHS) {
+  for (const theme of THEMES) {
+    test(`Recovered fits and passes axe at ${size.width}px, ${theme}`, async ({
+      page,
+    }) => {
+      for (const [name, block] of Object.entries(RECOVERED_STATES)) {
+        await mockCloset(page, name === 'some' ? {} : { recovered: block })
+        await open(page, '/admin/closet/insights', size, theme)
+        await expect(
+          page.getByRole('region', { name: 'Recovered' }),
+        ).toBeVisible()
+        await fitsAndPasses(page)
+        await shot(page, size, theme, `recovered-${name}`)
+      }
+    })
+
+    test(`the Sale card adds, changes and clears a price at ${size.width}px, ${theme}`, async ({
+      page,
+    }) => {
+      await mockCloset(page, { forSale: true, sales: { l1: null } })
+      await open(page, '/admin/closet/l1', size, theme)
+      const card = page.getByRole('region', { name: 'Sale' })
+      const field = card.getByLabel('Sold for')
+      const line = card.getByRole('status')
+      const press = (name) => card.getByRole('button', { name })
+      const step = async (name) => {
+        await fitsAndPasses(page)
+        await shot(page, size, theme, `sale-${name}`)
+      }
+      await expect(line).toHaveText('No price recorded.')
+      await expect(card.getByRole('button')).toHaveCount(0)
+      await step('noprice')
+
+      await field.fill('45')
+      await expect(press('Save price')).toBeVisible()
+      if (size.width <= 700) {
+        for (const control of await card.locator('input, button').all())
+          expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(
+            44,
+          )
+      }
+      expect(
+        await unringed(page, card.locator('input, button:not(:disabled)')),
+      ).toEqual([])
+      await field.focus()
+      await step('adding')
+      await field.press('Enter')
+      await expect(line).toHaveText('Price saved.')
+      await expect(field).toBeFocused()
+      await step('saved')
+
+      await field.fill('0')
+      await press('Save price').click()
+      await expect(card.getByRole('alert')).toHaveText(
+        'Enter more than 0, or leave it empty.',
+      )
+      await expect(field).toBeFocused()
+      await step('zero')
+      await field.press('Escape')
+      await expect(field).toHaveValue('45.00')
+
+      await field.fill('52.50')
+      await press('Save price').click()
+      await expect(line).toHaveText('Price saved.')
+      await expect(field).toHaveValue('52.50')
+      await expect(field).toBeFocused()
+
+      await field.fill('')
+      await expect(line).toHaveText('Saving now clears the price ($52.50).')
+      await step('emptied')
+      await press('Cancel').click()
+      await expect(field).toHaveValue('52.50')
+      await expect(field).toBeFocused()
+      await field.fill('')
+      await press('Clear price').click()
+      await expect(line).toHaveText('Price cleared.')
+      await expect(field).toHaveValue('')
+      await expect(field).toBeFocused()
+      await step('cleared')
+    })
+
+    test(`mark sold, correct the price and undo at ${size.width}px, ${theme}`, async ({
+      page,
+    }) => {
+      await mockCloset(page, { forSale: true })
+      await open(page, '/admin/closet/l1', size, theme)
+      const markSold = page.getByRole('button', { name: 'Mark sold' })
+      const card = page.getByRole('region', { name: 'Sale' })
+      const field = card.getByLabel('Sold for')
+      const undo = page.getByRole('button', { name: 'Undo' })
+      await expect(card).toHaveCount(0)
+
+      await markSold.click()
+      await page.getByLabel('Sold for (optional)').fill('45')
+      await page.getByLabel('Sold for (optional)').press('Enter')
+      await expect(field).toHaveValue('45.00')
+      await expect(undo).toBeFocused()
+      await fitsAndPasses(page)
+      await shot(page, size, theme, 'sale-sold-with-toast')
+
+      await field.fill('40')
+      await field.press('Enter')
+      await expect(card.getByRole('status')).toHaveText('Price saved.')
+      // The toast named the old price.
+      await expect(undo).toHaveCount(0)
+
+      // Sold again, this time undone: nothing of the sale is left.
+      await mockCloset(page, { forSale: true })
+      await open(page, '/admin/closet/l1', size, theme)
+      await markSold.click()
+      await page.getByLabel('Sold for (optional)').press('Enter')
+      await expect(field).toHaveValue('')
+      await undo.click()
+      await expect(markSold).toBeFocused()
+      await expect(card).toHaveCount(0)
+      await fitsAndPasses(page)
+    })
+  }
+}

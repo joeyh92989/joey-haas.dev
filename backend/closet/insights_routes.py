@@ -5,7 +5,8 @@ design is docs/planning/2026-12-10-closet-insights-design.md (D1-D3).
 
 - **Active** means `status = active`, as the `counts` of `GET /garments` keep
   `packed` apart from `active`: a packed piece is out of rotation, so it is out
-  of every block here.
+  of every block about the closet. `recovered` is the exception: it counts
+  `gone` pieces that have a current sale (`closet/sales.py`).
 - **Price** is `coalesce(garments.paid, garment_products.price)`; a piece with
   neither is unpriced and counted so.
 - Cost per wear counts all-time wears; most/least worn and unworn value use the
@@ -31,6 +32,7 @@ from sqlalchemy import String, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import domain as closet
+from closet import sales
 from closet.insights_schemas import InsightsOut
 from closet.today.reading import effective
 from closet.wardrobe.profile_rules import load_profile, profile_out
@@ -40,6 +42,7 @@ from core.deps import get_session
 from models import (
     ClosetDayOverride,
     Garment,
+    GarmentOutcome,
     GarmentProduct,
     GarmentStatus,
     OutfitPlan,
@@ -212,6 +215,36 @@ async def unworn_value(session: AsyncSession, today: date) -> dict[str, Any]:
         )
     ).one()
     return {"value": _cents(Decimal(value)), "priced": priced, "unpriced": unpriced}
+
+
+async def recovered(session: AsyncSession) -> dict[str, Any]:
+    """Current sales (`closet.sales`), whatever is active now."""
+    sale = sales.standing(GarmentOutcome.SOLD)
+    price = sale.c.sold_price
+    paired = price.is_not(None) & PRICE.is_not(None)
+    count, unpriced, total, pairs, sold_for, paid_for = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(price.is_(None)),
+                func.coalesce(func.sum(price), 0),
+                func.count().filter(paired),
+                func.sum(price).filter(paired),
+                func.sum(PRICE).filter(paired),
+            )
+            .select_from(sale)
+            .join(Garment, Garment.id == sale.c.garment_id)
+            .outerjoin(GarmentProduct, GarmentProduct.garment_id == Garment.id)
+        )
+    ).one()
+    return {
+        "sales": count,
+        "unpriced": unpriced,
+        "recovered": _cents(Decimal(total)),
+        "paired": pairs,
+        "sold_for": None if sold_for is None else _cents(sold_for),
+        "paid_for": None if paid_for is None else _cents(paid_for),
+    }
 
 
 # --- the gap finder ------------------------------------------------------------
@@ -427,4 +460,5 @@ async def insights(
         "worn": await worn_lists(session, today),
         "unworn": await unworn_value(session, today),
         "gaps": await read_gaps(session, today),
+        "recovered": await recovered(session),
     }

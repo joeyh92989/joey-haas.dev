@@ -581,6 +581,22 @@ export const adminCopy = {
       'Marked sold, but the price wasn’t saved. Undo to try again later.',
     notUndone: 'Couldn’t undo the sale: this piece changed since.',
   },
+  // A gone piece's Sale card (#1345). The field, its label and its refusals
+  // are Mark sold's, above.
+  closetSale: {
+    title: 'Sale',
+    soldOn: 'Sold on',
+    paid: 'Price paid',
+    storePrice: (price) => `${price} (store price)`,
+    notSet: 'Not set',
+    form: (name) => `Sale price: ${name}`,
+    save: 'Save price',
+    clear: 'Clear price',
+    clearing: (price) => `Saving now clears the price (${price}).`,
+    none: 'No price recorded.',
+    saved: 'Price saved.',
+    cleared: 'Price cleared.',
+  },
   // The Draft listing sheet (#1341), from Review and a listed piece's page.
   closetListing: {
     heading: 'Draft listing',

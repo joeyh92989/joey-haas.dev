@@ -541,6 +541,28 @@ export const INSIGHT_PAIR = 'grid min-w-0 gap-4 md:grid-cols-2'
 export const INSIGHT_FIGURE =
   'm-0 font-heading text-[2.5rem] leading-none font-medium tabular-nums'
 
+/** Recovered's body with no bars: the ledger alone, full width. */
+export const RECOVERED_BODY = 'grid gap-4'
+/** Recovered's body with bars: beside the ledger from the tablet width. */
+export const RECOVERED_SPLIT = 'grid gap-4 md:grid-cols-2 md:gap-8'
+/** One ledger row: its name, its number at the right. */
+export const RECOVERED_ROW =
+  'flex items-baseline justify-between gap-3 border-t border-line-card py-2 text-sm first:border-t-0 first:pt-0'
+/** A ledger count. */
+export const RECOVERED_COUNT = 'text-right tabular-nums text-(color:--text-2)'
+/** The total: the serif at 18px, in ink. */
+export const RECOVERED_TOTAL =
+  'text-right font-heading text-lg font-medium tabular-nums'
+/** The sentence and bars: ruled off above on a phone, at the left beside. */
+export const RECOVERED_BOTH =
+  'min-w-0 border-t border-line-card pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-8'
+/** One bar row: its name, the track, the amount. */
+export const RECOVERED_BAR_ROW =
+  'grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-line-card py-2 text-sm first:border-t-0'
+/** The amount at the end of a bar. */
+export const RECOVERED_AMOUNT =
+  'min-w-18 text-right tabular-nums text-(color:--text-2)'
+
 // ---- Fit check, in the Match this sheet (#844) ------------------------------
 
 /** The link form: label over the field and its button. */

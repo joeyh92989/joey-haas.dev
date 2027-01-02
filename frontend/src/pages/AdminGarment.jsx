@@ -7,6 +7,7 @@ import GarmentForm from '../components/GarmentForm.jsx'
 import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import ListingDraftSheet from '../components/ListingDraftSheet.jsx'
 import MarkSoldForm from '../components/MarkSoldForm.jsx'
+import SaleCard from '../components/SaleCard.jsx'
 import UndoToast from '../components/UndoToast.jsx'
 import {
   ACTION_ERROR,
@@ -14,7 +15,7 @@ import {
   SESSION_ENDED,
   WAKING,
 } from '../content/status.js'
-import { soldWords } from '../lib/closetSold.js'
+import { saleKey, soldWords } from '../lib/closetSold.js'
 import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import {
@@ -190,7 +191,7 @@ export default function AdminGarment() {
       setGarment(next)
       setVersion((v) => v + 1)
       setSaved(true)
-      await refreshGarments(queryClient)
+      await Promise.all([refreshGarments(queryClient), rereadSale()])
     } catch {
       setError('The save did not reach the server. Check your connection.')
     } finally {
@@ -218,12 +219,30 @@ export default function AdminGarment() {
     refreshGarments(queryClient)
   }
 
+  /** The Sale card's read, if the card is up. */
+  function rereadSale() {
+    return queryClient.invalidateQueries({ queryKey: saleKey(id) })
+  }
+
   /** The piece as the server now holds it, or null when that read failed. */
   async function reread() {
     const result = await listed.refetch()
     if (result.isError) return null
     setOverride(null)
+    await rereadSale()
     return result.data
+  }
+
+  /** A price save that found no sale; true only when the card is going. */
+  async function saleMissing() {
+    const now = await reread()
+    if (!now) return false
+    const gone = queryClient.getQueryState(saleKey(id))?.error?.status === 404
+    // Still here (the sale reread failed, or found one): nothing was saved.
+    if (now.status === 'gone' && !gone) return false
+    // The card and its field are going: focus moves to Status.
+    focusOn('status')
+    return true
   }
 
   /** Marks the piece sold; resolves to the words the price field shows. */
@@ -460,6 +479,20 @@ export default function AdminGarment() {
             setSale(null)
             focusOn('status')
           }}
+        />
+      )}
+      {!ended && garment?.status === 'gone' && (
+        <SaleCard
+          key={garment.id}
+          garment={{ ...garment, name: garmentTitle(garment) }}
+          busy={busy}
+          // The toast's words would name the old price, and an error of the
+          // sale or its undo is out of date.
+          onSaved={() => {
+            setSale(null)
+            setSaleError(null)
+          }}
+          onMissing={saleMissing}
         />
       )}
       {garment?.status === 'listed' && (

@@ -11,7 +11,16 @@ import {
   INSIGHT_FIGURE,
   INSIGHT_NOTE,
   INSIGHT_PAIR,
+  RECOVERED_AMOUNT,
+  RECOVERED_BAR_ROW,
+  RECOVERED_BODY,
+  RECOVERED_BOTH,
+  RECOVERED_COUNT,
+  RECOVERED_ROW,
+  RECOVERED_SPLIT,
+  RECOVERED_TOTAL,
 } from '../components/closetClasses.js'
+import { TOUR_BAR, TOUR_BAR_FILL } from '../components/tourClasses.js'
 import {
   INSIGHTS,
   gapLine,
@@ -218,9 +227,90 @@ function Gaps({ gaps }) {
 }
 
 /**
+ * What was paid against what came back, as two bars on the scale of the
+ * larger. Hidden from a screen reader: the sentence above says both amounts.
+ */
+function BothBars({ soldFor, paidFor }) {
+  const words = INSIGHTS.recovered
+  const top = Math.max(Number(soldFor), Number(paidFor)) || 1
+  // At least 2%, so a small amount beside a large one still shows.
+  const width = (amount) =>
+    `${Math.max(2, Math.round((Number(amount) / top) * 100))}%`
+  return (
+    <ul aria-hidden="true" className="m-0 list-none p-0">
+      {[
+        [words.soldFor, soldFor],
+        [words.paid, paidFor],
+      ].map(([label, amount]) => (
+        <li key={label} className={RECOVERED_BAR_ROW}>
+          <span>{label}</span>
+          <span className={TOUR_BAR}>
+            <span className={TOUR_BAR_FILL} style={{ width: width(amount) }} />
+          </span>
+          <span className={RECOVERED_AMOUNT}>{money(amount)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Recovered: what the sold pieces brought back, all time. A ledger, then the
+ * bars when a sale has both a sale price and a price paid. With every sale
+ * unpriced it says so instead.
+ */
+function Recovered({ recovered }) {
+  const words = INSIGHTS.recovered
+  const { sales, unpriced, paired } = recovered
+  const rows = [
+    [words.sales, words.count(sales), RECOVERED_COUNT],
+    [words.priced, words.count(sales - unpriced), RECOVERED_COUNT],
+    unpriced > 0 && [words.unpriced, words.count(unpriced), RECOVERED_COUNT],
+    [words.total, money(recovered.recovered), RECOVERED_TOTAL],
+  ].filter(Boolean)
+  return (
+    <SectionCard title={words.title} action={spanKicker(words.span)}>
+      {unpriced === sales ? (
+        <>
+          <p className="m-0">{words.allUnpriced(sales)}</p>
+          <p className={INSIGHT_NOTE}>{words.addPrice}</p>
+        </>
+      ) : (
+        <div className={paired > 0 ? RECOVERED_SPLIT : RECOVERED_BODY}>
+          <ul aria-label={words.ledger} className="m-0 list-none p-0">
+            {rows.map(([label, value, look]) => (
+              <li key={label} className={RECOVERED_ROW}>
+                <span>{label}</span>
+                <span className={look}>{value}</span>
+              </li>
+            ))}
+          </ul>
+          {paired > 0 && (
+            <div className={RECOVERED_BOTH}>
+              <p className="m-0 mb-2 text-sm">
+                {words.both(
+                  paired,
+                  sales,
+                  recovered.sold_for,
+                  recovered.paid_for,
+                )}
+              </p>
+              <BothBars
+                soldFor={recovered.sold_for}
+                paidFor={recovered.paid_for}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </SectionCard>
+  )
+}
+
+/**
  * `/admin/closet/insights`: cost per wear, rotation, what is worn most and
- * least, the unworn value, what the closet holds and the slots the planner
- * found short, from one `GET /api/closet/insights`. Only Rotation reads the
+ * least, the unworn value, what the closet holds, the slots the planner
+ * found short and what sold pieces brought back, from one `GET /api/closet/insights`. Only Rotation reads the
  * 30 or 90 day window (kept in `?window=`); every other card names its own
  * span.
  */
@@ -462,6 +552,10 @@ export default function AdminClosetInsights() {
           </div>
         </>
       )}
+
+      {/* Last, and outside the block above: sold pieces are not active. An
+          API from before the block sends none. */}
+      {data?.recovered?.sales > 0 && <Recovered recovered={data.recovered} />}
     </section>
   )
 }

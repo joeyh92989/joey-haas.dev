@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2027-01-01
 
+- Closet: Insights now totals the money recovered from sold pieces, beside what was paid for them, and a sold piece’s page can add, correct or clear what it sold for.
 - Closet: marking a listed piece sold now asks what it sold for, which can be left empty, and offers Undo. Mark sold is on a listed piece’s own page as well, and Review lists every piece that is for sale.
 
 ## 2026-12-30

@@ -89,6 +89,19 @@ class Gaps(BaseModel):
     rows: list[Gap]
 
 
+class Recovered(BaseModel):
+    """What current sales brought back, over all time."""
+
+    sales: int
+    unpriced: int
+    recovered: Decimal
+    # Sales with a sale price and a price paid; the two sums are over these,
+    # and null when there are none.
+    paired: int
+    sold_for: Decimal | None
+    paid_for: Decimal | None
+
+
 class InsightsOut(BaseModel):
     window: Literal[30, 90]
     as_of: date
@@ -98,3 +111,4 @@ class InsightsOut(BaseModel):
     worn: Worn
     unworn: Unworn
     gaps: Gaps
+    recovered: Recovered

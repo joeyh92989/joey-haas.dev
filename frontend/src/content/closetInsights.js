@@ -25,6 +25,20 @@ function plural(count, one, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`
 }
 
+/** A count with its thousands marked: 1200 as "1,200". */
+function counted(n) {
+  return n.toLocaleString('en-US')
+}
+
+/** How many of the sales have both a sale price and a price paid. */
+function bothScope(paired, sales) {
+  if (paired === sales)
+    return sales === 1
+      ? 'This sale has both prices'
+      : `All ${counted(sales)} sales have both prices`
+  return `${counted(paired)} of ${counted(sales)} ${sales === 1 ? 'sale' : 'sales'} ${paired === 1 ? 'has' : 'have'} both prices`
+}
+
 /**
  * The morning band the route writes ("under 35", "35-49", "62+") in
  * words: "under 35°F", "35 to 49°F", "62°F and up". Anything else is
@@ -153,6 +167,23 @@ export const INSIGHTS = {
     span: 'active pieces now',
     category: 'Active pieces by category',
     color: 'Active pieces by color',
+  },
+  recovered: {
+    title: 'Recovered',
+    span: 'all time',
+    ledger: 'Sales and what they recovered',
+    sales: 'Sales',
+    priced: 'With a price',
+    unpriced: 'With no price',
+    total: 'Recovered',
+    count: counted,
+    allUnpriced: (sales) =>
+      `${counted(sales)} ${sales === 1 ? 'sale' : 'sales'}, none with a price.`,
+    addPrice: 'A price can be added on a sold piece’s page.',
+    both: (paired, sales, soldFor, paidFor) =>
+      `${bothScope(paired, sales)}: ${money(soldFor)} back on ${money(paidFor)} paid.`,
+    soldFor: 'Sold for',
+    paid: 'Paid',
   },
   empty: {
     noPrices: 'No piece has a price yet.',
