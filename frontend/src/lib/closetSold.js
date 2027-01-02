@@ -31,8 +31,19 @@ export function readPrice(text, badInput) {
   return { price: `${dollars}.${fraction.padEnd(2, '0')}` }
 }
 
+/**
+ * The cache key of a gone piece's current sale (#1345), which is also the path
+ * that reads and writes it.
+ *
+ * @param {string} id The garment's.
+ * @returns {readonly [string]}
+ */
+export function saleKey(id) {
+  return [`/api/closet/garments/${id}/sale`]
+}
+
 /** "1234567.80" as "$1,234,567.80". @param {string} price */
-function dollarWords(price) {
+export function dollarWords(price) {
   const [whole, cents] = price.split('.')
   return `$${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${cents}`
 }

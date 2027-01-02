@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { adminCopy } from '../content/adminCopy.js'
 import { readPrice } from '../lib/closetSold.js'
-import { btn, field } from './closetClasses.js'
+import { btn } from './closetClasses.js'
+import PriceField from './PriceField.jsx'
 import {
   SOLD_ACT,
   SOLD_FORM,
   SOLD_LABEL,
   SOLD_MESSAGE,
-  SOLD_MONEY,
 } from './closetReviewClasses.js'
 
 /**
@@ -84,26 +84,15 @@ export default function MarkSoldForm({
         {words.label}{' '}
         <span className="text-muted-foreground">{words.optional}</span>
       </label>
-      <span className={SOLD_MONEY}>
-        <span aria-hidden="true">$</span>
-        <input
-          ref={inputRef}
-          id={`${id}-price`}
-          className={`${field} flex-1 tap-phone`}
-          type="number"
-          inputMode="decimal"
-          min="0.01"
-          max="999999.99"
-          step="0.01"
-          autoComplete="off"
-          enterKeyHint="done"
-          readOnly={saving}
-          aria-invalid={error && refused ? true : undefined}
-          aria-describedby={`${id}-message`}
-          onInput={() => setError(null)}
-          onKeyDown={escape}
-        />
-      </span>
+      <PriceField
+        ref={inputRef}
+        id={`${id}-price`}
+        readOnly={saving}
+        aria-invalid={error && refused ? true : undefined}
+        aria-describedby={`${id}-message`}
+        onInput={() => setError(null)}
+        onKeyDown={escape}
+      />
       <button
         type="submit"
         className={`${btn('plain', 'sm')} ${SOLD_ACT}`}

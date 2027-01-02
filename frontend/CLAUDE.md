@@ -107,6 +107,10 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
 - `MarkSoldForm` is Mark sold's price field, shared by Closet Review and the
   garment page, and `UndoToast` their undo toast (`docs/design-system.md`);
   the price text and the toast's words are `lib/closetSold.js`.
+- `SaleCard` (#1345) is a gone garment's current sale on its page; draw it only for
+  `gone`. It reads `saleKey(id)` with `gcTime: 0`, so nothing outlives the card, and
+  the page invalidates that key after its own writes. Its price field is `PriceField`,
+  the same one Mark sold uses.
 - `Sheet` is the one modal dialog shell: a native `<dialog>` opened with
   `showModal()`, focus moved in and back out, Escape and a backdrop press
   routed through `onClose`, and `canClose` to refuse a close (sync only). It

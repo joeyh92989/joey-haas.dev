@@ -114,6 +114,21 @@ export const SOLD_ACT = 'max-[700px]:px-2.5'
  *  it takes no room. */
 export const SOLD_MESSAGE =
   'static col-span-full m-0 border-0 bg-transparent p-0 text-sm text-destructive [overflow-wrap:anywhere] empty:sr-only'
+/** A gone piece's Sale card (#1345), as wide as the form under it. */
+export const SALE_CARD = 'mb-4 max-w-[36rem]'
+export const SALE_ROWS = 'grid gap-3 text-sm'
+/** A fact: its name beside it at every width. */
+export const SALE_FACT = 'grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3'
+export const SALE_TERM = 'text-[0.8125rem] text-(--text-2)'
+/** "Sold for": the name beside the field, above it at 700px and below. */
+export const SALE_PRICE_ROW =
+  'grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 max-[700px]:grid-cols-[minmax(0,1fr)]'
+export const SALE_LABEL = `${SALE_TERM} min-[701px]:leading-10`
+export const SALE_FORM =
+  'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1'
+export const SALE_MONEY = 'max-w-48 min-w-24 max-[700px]:max-w-none'
+/** The line under the field that is not a refusal; empty, it takes no room. */
+export const SALE_SAID = 'col-span-full m-0 text-sm empty:sr-only'
 /** Review's toast after a sale, just above Listed for sale. */
 export const REVIEW_SALE = 'mt-6 max-w-[34rem]'
 

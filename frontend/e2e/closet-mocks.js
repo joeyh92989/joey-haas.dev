@@ -64,6 +64,15 @@ const INSIGHTS = {
     ],
   },
   unworn: { value: '412.50', priced: 5, unpriced: 9 },
+  // Money back from sold pieces (#1344).
+  recovered: {
+    sales: 9,
+    unpriced: 2,
+    recovered: '412.00',
+    paired: 4,
+    sold_for: '268.00',
+    paid_for: '540.00',
+  },
   gaps: {
     plans_read: 26,
     plans_skipped: 4,
@@ -861,14 +870,25 @@ function tripsRoute(route, pathname, json) {
  * server's day for the Week page (default: the fixture's Tuesday); a
  * Saturday there makes Tomorrow a day of the next week. `forSale` adds
  * Review's listed piece to the closet list, so its own page can be opened
- * (`/admin/closet/l1`).
+ * (`/admin/closet/l1`). `sales` starts pieces already sold, as
+ * `{id: price or null}` (#1345); `recovered` replaces Insights' block.
  */
 export async function mockCloset(
   page,
-  { today = WEEK_READ.today, forSale = false } = {},
+  {
+    today = WEEK_READ.today,
+    forSale = false,
+    sales = {},
+    recovered = INSIGHTS.recovered,
+  } = {},
 ) {
-  // Mark sold and its undo (#1343): the ids sold, newest last.
-  const sold = []
+  // Mark sold and its undo (#1343): the ids sold, newest last, and each
+  // one's current sale (#1345), as `GET /garments/{id}/sale` answers it.
+  const sold = Object.keys(sales)
+  const saleRow = (price) => ({ decided_on: '2026-12-28', sold_price: price })
+  const saleOf = new Map(
+    Object.entries(sales).map(([id, price]) => [id, saleRow(price)]),
+  )
   const listedNow = () =>
     REVIEW.listed.map((g) =>
       sold.includes(g.id) ? { ...g, status: 'gone' } : g,
@@ -1038,6 +1058,7 @@ export async function mockCloset(
     const sale = pathname.match(/\/garments\/([^/]+)\/sold$/)
     if (sale && request.method() === 'POST') {
       sold.push(sale[1])
+      saleOf.set(sale[1], saleRow(request.postDataJSON()?.sold_price ?? null))
       return json({
         undo: 'u-sold',
         id: sale[1],
@@ -1045,8 +1066,19 @@ export async function mockCloset(
         sold_price: request.postDataJSON()?.sold_price ?? null,
       })
     }
-    if (pathname === '/api/closet/undo' && request.method() === 'POST')
-      return json({ ids: sold.splice(-1), skipped: 0 })
+    if (pathname === '/api/closet/undo' && request.method() === 'POST') {
+      const ids = sold.splice(-1)
+      ids.forEach((id) => saleOf.delete(id))
+      return json({ ids, skipped: 0 })
+    }
+    const priced = pathname.match(/\/garments\/([^/]+)\/sale$/)
+    if (priced) {
+      const row = saleOf.get(priced[1])
+      if (!row) return fail(404, 'No current sale')
+      if (request.method() === 'PATCH')
+        row.sold_price = request.postDataJSON().sold_price
+      return json(row)
+    }
     if (request.method() !== 'GET') return json(request.postDataJSON?.() ?? {})
     if (pathname === '/api/closet/feedback') return json({ feedback: rows })
     if (pathname === '/api/closet/garments')
@@ -1072,7 +1104,8 @@ export async function mockCloset(
         listed: listedNow().filter((g) => g.status === 'listed'),
         sizes: profile.sizes,
       })
-    if (pathname === '/api/closet/insights') return json(INSIGHTS)
+    if (pathname === '/api/closet/insights')
+      return json({ ...INSIGHTS, recovered })
     if (pathname === '/api/closet/candidates')
       return json({
         candidates: [

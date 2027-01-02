@@ -1108,6 +1108,170 @@ describe('AdminGarment', () => {
     })
   })
 
+  describe('the sale of a gone piece (#1345)', () => {
+    const SALE_GET = 'GET /api/closet/garments/g1/sale'
+    const SALE_PATCH = 'PATCH /api/closet/garments/g1/sale'
+
+    function serve({ status = 'gone', price = '45.00' } = {}) {
+      const state = { status, price, sale: true }
+      const piece = () => ({
+        ...GARMENT,
+        name: 'Wool coat',
+        category: 'outer',
+        status: state.status,
+        paid: '40.00',
+      })
+      const row = () => ({ decided_on: '2026-12-28', sold_price: state.price })
+      const calls = stubApi({
+        'GET /api/closet/garments': () => json({ garments: [piece()] }),
+        'PATCH /api/closet/garments/g1': (options) => {
+          const body = JSON.parse(options.body)
+          state.status = body.status ?? state.status
+          return json({ ...piece(), ...body, status: state.status })
+        },
+        [SALE_GET]: () =>
+          state.sale && state.status === 'gone'
+            ? json(row())
+            : json({ detail: 'No sale' }, 404),
+        [SALE_PATCH]: (options) => {
+          if (!state.sale) return json({ detail: 'No sale' }, 404)
+          state.price = JSON.parse(options.body).sold_price
+          return json(row())
+        },
+        'POST /api/closet/garments/g1/sold': (options) => {
+          state.status = 'gone'
+          state.sale = true
+          state.price = options.body
+            ? JSON.parse(options.body).sold_price
+            : null
+          return json({
+            undo: 'u9',
+            id: 'g1',
+            status: 'gone',
+            sold_price: state.price,
+          })
+        },
+        'POST /api/closet/undo': () => {
+          state.status = 'listed'
+          state.sale = false
+          return json({ ids: ['g1'], skipped: 0 })
+        },
+      })
+      renderAt('/admin/closet/g1')
+      return { calls, state, user: userEvent.setup() }
+    }
+
+    const soldFor = () => screen.findByRole('spinbutton', { name: 'Sold for' })
+    const card = () => screen.queryByRole('region', { name: 'Sale' })
+    const status = () => screen.getByRole('combobox', { name: 'Status' })
+    const save = () => screen.getByRole('button', { name: 'Save' })
+
+    it('reads no sale for a piece that is not gone', async () => {
+      const { calls } = serve({ status: 'listed' })
+      await screen.findByRole('button', { name: 'Mark sold' })
+      expect(calls.some((c) => c.path.endsWith('/sale'))).toBe(false)
+      expect(card()).not.toBeInTheDocument()
+    })
+
+    it('keeps a typed price through the form save and sends none of it', async () => {
+      const { calls, user } = serve()
+      await user.clear(await soldFor())
+      await user.type(await soldFor(), '52')
+      await user.click(save())
+      await screen.findByText(/^Saved ·/)
+      expect(await soldFor()).toHaveValue(52)
+      const patches = calls.filter((c) => c.method === 'PATCH')
+      expect(patches).toHaveLength(1)
+      expect(patches[0].path).toBe('/api/closet/garments/g1')
+      expect(patches[0].body).not.toHaveProperty('sold_price')
+    })
+
+    it('reads the sale again after a form save', async () => {
+      const { state, user } = serve()
+      expect(await soldFor()).toHaveValue(45)
+      state.price = '60.00'
+      await user.click(save())
+      await waitFor(async () => expect(await soldFor()).toHaveValue(60))
+    })
+
+    it('drops the card when a save brings the piece back', async () => {
+      const { user } = serve()
+      await soldFor()
+      await user.selectOptions(status(), 'active')
+      await user.click(save())
+      await screen.findByText(/^Saved ·/)
+      expect(card()).not.toBeInTheDocument()
+    })
+
+    it('shows the toast and the card together; a price save closes the toast', async () => {
+      const { user } = serve({ status: 'listed' })
+      await user.click(await screen.findByRole('button', { name: 'Mark sold' }))
+      await user.keyboard('45{Enter}')
+      expect(await soldFor()).toHaveValue(45)
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus()
+      await user.clear(await soldFor())
+      await user.type(await soldFor(), '50{Enter}')
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Undo' }),
+        ).not.toBeInTheDocument(),
+      )
+      expect(await soldFor()).toHaveFocus()
+    })
+
+    it('shows no stale price after Undo and another sale', async () => {
+      const { user } = serve({ status: 'listed' })
+      const sell = async (keys) => {
+        await user.click(
+          await screen.findByRole('button', { name: 'Mark sold' }),
+        )
+        await user.keyboard(keys)
+      }
+      await sell('45{Enter}')
+      expect(await soldFor()).toHaveValue(45)
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(card()).not.toBeInTheDocument())
+      await sell('{Enter}')
+      expect(await soldFor()).toHaveValue(null)
+    })
+
+    it('reads the piece again when a save finds no sale', async () => {
+      const { calls, state, user } = serve()
+      await user.clear(await soldFor())
+      await user.type(await soldFor(), '50')
+      state.sale = false
+      state.status = 'active'
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(status()).toHaveValue('active'))
+      expect(card()).not.toBeInTheDocument()
+      await waitFor(() => expect(status()).toHaveFocus())
+      expect(
+        calls.filter((c) => c.method === 'GET' && c.path.endsWith('/garments')),
+      ).toHaveLength(2)
+    })
+
+    it('goes to Status when the sale alone has gone', async () => {
+      const { state, user } = serve()
+      await user.clear(await soldFor())
+      await user.type(await soldFor(), '50')
+      state.sale = false
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(card()).not.toBeInTheDocument())
+      await waitFor(() => expect(status()).toHaveFocus())
+    })
+
+    it('says the session ended when the sale read meets a 401', async () => {
+      stubApi({
+        'GET /api/closet/garments': () =>
+          json({ garments: [{ ...GARMENT, status: 'gone' }] }),
+        [SALE_GET]: () => json({}, 401),
+      })
+      renderAt('/admin/closet/g1')
+      expect(await screen.findByText(SESSION_ENDED)).toBeInTheDocument()
+      expect(card()).not.toBeInTheDocument()
+    })
+  })
+
   describe('Mark sold (#1343)', () => {
     const LISTED = {
       ...GARMENT,
