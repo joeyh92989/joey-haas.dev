@@ -532,3 +532,160 @@ describe('AdminClosetInsights', () => {
     expect(within(card('Rotation')).queryByText('48')).toBeNull()
   })
 })
+
+/** A `recovered` block as the API sends it: money as strings. */
+function recovered(overrides = {}) {
+  return {
+    sales: 9,
+    unpriced: 2,
+    recovered: '412.00',
+    paired: 4,
+    sold_for: '268.00',
+    paid_for: '540.00',
+    ...overrides,
+  }
+}
+
+/** No sale has both prices. */
+const UNPAIRED = { paired: 0, sold_for: null, paid_for: null }
+
+describe('AdminClosetInsights, the Recovered card', () => {
+  async function draw(overrides) {
+    serve(() => body(overrides))
+    renderPage()
+    await screen.findByText('48%')
+  }
+
+  const inCard = () => within(card('Recovered'))
+
+  /** The ledger's rows, each as "label value". */
+  const ledger = () =>
+    within(screen.getByRole('list', { name: 'Sales and what they recovered' }))
+      .getAllByRole('listitem')
+      .map((item) =>
+        [...item.children].map((part) => part.textContent).join(' '),
+      )
+
+  it('is the last card on the page, all time', async () => {
+    await draw({ recovered: recovered() })
+    expect(screen.getAllByRole('region').at(-1)).toBe(card('Recovered'))
+    expect(inCard().getByText('all time')).toBeInTheDocument()
+  })
+
+  it('draws no card with no sales', async () => {
+    await draw({
+      recovered: recovered({
+        ...UNPAIRED,
+        sales: 0,
+        unpriced: 0,
+        recovered: '0.00',
+      }),
+    })
+    expect(screen.queryByRole('region', { name: 'Recovered' })).toBeNull()
+  })
+
+  it('draws the page with no card from a body without the block', async () => {
+    await draw()
+    expect(card('By color')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Recovered' })).toBeNull()
+  })
+
+  it.each([
+    [1, '1 sale, none with a price.'],
+    [2, '2 sales, none with a price.'],
+  ])('says so when %i sales all have no price', async (sales, sentence) => {
+    await draw({
+      recovered: recovered({
+        ...UNPAIRED,
+        sales,
+        unpriced: sales,
+        recovered: '0.00',
+      }),
+    })
+    expect(inCard().getByText(sentence)).toBeInTheDocument()
+    expect(
+      inCard().getByText('A price can be added on a sold piece’s page.'),
+    ).toBeInTheDocument()
+    expect(inCard().queryByRole('list')).toBeNull()
+  })
+
+  it('counts the sales and the money in a ledger', async () => {
+    await draw({ recovered: recovered() })
+    expect(ledger()).toEqual([
+      'Sales 9',
+      'With a price 7',
+      'With no price 2',
+      'Recovered $412.00',
+    ])
+  })
+
+  it('leaves out With no price and the bars when there is nothing for them', async () => {
+    await draw({
+      recovered: recovered({
+        ...UNPAIRED,
+        sales: 3,
+        unpriced: 0,
+        recovered: '60.00',
+      }),
+    })
+    expect(ledger()).toEqual(['Sales 3', 'With a price 3', 'Recovered $60.00'])
+    expect(card('Recovered')).not.toHaveTextContent(/both prices|Sold for|Paid/)
+  })
+
+  it.each([
+    [
+      { sales: 9, paired: 4 },
+      '4 of 9 sales have both prices: $268.00 back on $540.00 paid.',
+    ],
+    [
+      { sales: 3, paired: 1 },
+      '1 of 3 sales has both prices: $268.00 back on $540.00 paid.',
+    ],
+    [
+      { sales: 5, unpriced: 0, paired: 5 },
+      'All 5 sales have both prices: $268.00 back on $540.00 paid.',
+    ],
+    [
+      { sales: 1, unpriced: 0, paired: 1 },
+      'This sale has both prices: $268.00 back on $540.00 paid.',
+    ],
+  ])('says how many sales the bars cover: %o', async (counts, sentence) => {
+    await draw({ recovered: recovered(counts) })
+    expect(inCard().getByText(sentence)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['268.00', '540.00', ['50%', '100%']],
+    ['300.00', '150.00', ['100%', '50%']],
+    ['1.00', '500.00', ['2%', '100%']],
+  ])(
+    'draws %s sold and %s paid on the larger scale, hidden from a screen reader',
+    async (sold_for, paid_for, widths) => {
+      await draw({ recovered: recovered({ sold_for, paid_for }) })
+      const bars = card('Recovered').querySelector('ul[aria-hidden="true"]')
+      expect(
+        [...bars.querySelectorAll('[style]')].map((fill) => fill.style.width),
+      ).toEqual(widths)
+      expect([...bars.children].map((item) => item.textContent)).toEqual([
+        `Sold for$${sold_for}`,
+        `Paid$${paid_for}`,
+      ])
+    },
+  )
+
+  it('sits under the empty state when no piece is active', async () => {
+    serve(() =>
+      body({
+        rotation: { worn: 0, active: 0, ratio: 0 },
+        recovered: recovered(),
+      }),
+    )
+    renderPage()
+    const empty = await screen.findByText('No active pieces yet.')
+    expect(screen.queryByRole('region', { name: 'Rotation' })).toBeNull()
+    expect(
+      empty.compareDocumentPosition(card('Recovered')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+})
