@@ -80,40 +80,45 @@ hand save do. Undo after a correction still deletes the row and its price.
 
 ### Screen
 
-Proposed mockup: `mockups/2027-01-01-recovered-money/a-line.html` (not in git).
+Chosen by the owner on 2027-01-01: direction B, `mockups/2027-01-01-recovered-money/b-card.html`
+(not in git). Its source is `tools/src/b.js` and `b.css` beside it.
 
-**Insights.** A full-width "Recovered" card, "all time", directly under Cost per wear.
+**Insights.** A "Recovered" card, "all time", full width, last on the page. Left, a ledger: Sales,
+With a price, With no price (only when above 0), Recovered. Right, when a sale has both prices, one
+sentence and two bars, Sold for and Paid, drawn on the scale of the larger. The bars repeat the
+sentence and are hidden from a screen reader.
 
 | State | Card |
 |---|---|
 | No sales | No card |
-| Every sale unpriced | "2 sales, none with a price", and "A price can be added on a sold piece’s page." |
-| Some priced | The sum as the large figure, then "from 7 sales; 2 more with no price" |
-| Some with both prices | Adds "$268.00 back on $540.00 paid" and "Counts only the 4 sales with both a sale price and a price paid." |
+| Every sale unpriced | "2 sales, none with a price." and "A price can be added on a sold piece’s page." |
+| Some priced | The ledger |
+| Some with both prices | Adds "4 of 9 sales have both prices: $268.00 back on $540.00 paid." ("All 5 sales have both prices", "This sale has both prices") |
 | No active pieces | The page's empty state, with the card under it when there are sales |
 
-**A sold garment's page.** Where "Listed for sale" was, a "Sold" line: "Dec 28, 2026 for $45.00" with
-Change price, or "Dec 28, 2026, no price recorded" with Add price. The button opens Mark sold's field
-in place, filled with the current price and selected.
+**A sold garment's page.** Where "Listed for sale" was, a "Sale" card: Sold on, Price paid, and a
+"Sold for" field that always holds the saved price.
 
+- Save price and Cancel appear only while the field differs from what is saved. They are the outline
+  and ghost buttons: the form's Save stays the page's one primary. Enter saves the price only.
 - Emptying a saved price turns Save price into Clear price and says "Saving now clears the price
-  ($45.00)."
-- Refused amounts, Enter, Escape, the saving state and a failed save work as in Mark sold. After a
-  save the line shows the new price, says "Price saved." or "Price cleared.", and its button has
-  focus.
-- No current sale: no line. A failed read says so, with Try again. A 404 on a save reads the garment
+  ($45.00)." With nothing saved and nothing typed the line says "No price recorded."
+- Escape or Cancel puts the saved price back. Refused amounts, the saving state and a failed save use
+  Mark sold's words and keep what was typed. After a save: "Price saved." or "Price cleared." Focus
+  stays in the field throughout.
+- No current sale: no card. A failed read says so, with Try again. A 404 on a save reads the garment
   and the sale again.
 
-Changes to the mockup, my calls:
+My calls on top of the mockup:
 
-1. It read "from 9 sales; 2 with no price". The total comes from the 7 priced ones, and Unworn value
-   already counts that way ("11 priced pieces not worn; 3 more with no price").
-2. Right after Mark sold, the Undo toast and the line show together. Saving a price closes the toast,
+1. Price paid shows what the total uses: the garment's own price, else the product's, then marked
+   "(store price)"; "Not set" without either.
+2. Right after Mark sold, the Undo toast and the card show together. Saving a price closes the toast,
    whose words would name the old price.
+3. The garment form's Save never sends, clears or resets a price typed in the card.
 
-Direction B (`b-card.html`) has a ledger with two bars as the last card, and a Sale card whose price
-field is always open. It shows the counts more clearly, but puts a second live field and save button
-above the garment form's own, and the card is far down on a phone.
+Direction A (`a-line.html`) had one figure under Cost per wear and a "Sold" line that opened into
+Mark sold's field. It was more compact; B shows the counts behind the total and needs no edit step.
 
 ## Tasks
 
@@ -140,20 +145,21 @@ Files: `pages/AdminClosetInsights.jsx`, `content/closetInsights.js`, their tests
 - [ ] Each row of the state table, singular and plural.
 - [ ] A body without `recovered` (the older API, during a deploy) draws the page with no card.
 
-### 3. The sale line, and both pages in the browser
+### 3. The sale card, and both pages in the browser
 
-Files: `components/MarkSoldForm.jsx` or a shared field taken from it, a sale line component,
+Files: a sale card component with its test, what it can share with `components/MarkSoldForm.jsx`,
 `pages/AdminGarment.jsx`, `content/adminCopy.js`, `components/closetReviewClasses.js`, their tests,
 `frontend/e2e/closet-mocks.js`, `frontend/e2e/admin-closet.spec.js`, `docs/design-system.md`,
 `frontend/CLAUDE.md`, `frontend/changelog.md`.
 
 - [ ] A price can be added, changed and cleared, and Mark sold behaves as before.
-- [ ] Clearing is announced before it is saved.
+- [ ] Clearing is announced before it is saved, and Save price shows only while the field differs.
+- [ ] Saving the garment form with an unsaved price in the card keeps that price and sends none of it.
 - [ ] Mark sold, a price change, a save of the garment form and Undo work in any order, with no stale
       price shown.
 - [ ] Keyboard and focus as the mockup. No sideways scroll and no axe violation at the review widths
       in both themes.
-- [ ] Matches the mockup at 400px and 1280px, apart from the two changes above.
+- [ ] Matches the mockup at 400px and 1280px, apart from the calls above.
 
 ## Ship notes
 
@@ -169,7 +175,8 @@ Files: `components/MarkSoldForm.jsx` or a shared field taken from it, a sale lin
 - The card shows nothing until the first sale: production had none on 2027-01-01 (read-only count),
   and one garment set to `gone` by hand.
 - Deleting a garment removes its sale from the total. Accepted in the spike.
-- A price correction has no Undo; the field can be opened again.
+- A price correction has no Undo; the price can be typed again.
+- The card puts a second save on the page. Its buttons show only after an edit and are not primary.
 
 ## Sources
 
