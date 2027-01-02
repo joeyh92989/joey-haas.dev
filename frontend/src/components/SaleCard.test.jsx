@@ -307,6 +307,68 @@ describe('SaleCard', () => {
     await waitFor(() => expect(input).toHaveFocus())
   })
 
+  it('does not take focus on a later read once Try again has failed', async () => {
+    let up = false
+    serve({ read: (sale) => (up ? json(sale) : json({}, 500)) })
+    const { user, client } = draw()
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    await screen.findByRole('alert')
+    up = true
+    // The page's reread after its form is saved.
+    await act(() => client.invalidateQueries({ queryKey: saleKey('g1') }))
+    expect(await field()).not.toHaveFocus()
+  })
+
+  it('does not flash the failure on a later read once Try again found no sale', async () => {
+    let reads = 0
+    let late
+    serve({
+      read: () => {
+        reads += 1
+        if (reads === 1) return json({}, 500)
+        if (reads === 2) return json({}, 404)
+        return new Promise((resolve) => (late = resolve))
+      },
+    })
+    const { user, client, container } = draw()
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    act(() => {
+      client.invalidateQueries({ queryKey: saleKey('g1') })
+    })
+    await waitFor(() => expect(reads).toBe(3))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(container).toBeEmptyDOMElement()
+    await act(async () => late(json({}, 404)))
+  })
+
+  it('keeps Try again focused while it reads, and ignores a second press', async () => {
+    let reads = 0
+    let late
+    serve({
+      read: () => {
+        reads += 1
+        if (reads === 1) return json({}, 500)
+        return new Promise((resolve) => (late = resolve))
+      },
+    })
+    const { user } = draw()
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    const again = screen.getByRole('button', { name: 'Try again' })
+    expect(again).toHaveFocus()
+    await user.click(again)
+    expect(reads).toBe(2)
+    await act(async () => late(json({ ...SALE })))
+    await waitFor(async () => expect(await field()).toHaveFocus())
+  })
+
+  it('holds Save price while the page writes', async () => {
+    serve()
+    const { user } = draw({ busy: true })
+    await replace(user, '50')
+    expect(screen.getByRole('button', { name: 'Save price' })).toBeDisabled()
+  })
+
   it('keeps a typed price through a newer read', async () => {
     const sale = { ...SALE }
     serve({ sale })

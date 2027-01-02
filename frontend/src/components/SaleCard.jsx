@@ -236,7 +236,8 @@ function PriceForm({
  * @param {boolean} props.busy The page is writing something.
  * @param {() => void} props.onSaved A price was written.
  * @param {() => Promise<boolean>} props.onMissing A save found no sale: read
- *   the piece and the sale again. Resolves false when that failed.
+ *   the piece and the sale again. Resolves true when the card is going, false
+ *   when it stays, and then the field says the price was not saved.
  */
 export default function SaleCard({ garment, busy, onSaved, onMissing }) {
   const queryClient = useQueryClient()
@@ -249,13 +250,18 @@ export default function SaleCard({ garment, busy, onSaved, onMissing }) {
     retry: false,
   })
   const inputRef = useRef(null)
-  const [retried, setRetried] = useState(false)
+  // Try again is reading: its words and button stay up meanwhile.
+  const [retrying, setRetrying] = useState(false)
+  // The field it brings takes focus, once; a ref, as no draw depends on it.
+  const wantsFocus = useRef(false)
   const loaded = sale.data !== undefined
 
   // Try again goes with the words; focus moves on to the field it brought.
   useEffect(() => {
-    if (loaded && retried) inputRef.current?.focus()
-  }, [loaded, retried])
+    if (!loaded || !wantsFocus.current) return
+    wantsFocus.current = false
+    inputRef.current?.focus()
+  }, [loaded])
 
   async function write(answer) {
     // A read sent before the save must not answer over it.
@@ -264,8 +270,14 @@ export default function SaleCard({ garment, busy, onSaved, onMissing }) {
   }
 
   async function retry() {
-    setRetried(true)
+    // A second press would restart the read.
+    if (sale.isFetching) return
+    wantsFocus.current = true
+    setRetrying(true)
     const result = await sale.refetch()
+    // A later read, after a form save, is not this press's.
+    if (result.error) wantsFocus.current = false
+    setRetrying(false)
     if (result.error?.status === 404)
       document.getElementById('garment-status')?.focus()
   }
@@ -274,7 +286,7 @@ export default function SaleCard({ garment, busy, onSaved, onMissing }) {
   // A lost session is the page's to say.
   if (status === 404 || status === 401 || status === 403) return null
   // A retry of a first read keeps the words up, and its button focused.
-  const failed = !loaded && (sale.isError || retried)
+  const failed = !loaded && (sale.isError || retrying)
   if (!loaded && !failed) return null
 
   return (

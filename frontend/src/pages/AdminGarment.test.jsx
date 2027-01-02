@@ -1112,7 +1112,7 @@ describe('AdminGarment', () => {
     const SALE_GET = 'GET /api/closet/garments/g1/sale'
     const SALE_PATCH = 'PATCH /api/closet/garments/g1/sale'
 
-    function serve({ status = 'gone', price = '45.00' } = {}) {
+    function serve({ status = 'gone', price = '45.00', undo } = {}) {
       const state = { status, price, sale: true }
       const piece = () => ({
         ...GARMENT,
@@ -1152,6 +1152,7 @@ describe('AdminGarment', () => {
           })
         },
         'POST /api/closet/undo': () => {
+          if (undo) return undo()
           state.status = 'listed'
           state.sale = false
           return json({ ids: ['g1'], skipped: 0 })
@@ -1258,6 +1259,70 @@ describe('AdminGarment', () => {
       await user.keyboard('{Enter}')
       await waitFor(() => expect(card()).not.toBeInTheDocument())
       await waitFor(() => expect(status()).toHaveFocus())
+    })
+
+    it.each([
+      ['fails', () => json({}, 500)],
+      [
+        'still answers',
+        () => json({ decided_on: '2026-12-29', sold_price: '45.00' }),
+      ],
+    ])(
+      'says a price was not saved when the sale reread %s after a 404',
+      async (_, reread) => {
+        let missed = false
+        stubApi({
+          'GET /api/closet/garments': () =>
+            json({ garments: [{ ...GARMENT, status: 'gone' }] }),
+          [SALE_GET]: () =>
+            missed
+              ? reread()
+              : json({ decided_on: '2026-12-28', sold_price: '45.00' }),
+          [SALE_PATCH]: () => {
+            missed = true
+            return json({ detail: 'No sale' }, 404)
+          },
+        })
+        renderAt('/admin/closet/g1')
+        const user = userEvent.setup()
+        await user.clear(await soldFor())
+        await user.type(await soldFor(), '50{Enter}')
+        expect(await screen.findByText(ACTION_ERROR)).toHaveAttribute(
+          'role',
+          'alert',
+        )
+        expect(await soldFor()).toHaveValue(50)
+        expect(await soldFor()).toHaveFocus()
+      },
+    )
+
+    it('goes to Status when Try again finds no sale', async () => {
+      let reads = 0
+      stubApi({
+        'GET /api/closet/garments': () =>
+          json({ garments: [{ ...GARMENT, status: 'gone' }] }),
+        [SALE_GET]: () => json({}, ++reads === 1 ? 500 : 404),
+      })
+      renderAt('/admin/closet/g1')
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(card()).not.toBeInTheDocument())
+      await waitFor(() => expect(status()).toHaveFocus())
+    })
+
+    it('clears an old undo error when a price is saved', async () => {
+      const { user } = serve({
+        status: 'listed',
+        undo: () => Promise.reject(new TypeError('offline')),
+      })
+      await user.click(await screen.findByRole('button', { name: 'Mark sold' }))
+      await user.keyboard('45{Enter}')
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      expect(await screen.findByText(ACTION_ERROR)).toBeInTheDocument()
+      await user.clear(await soldFor())
+      await user.type(await soldFor(), '50{Enter}')
+      await screen.findByText('Price saved.')
+      expect(screen.queryByText(ACTION_ERROR)).not.toBeInTheDocument()
     })
 
     it('says the session ended when the sale read meets a 401', async () => {

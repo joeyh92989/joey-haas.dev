@@ -233,13 +233,15 @@ export default function AdminGarment() {
     return result.data
   }
 
-  /** A price save that found no sale; false when the piece couldn't be read. */
+  /** A price save that found no sale; true only when the card is going. */
   async function saleMissing() {
     const now = await reread()
     if (!now) return false
     const gone = queryClient.getQueryState(saleKey(id))?.error?.status === 404
+    // Still here (the sale reread failed, or found one): nothing was saved.
+    if (now.status === 'gone' && !gone) return false
     // The card and its field are going: focus moves to Status.
-    if (now.status !== 'gone' || gone) focusOn('status')
+    focusOn('status')
     return true
   }
 
@@ -484,8 +486,12 @@ export default function AdminGarment() {
           key={garment.id}
           garment={{ ...garment, name: garmentTitle(garment) }}
           busy={busy}
-          // The toast's words would name the old price.
-          onSaved={() => setSale(null)}
+          // The toast's words would name the old price, and an error of the
+          // sale or its undo is out of date.
+          onSaved={() => {
+            setSale(null)
+            setSaleError(null)
+          }}
           onMissing={saleMissing}
         />
       )}

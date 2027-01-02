@@ -619,6 +619,21 @@ describe('AdminClosetInsights, the Recovered card', () => {
     ])
   })
 
+  it('marks the thousands in the counts', async () => {
+    await draw({
+      recovered: recovered({ sales: 2500, unpriced: 1200, paired: 1100 }),
+    })
+    expect(ledger()).toEqual([
+      'Sales 2,500',
+      'With a price 1,300',
+      'With no price 1,200',
+      'Recovered $412.00',
+    ])
+    expect(card('Recovered')).toHaveTextContent(
+      '1,100 of 2,500 sales have both prices',
+    )
+  })
+
   it('leaves out With no price and the bars when there is nothing for them', async () => {
     await draw({
       recovered: recovered({

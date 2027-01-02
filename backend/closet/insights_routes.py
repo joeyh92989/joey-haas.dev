@@ -5,7 +5,8 @@ design is docs/planning/2026-12-10-closet-insights-design.md (D1-D3).
 
 - **Active** means `status = active`, as the `counts` of `GET /garments` keep
   `packed` apart from `active`: a packed piece is out of rotation, so it is out
-  of every block here.
+  of every block about the closet. `recovered` is the exception: it counts
+  `gone` pieces that have a current sale (`closet/sales.py`).
 - **Price** is `coalesce(garments.paid, garment_products.price)`; a piece with
   neither is unpriced and counted so.
 - Cost per wear counts all-time wears; most/least worn and unworn value use the

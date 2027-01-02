@@ -6,6 +6,11 @@
   the listed garments awaiting Mark sold, the next turn for the empty state,
   and the profile's sizes (a listing draft falls back to them). Nothing is
   stored about the deck itself; it is recomputed.
+  The tile "Sold or donated" counts garments, not decision rows: `gone`, with
+  a latest decision (`closet/sales.py`) of `sold` or `donated` dated this year.
+- **`GET` and `PATCH /garments/{id}/sale`** read and correct what a `gone`
+  garment's current sale fetched; 404 when it has none. `null` clears the
+  price.
 - **The season turn** in force is the latest turn date on or before today
   (`closet.domain.current_turn`, from the profile). It is *open* until its banner
   is dismissed (`review.dismissed` in `closet_settings`, the turn's date):
